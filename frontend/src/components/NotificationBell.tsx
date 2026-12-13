@@ -62,6 +62,23 @@ function gmInterferenceRoute(notification: AppNotification): { path: string; lab
   return null;
 }
 
+// SHOP-04: staff notices about shop purchases and used items open the Finances page (home while the economy is off).
+// TODO(FINP-02): open the player's inventory drawer on the Finances page.
+const SHOP_NOTIFICATION_ICONS: Partial<Record<AppNotification['type'], string>> = {
+  shop_purchase: '🛒',
+  shop_item_applied: '🎒',
+};
+
+function shopRoute(notification: AppNotification, economyEnabled: boolean): { path: string; labelKey: string } | null {
+  if (notification.type === 'shop_purchase') {
+    return { path: economyEnabled ? '/admin/finances' : '/', labelKey: 'notifications.typeShopPurchase' };
+  }
+  if (notification.type === 'shop_item_applied') {
+    return { path: economyEnabled ? '/admin/finances' : '/', labelKey: 'notifications.typeShopItemApplied' };
+  }
+  return null;
+}
+
 // INJ-11: the staff injury notice opens the Injury Report (home while injuries are off).
 function injuryStaffRoute(notification: AppNotification, injuriesEnabled: boolean): { path: string; labelKey: string } | null {
   if (notification.type !== 'injury_staff_notice') return null;
@@ -265,6 +282,7 @@ export default function NotificationBell() {
       return;
     }
     navigate(gmInterferenceRoute(notification)?.path
+      ?? shopRoute(notification, Boolean(features.economy))?.path
       ?? injuryStaffRoute(notification, features.injuries)?.path
       ?? injuryRoute(notification)?.path
       ?? getNavigationPath(notification, playerId, features.transfers, Boolean(features.economy)));
@@ -339,7 +357,13 @@ export default function NotificationBell() {
                   onClick={() => handleNotificationClick(notification)}
                 >
                   <span className="notification-item-badge-label">
+                    {SHOP_NOTIFICATION_ICONS[notification.type] && (
+                      <span className="notification-item-icon" aria-hidden="true">
+                        {SHOP_NOTIFICATION_ICONS[notification.type]}{' '}
+                      </span>
+                    )}
                     {t(gmInterferenceRoute(notification)?.labelKey
+                      ?? shopRoute(notification, Boolean(features.economy))?.labelKey
                       ?? injuryStaffRoute(notification, features.injuries)?.labelKey
                       ?? injuryRoute(notification)?.labelKey
                       ?? sourceTypeLabel(notification.sourceType))}

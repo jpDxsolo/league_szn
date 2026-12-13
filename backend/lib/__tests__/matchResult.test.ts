@@ -57,4 +57,14 @@ describe('computeHeadToHead', () => {
     expect(computeHeadToHead(matches, 'a', 'b').lastWinnerId).toBeUndefined();
     expect(computeHeadToHead(matches.slice(0, 1), 'b', 'a').lastWinnerId).toBe('a');
   });
+
+  it('counts only official results, leaving sim-settled matches out (SREC-03)', () => {
+    const h2h = computeHeadToHead([
+      stored({ matchId: 'manual', date: '2026-01-01', winners: ['a'], resultSource: 'manual' }),
+      stored({ matchId: 'sim', date: '2026-01-02', winners: ['b'], resultSource: 'simulation' }),
+    ], 'a', 'b');
+
+    expect(h2h).toMatchObject({ player1Wins: 1, player2Wins: 0, draws: 0, totalMatches: 1, lastMatchId: 'manual' });
+    expect(h2h.matches.map((m) => m.matchId)).toEqual(['manual']);
+  });
 });
