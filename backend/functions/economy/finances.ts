@@ -1,5 +1,6 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { requireRole } from '../../lib/auth';
+import { lastMatchDates } from '../../lib/lastMatchDates';
 import { getRepositories } from '../../lib/repositories';
 import {
   clampLedgerPageSize,
@@ -18,6 +19,8 @@ export interface PlayerBalanceRow {
   balance: number;
   /** Deactivated players keep their balance; staff can hide them. */
   deactivated: boolean;
+  /** Date of the player's latest completed match; absent when they have none. */
+  lastMatchDate?: string;
 }
 
 export interface BalancesResult {
@@ -60,16 +63,22 @@ export const getBalancesHandler: APIGatewayProxyHandler = async (event) => {
   if (denied) return denied;
 
   try {
-    const { roster: { players } } = getRepositories();
-    const rows: PlayerBalanceRow[] = (await players.list())
-      .map((player) => ({
-        playerId: player.playerId,
-        name: player.name,
-        currentWrestler: player.currentWrestler,
-        ...(player.imageUrl && { imageUrl: player.imageUrl }),
-        balance: player.balance ?? 0,
-        deactivated: Boolean(player.deactivatedAt),
-      }))
+    const { roster: { players }, competition: { matches } } = getRepositories();
+    const [allPlayers, completedMatches] = await Promise.all([players.list(), matches.listCompleted()]);
+    const lastMatchByPlayer = lastMatchDates(completedMatches, new Set(allPlayers.map((player) => player.playerId)));
+    const rows: PlayerBalanceRow[] = allPlayers
+      .map((player) => {
+        const lastMatchDate = lastMatchByPlayer.get(player.playerId);
+        return {
+          playerId: player.playerId,
+          name: player.name,
+          currentWrestler: player.currentWrestler,
+          ...(player.imageUrl && { imageUrl: player.imageUrl }),
+          balance: player.balance ?? 0,
+          deactivated: Boolean(player.deactivatedAt),
+          ...(lastMatchDate && { lastMatchDate }),
+        };
+      })
       .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
     const result: BalancesResult = { players: rows, total: rows.reduce((sum, row) => sum + row.balance, 0) };
     return success(result);
