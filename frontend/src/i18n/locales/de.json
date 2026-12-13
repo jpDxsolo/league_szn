@@ -3215,7 +3215,9 @@
     "typeContract": "Vertrag",
     "typeEconomy": "Geldbörse",
     "typeInjury": "Verfassung",
-    "typeGmInterference": "GM-Eingriff"
+    "typeGmInterference": "GM-Eingriff",
+    "typeShopPurchase": "Shop-Kauf",
+    "typeShopItemApplied": "Item benutzt"
   },
   "overalls": {
     "admin": {

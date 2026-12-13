@@ -14,7 +14,9 @@ import {
   success,
 } from '../../lib/response';
 import { useInventoryItem } from '../../lib/economy/applyEffects';
-import type { ApplyRefusal } from '../../lib/economy/effects';
+import { PURCHASABLE_ITEM_LABELS, type ApplyRefusal } from '../../lib/economy/effects';
+import { createNotifications } from '../../lib/notifications';
+import { listStaffUserIds } from '../../lib/staffUsers';
 
 interface ApplyBody {
   /** simInterference: the matchId to use it on. */
@@ -94,6 +96,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       case 'refused':
         return refuse(result.refusal);
       case 'applied': {
+        await notifyStaffOfApply({
+          userId: sub,
+          wrestlerName: player.currentWrestler || player.name,
+          item: result.item,
+          outcome: result.outcome,
+        });
         const response: ApplyInventoryItemResult = { item: result.item, outcome: result.outcome };
         return success(response);
       }
@@ -103,3 +111,59 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     return serverError('Failed to use the item');
   }
 };
+
+interface ApplyNotice {
+  /** The player who used it; never notified. */
+  userId: string;
+  wrestlerName: string;
+  item: InventoryItem;
+  outcome: PurchaseOutcome;
+}
+
+/** "Jan 4" from an ISO date or timestamp (UTC). */
+const shortDate = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** A short English summary of what using the item did, for the staff notification. */
+async function describeOutcome(outcome: PurchaseOutcome): Promise<string> {
+  switch (outcome.item) {
+    case 'rehab':
+      return outcome.healed ? 'healed now' : `back ${shortDate(outcome.returnsAt)}`;
+    case 'staminaTopUp':
+      return `stamina ${outcome.previousStamina} → ${outcome.stamina}`;
+    case 'injuryShield':
+      return `shield for ${outcome.matchesLeft} ${outcome.matchesLeft === 1 ? 'match' : 'matches'}`;
+    case 'simInterference': {
+      const match = await getRepositories().competition.matches.findByIdWithDate(outcome.matchId);
+      if (!match) return 'boost on a match';
+      const format = match.matchFormat ?? match.matchType;
+      return `boost on the ${format ? `${format} ` : ''}match on ${shortDate(match.date)}`;
+    }
+  }
+}
+
+/**
+ * Tells every staff member except the player about a used item (SHOP-04), the
+ * same fan-out as a purchase. Runs after the commit; any failure is logged and
+ * never fails the apply.
+ */
+async function notifyStaffOfApply(notice: ApplyNotice): Promise<void> {
+  try {
+    const staffIds = await listStaffUserIds();
+    const recipients = staffIds.filter((staffId) => staffId !== notice.userId);
+    if (recipients.length === 0) return;
+    const summary = await describeOutcome(notice.outcome);
+    const message = `${notice.wrestlerName} used ${PURCHASABLE_ITEM_LABELS[notice.item.item]}: ${summary}`;
+    await createNotifications(
+      recipients.map((staffId) => ({
+        userId: staffId,
+        type: 'shop_item_applied' as const,
+        message,
+        sourceId: notice.item.itemId,
+        sourceType: 'economy' as const,
+      })),
+    );
+  } catch (err) {
+    console.error('Failed to notify staff of a used shop item:', err);
+  }
+}

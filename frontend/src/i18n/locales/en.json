@@ -3215,7 +3215,9 @@
     "typeContract": "Contract",
     "typeEconomy": "Wallet",
     "typeInjury": "Condition",
-    "typeGmInterference": "GM interference"
+    "typeGmInterference": "GM interference",
+    "typeShopPurchase": "Shop purchase",
+    "typeShopItemApplied": "Item used"
   },
   "overalls": {
     "admin": {
