@@ -1,0 +1,139 @@
+/* Player inventory (SHOP-05). */
+
+.inventory-page {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.inventory-section {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.inventory-section__heading {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.inventory-section__muted {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.inventory-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+.inventory-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.inventory-item > :last-child {
+  margin-top: auto;
+}
+
+.inventory-item__name {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.inventory-item__effect,
+.inventory-item__date,
+.inventory-item__reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory-item__date {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+}
+
+.inventory-item--blocked .inventory-item__effect {
+  color: var(--color-text-muted);
+}
+
+.inventory-item__reason {
+  color: var(--color-warning);
+  font-size: var(--text-dense);
+}
+
+.inventory-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory-list__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inventory-list__name {
+  font-weight: 600;
+}
+
+.inventory-list__date {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+}
+
+.inventory-stamina,
+.inventory-result__bar {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--color-win);
+}
+
+.inventory-confirm,
+.inventory-result {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.inventory-confirm p,
+.inventory-result p {
+  margin: 0;
+}
+
+.inventory-confirm__error {
+  color: var(--color-loss);
+}
+
+.inventory-confirm__hint,
+.inventory-result__detail {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+}
+
+.inventory-result__summary {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

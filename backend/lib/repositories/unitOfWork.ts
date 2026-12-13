@@ -411,6 +411,22 @@ export interface UnitOfWork {
    * so an item can be used only once.
    */
   markInventoryItemApplied(playerId: string, itemId: string, application: InventoryItemApplication): void;
+
+  /**
+   * SHOP-03: stage putting an applied item back to `unused` (its sim boost was
+   * refunded), removing `appliedAt`, `appliedTarget` and `outcome`. The row
+   * must still be `applied` on `appliedTarget`, or the whole unit of work
+   * fails with `ConcurrencyError('InventoryItem', inventoryRowId(playerId, itemId))`,
+   * so a repeated refund never returns it twice.
+   */
+  returnInventoryItem(playerId: string, itemId: string, appliedTarget: string): void;
+
+  /**
+   * SHOP-03: stage marking an item `refunded` at `refundedAt` (an admin gave
+   * the money back). The row must exist and not be refunded already, or the
+   * whole unit of work fails with `ConcurrencyError('InventoryItem', ...)`.
+   */
+  markInventoryItemRefunded(playerId: string, itemId: string, refundedAt: string): void;
   // ── end Inventory (SHOP-01) ─────────────────────────────────────
 
   /** Flush all staged operations. */

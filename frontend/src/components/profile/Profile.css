@@ -207,6 +207,15 @@
   font-weight: 700;
 }
 
+/* SREC-05: the sim record, small and muted under the official record. */
+.profile-figures dd.profile-sim-record {
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  cursor: help;
+}
+
 .profile-win--high {
   color: var(--color-win);
 }

@@ -46,6 +46,8 @@ export interface PlayerBalanceRow {
   imageUrl?: string;
   balance: number;
   deactivated: boolean;
+  /** Date of the player's latest completed match; absent when they have none. */
+  lastMatchDate?: string;
 }
 
 export interface BalancesResult {

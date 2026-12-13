@@ -227,6 +227,8 @@
     "allTimeRecord": "All-Time Record",
     "seasonRecords": "Season Records",
     "record": "Record",
+    "simRecord": "Sim record: {{record}}",
+    "simRecordHint": "Simulated matches don't count toward standings",
     "winPercent": "Win %",
     "points": "Points",
     "rank": "Rank",
@@ -296,6 +298,10 @@
     "profile": "My Profile",
     "myVideos": "My Videos",
     "shop": "Shop",
+    "inventory": "Inventory",
+    "badges": {
+      "unusedInventory": "{{count}} unused"
+    },
     "groups": {
       "core": "League",
       "league": "League",
@@ -466,6 +472,7 @@
       "tagTeamRankings": "How Tag Team Rankings Work",
       "profile": "My Profile",
       "contractsAndMoney": "Contracts and Money",
+      "inventory": "Inventory",
       "challenges": "Challenges",
       "promos": "Promos",
       "episodes": "Episodes",
@@ -573,6 +580,8 @@
     "drawStreak": "Draw Streak",
     "lastResult": "Last result",
     "record": "Record",
+    "simRecord": "Sim {{record}}",
+    "simRecordHint": "Simulated matches don't count toward standings",
     "emptyTitle": "No standings yet",
     "loadFailed": "Could not load the standings.",
     "noMatchesTitle": "No wrestlers match these filters",
@@ -1301,12 +1310,19 @@
         "earnings": "Earnings (pay, salary, bonuses)",
         "player": "Player",
         "allPlayers": "All players",
+        "activePlayers": "Active",
+        "inactivePlayers": "Inactive",
         "from": "From",
         "to": "To",
         "clear": "Clear filters"
       },
       "search": "Search players",
       "showDeactivated": "Show deactivated players",
+      "showInactive": "Show inactive ({{count}})",
+      "lastMatch_one": "Last match: {{count}} day ago",
+      "lastMatch_other": "Last match: {{count}} days ago",
+      "lastMatchToday": "Last match: today",
+      "lastMatchNever": "Last match: never",
       "deactivated": "Deactivated",
       "history": "History",
       "noPlayers": "No players match.",
@@ -1358,6 +1374,45 @@
         "loadMore": "Show older items",
         "summaryFailed": "Could not load the purchase summary.",
         "listFailed": "Could not load the inventory."
+        },
+      "noteRefund": "{{item}} refund",
+      "drawer": {
+        "open": "Open {{name}}'s finances",
+        "title": "Player finances",
+        "balance": "Balance: {{amount}}",
+        "loadFailed": "Could not load this player's finances.",
+        "inventory": "Inventory",
+        "tabs": {
+          "unused": "Unused ({{count}})",
+          "applied": "Used ({{count}})",
+          "refunded": "Refunded ({{count}})"
+        },
+        "empty": {
+          "unused": "No unused items.",
+          "applied": "No items used yet.",
+          "refunded": "No refunded items."
+        },
+        "bought": "Bought",
+        "used": "Used",
+        "match": "Match",
+        "outcomeLabel": "Result",
+        "refunded": "Refunded",
+        "outcome": {
+          "rehab": "back {{date}}",
+          "rehabHealed": "healed",
+          "staminaTopUp": "stamina {{from}} → {{to}}",
+          "injuryShield_one": "{{percent}}% lower injury chance for {{count}} match",
+          "injuryShield_other": "{{percent}}% lower injury chance for {{count}} matches",
+          "simInterference": "+{{boost}}% rating"
+        },
+        "activeNow": "Active now",
+        "nothingActive": "Nothing active right now.",
+        "shieldActive_one": "Injury shield: {{percent}}% lower chance, {{count}} match left",
+        "shieldActive_other": "Injury shield: {{percent}}% lower chance, {{count}} matches left",
+        "boostActive": "Sim boost: +{{boost}}% rating in the match on {{date}}",
+        "recentActivity": "Recent activity",
+        "fullHistory": "Full history",
+        "noActivity": "No money has moved yet."
       }
     }
   },
@@ -3258,7 +3313,9 @@
     "typeContract": "Contract",
     "typeEconomy": "Wallet",
     "typeInjury": "Condition",
-    "typeGmInterference": "GM interference"
+    "typeGmInterference": "GM interference",
+    "typeShopPurchase": "Shop purchase",
+    "typeShopItemApplied": "Item used"
   },
   "overalls": {
     "admin": {
@@ -4776,7 +4833,13 @@
     "comingSoon": "Coming soon",
     "buy": "Buy",
     "buyItem": "Buy {{item}}",
-    "bought": "Bought {{item}}. Your balance is now {{balance}}.",
+    "boughtTitle": "Bought {{item}}",
+    "boughtBody": "{{item}} is in your inventory. Use it whenever you're ready.",
+    "newBalance": "New balance",
+    "goToInventory": "Go to inventory",
+    "keepShopping": "Keep shopping",
+    "inventoryHint": "Bought items go to your inventory.",
+    "inventoryLink": "Open inventory",
     "buyFailed": "The purchase did not go through. Try again.",
     "matchOption": "{{date}} vs {{opponents}}",
     "confirmTitle": "Buy {{item}}?",
@@ -4831,7 +4894,9 @@
       "BOOST_ALREADY_BOUGHT": "You already bought interference for this match.",
       "REQUEST_PENDING": "You already have a request waiting on the GM.",
       "ALREADY_RESOLVED": "Another GM already resolved this request.",
-      "OWN_REQUEST": "This is your own request. Another GM has to resolve it."
+      "OWN_REQUEST": "This is your own request. Another GM has to resolve it.",
+      "STAMINA_FULL": "Your stamina is already full.",
+      "ITEM_ALREADY_USED": "You already used this item."
     },
     "gm": {
       "warning": "The GM may keep your money and do nothing.",
@@ -4862,6 +4927,58 @@
         "taken": "The GM took your money. Better luck next time.",
         "refunded": "The GM turned your request down and refunded your money."
       }
+    }
+  },
+  "inventory": {
+    "title": "Inventory",
+    "subtitle": "Items you bought in the shop wait here until you use them.",
+    "loadFailed": "Could not load your inventory.",
+    "unused": "Unused",
+    "empty": "Nothing waiting to be used.",
+    "emptyHint": "Items you buy in the shop land here.",
+    "bought": "Bought {{date}}",
+    "used": "Used {{date}}",
+    "use": "Use",
+    "useItem": "Use {{item}}",
+    "useFailed": "The item could not be used. Try again.",
+    "confirmTitle": "Use {{item}}?",
+    "confirmUse": "Use it",
+    "confirmHint": "Once used, the item can't be put back.",
+    "pickMatch": "Match",
+    "blocked": {
+      "shieldActive": "You already have an active injury shield.",
+      "noActiveInjury": "You're not injured.",
+      "injuryTooShort": "Needs at least 2 weeks left on your injury.",
+      "staminaFull": "Stamina is full.",
+      "noScheduledMatch": "Needs a scheduled match you haven't boosted yet."
+    },
+    "activeNow": "Active now",
+    "active": {
+      "shield_one": "{{count}} match left, {{percent}}% lower injury chance",
+      "shield_other": "{{count}} matches left, {{percent}}% lower injury chance",
+      "boost": "+{{boost}}% rating for {{match}}",
+      "injury": "Injury",
+      "injuredUntil": "Out until {{date}}",
+      "notInjured": "Not injured",
+      "stamina": "Stamina",
+      "staminaValue": "{{stamina}} / {{max}}"
+    },
+    "history": "History",
+    "noHistory": "You haven't used any items yet.",
+    "outcome": {
+      "rehab": "Back {{date}}, was {{previous}}",
+      "rehabHealed": "Fully healed",
+      "staminaTopUp": "{{from}} → {{to}}",
+      "injuryShield_one": "Active for your next match",
+      "injuryShield_other": "Active for your next {{count}} matches",
+      "simInterference": "+{{boost}}% rating for {{match}}",
+      "simInterferenceNoMatch": "+{{boost}}% rating in your match"
+    },
+    "result": {
+      "title": "{{item}} used",
+      "done": "Done",
+      "staminaBar": "Stamina {{stamina}} of {{max}}",
+      "shieldDetail": "Your injury chance is {{percent}}% lower while it lasts."
     }
   },
   "economyFines": {
@@ -5185,6 +5302,8 @@
         "recomputeNote_one": "Saving recomputes {{count}} player in {{division}}.",
         "recomputeNote_other": "Saving recomputes {{count}} players in {{division}}.",
         "recomputeNoteUnknown": "Saving recomputes every player in {{division}}.",
+        "recomputeHidden_one": "Plus {{count}} inactive player hidden on the board.",
+        "recomputeHidden_other": "Plus {{count}} inactive players hidden on the board.",
         "saved": "Saved {{name}}.",
         "created": "Created {{name}}.",
         "errors": {
@@ -5216,12 +5335,16 @@
           "name": "Name"
         },
         "flaggedOnly": "Flagged only",
-        "inactiveOnly": "Inactive {{days}}+ days",
+        "showInactive": "Show inactive ({{count}})",
+        "inactiveBadge": "Inactive",
         "count_one": "{{count}} candidate",
         "count_other": "{{count}} candidates",
+        "hiddenInactive_one": "(+{{count}} inactive hidden)",
+        "hiddenInactive_other": "(+{{count}} inactive hidden)",
         "empty": "No one in this division has progress on the track yet.",
         "emptyFlagged": "No candidates are flagged.",
-        "emptyInactive": "No candidates have been inactive for {{days}}+ days.",
+        "emptyAllInactive_one": "The only candidate here is inactive (no match in {{days}}+ days). Turn on Show inactive to see them.",
+        "emptyAllInactive_other": "All {{count}} candidates here are inactive (no match in {{days}}+ days). Turn on Show inactive to see them.",
         "trackInactive": "This track is inactive. Activate it to call players up.",
         "goalsMet": "{{met}}/{{total}} goals",
         "showGoals": "Goals",
