@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import i18n from '../../../i18n';
@@ -136,9 +136,15 @@ function renderWithToast(ui: ReactElement) {
   return render(<ToastContext.Provider value={{ showToast }}>{ui}</ToastContext.Provider>);
 }
 
-async function renderBoard() {
+/**
+ * Renders the board. Inactive candidates are hidden by default (DECL-03), so most
+ * tests turn on "Show inactive" to work with every row.
+ */
+async function renderBoard({ showInactive = true }: { showInactive?: boolean } = {}) {
   renderWithToast(<ManageProgression />);
-  return screen.findAllByTestId('candidate-row');
+  const toggle = await screen.findByLabelText(/^Show inactive/);
+  if (showInactive) fireEvent.click(toggle);
+  return screen.queryAllByTestId('candidate-row');
 }
 
 beforeAll(async () => {
@@ -446,20 +452,52 @@ describe('ManageProgression board', () => {
     expect(within(lastMatch[2]).getByText('Last match')).toBeInTheDocument();
   });
 
-  it('filters to candidates inactive for 14+ days, counting those with no match', async () => {
+  it('hides candidates inactive for 14+ days by default, counting those with no match', async () => {
     const user = userEvent.setup();
-    await renderBoard();
+    const rows = await renderBoard({ showInactive: false });
 
-    await user.click(screen.getByLabelText('Inactive 14+ days'));
+    expect(rows.map((row) => within(row).getByText(/^(High Hana|Mid Mo|Low Larry)$/).textContent)).toEqual(['High Hana']);
+    expect(within(rows[0]).queryByTestId('inactive-badge')).not.toBeInTheDocument();
+    const toggle = screen.getByLabelText('Show inactive (2)');
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText('1 candidate')).toBeInTheDocument();
+    expect(screen.getByText('(+2 inactive hidden)')).toBeInTheDocument();
 
-    const rows = screen.getAllByTestId('candidate-row');
-    expect(rows.map((row) => within(row).getByText(/^(High Hana|Mid Mo|Low Larry)$/).textContent))
-      .toEqual(['Mid Mo', 'Low Larry']);
-    expect(screen.getByText('2 candidates')).toBeInTheDocument();
+    await user.click(toggle);
 
-    await user.click(screen.getByLabelText('Flagged only'));
-    expect(screen.queryAllByTestId('candidate-row')).toHaveLength(0);
-    expect(screen.getByText('No candidates have been inactive for 14+ days.')).toBeInTheDocument();
+    const allRows = screen.getAllByTestId('candidate-row');
+    expect(allRows.map((row) => within(row).getByText(/^(High Hana|Mid Mo|Low Larry)$/).textContent))
+      .toEqual(['High Hana', 'Mid Mo', 'Low Larry']);
+    expect(within(allRows[1]).getByTestId('inactive-badge')).toHaveTextContent('Inactive');
+    expect(within(allRows[2]).getByTestId('inactive-badge')).toHaveTextContent('Inactive');
+    expect(screen.getByText('3 candidates')).toBeInTheDocument();
+    expect(screen.queryByText(/inactive hidden/)).not.toBeInTheDocument();
+  });
+
+  it('explains the empty board when everyone on it is inactive', async () => {
+    const user = userEvent.setup();
+    mockProgressionApi.getBoard.mockResolvedValue({ track, players: [boardPlayers[0], boardPlayers[2]] });
+    const rows = await renderBoard({ showInactive: false });
+
+    expect(rows).toHaveLength(0);
+    expect(screen.getByText(
+      'All 2 candidates here are inactive (no match in 14+ days). Turn on Show inactive to see them.',
+    )).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Show inactive (2)'));
+    expect(screen.getAllByTestId('candidate-row')).toHaveLength(2);
+  });
+
+  it('counts only active candidates in the editor note, with the hidden inactive ones beside it', async () => {
+    const user = userEvent.setup();
+    await renderBoard({ showInactive: false });
+
+    await user.click(screen.getByRole('button', { name: 'Edit track' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByText(
+      'Saving recomputes 1 player in Young Boys. Plus 2 inactive players hidden on the board.',
+    )).toBeInTheDocument();
   });
 
   it('recomputes and reports the counts', async () => {

@@ -19,6 +19,8 @@ vi.mock('../../../services/api/economy.api', async () => {
 
 import ManageFinances from '../ManageFinances';
 
+const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   vi.clearAllMocks();
@@ -26,9 +28,11 @@ beforeEach(async () => {
   mockFinancesApi.getBalances.mockResolvedValue({
     total: 1150,
     players: [
-      { playerId: 'p1', name: 'Rock', currentWrestler: 'The Rock', balance: 1200, deactivated: false },
-      { playerId: 'p3', name: 'Mankind', currentWrestler: 'Mick Foley', balance: 50, deactivated: true },
-      { playerId: 'p2', name: 'Austin', currentWrestler: 'Stone Cold', balance: -100, deactivated: false },
+      { playerId: 'p1', name: 'Rock', currentWrestler: 'The Rock', balance: 1200, deactivated: false, lastMatchDate: daysAgo(3) },
+      { playerId: 'p3', name: 'Mankind', currentWrestler: 'Mick Foley', balance: 50, deactivated: true, lastMatchDate: daysAgo(1) },
+      { playerId: 'p2', name: 'Austin', currentWrestler: 'Stone Cold', balance: -100, deactivated: false, lastMatchDate: daysAgo(5) },
+      { playerId: 'p4', name: 'Edge', currentWrestler: 'Rated R', balance: 0, deactivated: false },
+      { playerId: 'p5', name: 'Christian', currentWrestler: 'Captain Charisma', balance: 0, deactivated: false, lastMatchDate: daysAgo(30) },
     ],
   });
   mockFinancesApi.getFeed.mockResolvedValue({
@@ -53,6 +57,33 @@ describe('ManageFinances', () => {
 
     await user.click(screen.getByLabelText('Show deactivated players'));
     expect(within(table).getByText('Mankind')).toBeInTheDocument();
+  });
+
+  it('hides inactive players by default and shows them with the toggle', async () => {
+    const user = userEvent.setup();
+    render(<ManageFinances />);
+
+    const table = await screen.findByRole('table', { name: 'Balances' });
+    expect(within(table).queryByText('Edge')).not.toBeInTheDocument();
+    expect(within(table).queryByText('Christian')).not.toBeInTheDocument();
+    expect(within(table).getByText('Last match: 3 days ago')).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Show inactive (2)'));
+    expect(within(table).getByText('Edge')).toBeInTheDocument();
+    expect(within(table).getByText('Christian')).toBeInTheDocument();
+    expect(within(table).getByText('Last match: never')).toBeInTheDocument();
+    expect(within(table).getByText('Last match: 30 days ago')).toBeInTheDocument();
+  });
+
+  it('finds inactive players by search while the toggle is off', async () => {
+    const user = userEvent.setup();
+    render(<ManageFinances />);
+
+    const table = await screen.findByRole('table', { name: 'Balances' });
+    await user.type(screen.getByRole('searchbox', { name: 'Search players' }), 'edge');
+    expect(within(table).getByText('Edge')).toBeInTheDocument();
+    expect(within(table).queryByText('Rock')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Show inactive (2)')).not.toBeChecked();
   });
 
   it('shows the payouts feed and pages it', async () => {
