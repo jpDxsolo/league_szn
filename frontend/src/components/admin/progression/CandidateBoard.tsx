@@ -33,8 +33,11 @@ export interface CandidateBoardProps {
   divisions: Division[];
   /** Bump to reload, e.g. after a recompute. */
   reloadKey?: number;
-  /** Reports how many candidates the board holds. */
-  onLoaded?: (count: number) => void;
+  /**
+   * Reports the board's candidates once loaded: how many are visible by default
+   * (active) and how many are hidden as inactive.
+   */
+  onLoaded?: (visible: number, hidden: number) => void;
 }
 
 function goalsMet(entry: ProgressionBoardEntry): number {
@@ -75,7 +78,8 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sort, setSort] = useState<CandidateSort>('progress');
   const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const [inactiveOnly, setInactiveOnly] = useState(false);
+  /** Inactive candidates (DECL-01 rule) are hidden until the GM asks for them. */
+  const [showInactive, setShowInactive] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [pendingPlayerId, setPendingPlayerId] = useState<string | null>(null);
   const [flagTarget, setFlagTarget] = useState<ProgressionBoardEntry | null>(null);
@@ -97,7 +101,6 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
         const board = await progressionApi.getBoard(track.trackId, undefined, controller.signal);
         if (controller.signal.aborted) return;
         setRows(board.players);
-        onLoaded?.(board.players.length);
       } catch (err) {
         if (controller.signal.aborted) return;
         setLoadError(err instanceof Error ? err.message : String(err));
@@ -107,22 +110,36 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
     };
     void load();
     return () => controller.abort();
-    // onLoaded is a notification only; reloading on its identity would loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track.trackId, reloadKey, retryKey]);
 
-  const shownRows = useMemo(() => {
+  const inactiveIds = useMemo(() => {
     const now = Date.now();
-    const filtered = rows.filter((row) => (
-      (!flaggedOnly || row.consideration) && (!inactiveOnly || isInactive(row, now))
-    ));
-    return sortCandidates(filtered, sort);
-  }, [rows, flaggedOnly, inactiveOnly, sort]);
+    return new Set(rows.filter((row) => isInactive(row, now)).map((row) => row.playerId));
+  }, [rows]);
+
+  // Report the active and inactive counts whenever the loaded rows change (load, call-up).
+  useEffect(() => {
+    if (loading || loadError) return;
+    onLoaded?.(rows.length - inactiveIds.size, inactiveIds.size);
+    // onLoaded is a notification only; re-reporting on its identity is not needed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, inactiveIds, loading, loadError]);
+
+  const { shownRows, hiddenCount } = useMemo(() => {
+    const flaggedRows = rows.filter((row) => !flaggedOnly || row.consideration);
+    const visible = showInactive ? flaggedRows : flaggedRows.filter((row) => !inactiveIds.has(row.playerId));
+    return { shownRows: sortCandidates(visible, sort), hiddenCount: flaggedRows.length - visible.length };
+  }, [rows, flaggedOnly, showInactive, inactiveIds, sort]);
+
+  const inactiveCount = useMemo(
+    () => rows.filter((row) => (!flaggedOnly || row.consideration) && inactiveIds.has(row.playerId)).length,
+    [rows, flaggedOnly, inactiveIds],
+  );
 
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }), [i18n.language]);
 
   const emptyTitle = () => {
-    if (inactiveOnly) return t('progression.admin.board.emptyInactive', { days: INACTIVE_DAYS });
+    if (hiddenCount > 0) return t('progression.admin.board.emptyAllInactive', { count: hiddenCount, days: INACTIVE_DAYS });
     if (flaggedOnly) return t('progression.admin.board.emptyFlagged');
     return t('progression.admin.board.empty');
   };
@@ -242,11 +259,14 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
           {t('progression.admin.board.flaggedOnly')}
         </label>
         <label className="ac-check">
-          <input type="checkbox" checked={inactiveOnly} onChange={(event) => setInactiveOnly(event.target.checked)} />
-          {t('progression.admin.board.inactiveOnly', { days: INACTIVE_DAYS })}
+          <input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />
+          {t('progression.admin.board.showInactive', { count: inactiveCount })}
         </label>
         <span className="ac-toolbar__spacer" />
         <span className="ac-toolbar__count">{t('progression.admin.board.count', { count: shownRows.length })}</span>
+        {hiddenCount > 0 && (
+          <span className="ac-cell__sub">{t('progression.admin.board.hiddenInactive', { count: hiddenCount })}</span>
+        )}
       </div>
 
       {shownRows.length === 0 ? (
@@ -270,7 +290,7 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
             {shownRows.map((entry, index) => {
               const met = goalsMet(entry);
               const daysAgo = daysSinceLastMatch(entry);
-              const stale = daysAgo === null || daysAgo >= INACTIVE_DAYS;
+              const stale = inactiveIds.has(entry.playerId);
               const isExpanded = expanded.has(entry.playerId);
               const goalsId = `mp-goals-${entry.playerId}`;
               return (
@@ -318,6 +338,11 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
                         </span>
                       ) : (
                         <span className="ac-cell__muted">{t('progression.admin.board.noMatches')}</span>
+                      )}
+                      {stale && (
+                        <Badge tone="warning" data-testid="inactive-badge">
+                          {t('progression.admin.board.inactiveBadge', { days: INACTIVE_DAYS })}
+                        </Badge>
                       )}
                     </div>
                     <div className="mp-row__consideration">
