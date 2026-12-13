@@ -2527,6 +2527,9 @@ export const handler: APIGatewayProxyHandler = async (event: APIGatewayProxyEven
 
       // INJ-03, INJ-13: the seeded injuries; replaces any stale injury rows.
       injuries: injuryRows.map((row) => ({ ...row })),
+
+      // SHOP-01: no seeded inventory; clears rows left from before the re-seed.
+      inventory: [],
     };
 
     const createdCounts = await importAllData(seedData);

@@ -994,6 +994,48 @@ describe('getMyProfile', () => {
     expect(result!.statusCode).toBe(500);
     expect(JSON.parse(result!.body).message).toBe('Failed to fetch player profile');
   });
+
+  // SHOP-02
+  it("counts only the caller's unused inventory items in unusedInventoryCount", async () => {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+    await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
+    const other = await repos.roster.players.create({ name: 'Jane', currentWrestler: 'Lita' });
+    const row = (playerId: string, itemId: string) => ({
+      playerId,
+      itemId,
+      item: 'staminaTopUp' as const,
+      status: 'unused' as const,
+      purchasedAt: '2026-12-01T00:00:00.000Z',
+      purchaseKey: `key-${itemId}`,
+      price: 100,
+    });
+    await repos.runInTransaction(async (tx) => {
+      tx.addInventoryItem(row(player.playerId, 'a'));
+      tx.addInventoryItem(row(player.playerId, 'b'));
+      tx.addInventoryItem(row(player.playerId, 'c'));
+      tx.addInventoryItem(row(other.playerId, 'd'));
+    });
+    await repos.runInTransaction(async (tx) => {
+      tx.markInventoryItemApplied(player.playerId, 'c', {
+        appliedAt: '2026-12-02T00:00:00.000Z',
+        outcome: { item: 'staminaTopUp', previousStamina: 50, stamina: 70 },
+      });
+    });
+
+    const response = await getMyProfile(withAuth(makeEvent(), 'Wrestler'), ctx, cb);
+
+    expect(response!.statusCode).toBe(200);
+    expect(JSON.parse(response!.body).unusedInventoryCount).toBe(2);
+  });
+
+  it('shows unusedInventoryCount 0 for a player with no items', async () => {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+    await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
+
+    const response = await getMyProfile(withAuth(makeEvent(), 'Wrestler'), ctx, cb);
+
+    expect(JSON.parse(response!.body).unusedInventoryCount).toBe(0);
+  });
 });
 
 // ─── updateMyProfile ─────────────────────────────────────────────────
