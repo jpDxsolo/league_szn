@@ -32,6 +32,7 @@ import {
   boostableMatches,
   formatMoney,
   injuryWeeksLeft,
+  itemEffectText as effectText,
   PENDING_EFFECT_ITEMS,
   shopBlockReason,
   type ShopBlockReason,
@@ -48,27 +49,6 @@ interface ShopData {
   matches: Match[];
   names: Map<string, string>;
   requests: PlayerGmInterferenceRequest[];
-}
-
-/** The effect line for each item, with its numbers from the settings. */
-function effectText(item: CatalogItem, t: ReturnType<typeof useTranslation>['t']): string {
-  switch (item.key) {
-    case 'injuryShield':
-      return t('economyShop.items.injuryShield.effect', {
-        percent: Math.round(('chanceReduction' in item ? item.chanceReduction : 0) * 100),
-        count: 'matches' in item ? item.matches : 0,
-      });
-    case 'rehab':
-      return t('economyShop.items.rehab.effect', { count: 'weeksOff' in item ? item.weeksOff : 0 });
-    case 'staminaTopUp':
-      return t('economyShop.items.staminaTopUp.effect', { amount: 'amount' in item ? item.amount : 0 });
-    case 'simInterference':
-      return t('economyShop.items.simInterference.effect', { boost: 'ratingBoost' in item ? item.ratingBoost : 0 });
-    case 'gmInterference':
-      return t('economyShop.items.gmInterference.effect');
-    default:
-      return '';
-  }
 }
 
 /** The player shop (ECO-14): buy items, sim interference and GM interference. */

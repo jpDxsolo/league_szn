@@ -468,6 +468,7 @@
       "tagTeamRankings": "How Tag Team Rankings Work",
       "profile": "My Profile",
       "contractsAndMoney": "Contracts and Money",
+      "inventory": "Inventory",
       "challenges": "Challenges",
       "promos": "Promos",
       "episodes": "Episodes",
@@ -4801,7 +4802,9 @@
       "BOOST_ALREADY_BOUGHT": "You already bought interference for this match.",
       "REQUEST_PENDING": "You already have a request waiting on the GM.",
       "ALREADY_RESOLVED": "Another GM already resolved this request.",
-      "OWN_REQUEST": "This is your own request. Another GM has to resolve it."
+      "OWN_REQUEST": "This is your own request. Another GM has to resolve it.",
+      "STAMINA_FULL": "Your stamina is already full.",
+      "ITEM_ALREADY_USED": "You already used this item."
     },
     "gm": {
       "warning": "The GM may keep your money and do nothing.",
@@ -4832,6 +4835,58 @@
         "taken": "The GM took your money. Better luck next time.",
         "refunded": "The GM turned your request down and refunded your money."
       }
+    }
+  },
+  "inventory": {
+    "title": "Inventory",
+    "subtitle": "Items you bought in the shop wait here until you use them.",
+    "loadFailed": "Could not load your inventory.",
+    "unused": "Unused",
+    "empty": "Nothing waiting to be used.",
+    "emptyHint": "Items you buy in the shop land here.",
+    "bought": "Bought {{date}}",
+    "used": "Used {{date}}",
+    "use": "Use",
+    "useItem": "Use {{item}}",
+    "useFailed": "The item could not be used. Try again.",
+    "confirmTitle": "Use {{item}}?",
+    "confirmUse": "Use it",
+    "confirmHint": "Once used, the item can't be put back.",
+    "pickMatch": "Match",
+    "blocked": {
+      "shieldActive": "You already have an active injury shield.",
+      "noActiveInjury": "You're not injured.",
+      "injuryTooShort": "Needs at least 2 weeks left on your injury.",
+      "staminaFull": "Stamina is full.",
+      "noScheduledMatch": "Needs a scheduled match you haven't boosted yet."
+    },
+    "activeNow": "Active now",
+    "active": {
+      "shield_one": "{{count}} match left, {{percent}}% lower injury chance",
+      "shield_other": "{{count}} matches left, {{percent}}% lower injury chance",
+      "boost": "+{{boost}}% rating for {{match}}",
+      "injury": "Injury",
+      "injuredUntil": "Out until {{date}}",
+      "notInjured": "Not injured",
+      "stamina": "Stamina",
+      "staminaValue": "{{stamina}} / {{max}}"
+    },
+    "history": "History",
+    "noHistory": "You haven't used any items yet.",
+    "outcome": {
+      "rehab": "Back {{date}}, was {{previous}}",
+      "rehabHealed": "Fully healed",
+      "staminaTopUp": "{{from}} → {{to}}",
+      "injuryShield_one": "Active for your next match",
+      "injuryShield_other": "Active for your next {{count}} matches",
+      "simInterference": "+{{boost}}% rating for {{match}}",
+      "simInterferenceNoMatch": "+{{boost}}% rating in your match"
+    },
+    "result": {
+      "title": "{{item}} used",
+      "done": "Done",
+      "staminaBar": "Stamina {{stamina}} of {{max}}",
+      "shieldDetail": "Your injury chance is {{percent}}% lower while it lasts."
     }
   },
   "economyFines": {
