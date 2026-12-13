@@ -17,6 +17,10 @@ export interface Player {
   wins: number;
   losses: number;
   draws: number;
+  /** SREC-01: results settled by the official sim, apart from the record above. Missing means 0. */
+  simWins?: number;
+  simLosses?: number;
+  simDraws?: number;
   imageUrl?: string;
   psnId?: string;
   divisionId?: string;

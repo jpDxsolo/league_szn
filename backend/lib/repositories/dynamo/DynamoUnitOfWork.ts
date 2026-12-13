@@ -1258,6 +1258,42 @@ export class DynamoUnitOfWork implements UnitOfWork {
     this.tagLastStaged({ kind: 'guarded', entityName: 'Player', id: playerId });
   }
 
+  // ── Sim record (SREC-01) ─────────────────────────────────────────
+  incrementPlayerSimRecord(playerId: string, delta: RecordDelta): void {
+    const { parts, values } = simRecordIncrement(delta);
+    // Same guard as incrementPlayerRecord: never upsert a stale playerId.
+    this.staged.push({
+      Update: {
+        TableName: TableNames.PLAYERS,
+        Key: { playerId },
+        UpdateExpression: `SET ${parts.join(', ')}`,
+        ConditionExpression: 'attribute_exists(playerId) AND attribute_not_exists(deletedAt)',
+        ExpressionAttributeValues: values,
+      },
+    });
+    // A sim result drains stamina too; the condition write merges into this.
+    this.recordIncrementIndex.set(playerId, this.staged.length - 1);
+  }
+
+  incrementSimStanding(seasonId: string, playerId: string, delta: RecordDelta): void {
+    const { parts, values } = simRecordIncrement(delta);
+    // The update may create the row: give it an official 0-0-0 record too.
+    values[':zero'] = 0;
+    parts.unshift(
+      'wins = if_not_exists(wins, :zero)',
+      'losses = if_not_exists(losses, :zero)',
+      'draws = if_not_exists(draws, :zero)',
+    );
+    this.staged.push({
+      Update: {
+        TableName: TableNames.SEASON_STANDINGS,
+        Key: { seasonId, playerId },
+        UpdateExpression: `SET ${parts.join(', ')}`,
+        ExpressionAttributeValues: values,
+      },
+    });
+  }
+
   // ── Commit / Rollback ────────────────────────────────────────────
   async commit(): Promise<void> {
     if (this.committed) throw new Error('UnitOfWork already committed');
@@ -1323,6 +1359,26 @@ export class DynamoUnitOfWork implements UnitOfWork {
     this.committed = true;
     return Promise.resolve();
   }
+}
+
+/** SREC-01: the SET parts and values that add `delta` to simWins/simLosses/simDraws. */
+function simRecordIncrement(delta: RecordDelta): { parts: string[]; values: Record<string, unknown> } {
+  const parts: string[] = [];
+  const values: Record<string, unknown> = { ':timestamp': new Date().toISOString() };
+  const fields: Array<[keyof RecordDelta, string, string]> = [
+    ['wins', 'simWins', ':dsw'],
+    ['losses', 'simLosses', ':dsl'],
+    ['draws', 'simDraws', ':dsd'],
+  ];
+  for (const [deltaKey, field, valueKey] of fields) {
+    const amount = delta[deltaKey];
+    if (!amount) continue;
+    parts.push(`${field} = if_not_exists(${field}, :zero) + ${valueKey}`);
+    values[valueKey] = amount;
+    values[':zero'] = 0;
+  }
+  parts.push('updatedAt = :timestamp');
+  return { parts, values };
 }
 
 function extractConditionalFailureIndex(err: unknown): number {

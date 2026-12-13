@@ -846,6 +846,38 @@ export class InMemoryUnitOfWork implements UnitOfWork {
     });
   }
 
+  // ── Sim record (SREC-01) ─────────────────────────────────────────
+  incrementPlayerSimRecord(playerId: string, delta: RecordDelta): void {
+    // Same rules as incrementPlayerRecord: the player must exist, and a
+    // condition write may share the unit of work.
+    this.playerWrites.add(playerId);
+    this.preconditions.push(() => {
+      const player = this.stores.players.get(playerId);
+      if (!player || player.deletedAt) throw new ConcurrencyError('Player', playerId);
+    });
+    this.staged.push(() => {
+      const existing = this.stores.players.get(playerId);
+      if (existing) {
+        addSimRecord(existing, delta);
+        existing.updatedAt = new Date().toISOString();
+      }
+    });
+  }
+
+  incrementSimStanding(seasonId: string, playerId: string, delta: RecordDelta): void {
+    this.staged.push(() => {
+      let standing = this.stores.seasonStandings.find(
+        (s) => s.seasonId === seasonId && s.playerId === playerId,
+      );
+      if (!standing) {
+        standing = { seasonId, playerId, wins: 0, losses: 0, draws: 0, updatedAt: new Date().toISOString() };
+        this.stores.seasonStandings.push(standing);
+      }
+      addSimRecord(standing, delta);
+      standing.updatedAt = new Date().toISOString();
+    });
+  }
+
   async commit(): Promise<void> {
     if (this.committed) throw new Error('UnitOfWork already committed');
     this.committed = true;
@@ -864,4 +896,11 @@ export class InMemoryUnitOfWork implements UnitOfWork {
     this.preconditions = [];
     this.committed = true;
   }
+}
+
+/** SREC-01: add `delta` to a row's simWins/simLosses/simDraws (missing = 0). */
+function addSimRecord(row: Record<string, unknown>, delta: RecordDelta): void {
+  if (delta.wins) row.simWins = ((row.simWins as number) || 0) + delta.wins;
+  if (delta.losses) row.simLosses = ((row.simLosses as number) || 0) + delta.losses;
+  if (delta.draws) row.simDraws = ((row.simDraws as number) || 0) + delta.draws;
 }
