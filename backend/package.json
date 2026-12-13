@@ -24,6 +24,7 @@
     "backfill-tag-reigns": "ts-node scripts/backfill-tag-reigns.ts",
     "backfill-division-joined-at": "ts-node scripts/backfill-division-joined-at.ts",
     "backfill-sim-categories": "ts-node scripts/backfill-sim-categories.ts",
+    "backfill-sim-records": "ts-node scripts/backfill-sim-records.ts",
     "sim-calibration": "ts-node scripts/sim-calibration.ts",
     "cleanup-tag-title-player-overrides": "ts-node scripts/cleanup-tag-title-player-overrides.ts",
     "check-stack-limits": "node scripts/check-stack-limits.js",
