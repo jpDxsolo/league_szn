@@ -1,27 +1,30 @@
 /**
- * Applying shop effects (ECO-10). ECO-08 stores what a player bought on
- * `Player.effects` (and sim interference on `Match.simBoosts`); this module
- * uses them up:
+ * Applying shop items (ECO-10, SHOP-03). Nothing is applied at purchase any
+ * more: a purchase only adds an `unused` inventory item (SHOP-02), and the
+ * player uses it later with `POST /inventory/{itemId}/apply`
+ * (`useInventoryItem` below). Using an item writes its effect and marks the
+ * item `applied` (with `appliedAt`, `appliedTarget` and `outcome`) in one
+ * unit of work, so an item is used exactly once:
  *
- * - **Injury shield**: while it has `matchesLeft`, INJ-04's injury roll takes
- *   `reduction` off the chance (`injuryShieldReduction`, passed to
- *   `loadMatchConditionPlan` as `chanceReductionFor`). After the result
+ * - **Rehab** (`planRehab`): moves the active injury's return `weeksOff`
+ *   league weeks earlier and logs a `rehab` change on the injury.
+ * - **Stamina top-up** (`planStaminaTopUp`): adds stamina up to the maximum.
+ * - **Injury shield** (`planInjuryShield`): appends an `InjuryShieldEffect`
+ *   to `Player.effects`. While it has `matchesLeft`, INJ-04's injury roll
+ *   takes `reduction` off the chance (`injuryShieldReduction`, passed to
+ *   `loadMatchConditionPlan` as `chanceReductionFor`). After a result
  *   commits, `consumeInjuryShields` counts one match off each shield that was
- *   used. That writes the player row, so it can't share the result's
- *   transaction (the condition write already owns the row there): it runs in
- *   its own unit of work, like match pay, and never fails the result.
- * - **Rehab** and **stamina top-up** apply right after the purchase
- *   (`applyPendingEffects`): rehab moves the active injury's return one
- *   league week earlier per `weeksOff`, top-up adds stamina up to the
- *   maximum. A rehab bought while the injury ended in the meantime stays
- *   pending until the player has an active injury again.
- * - **Sim boost**: `simBoostModifiers` (lib/sim/loadSimInputs.ts) turns
- *   `Match.simBoosts` into rating modifiers; the official sim uses them and
- *   the result path never refunds them (only a manual result does).
+ *   used, in its own unit of work (the result's condition write already owns
+ *   the player row), and never fails the result.
+ * - **Sim interference**: writes a `SimBoost` (with the item's `itemId`) on
+ *   one of the player's own scheduled matches. `simBoostModifiers`
+ *   (lib/sim/loadSimInputs.ts) turns it into a rating modifier for the
+ *   official sim. If the match is never simulated, `refundSimBoosts` puts the
+ *   item back to `unused` instead of refunding money.
  *
- * Every use goes through `tx.updatePlayerCondition({ useEffect })`, which is
- * guarded on the effect's position and id, so an effect is used exactly once
- * and a racing write is retried from a fresh read.
+ * The item's numbers (weeks off, amount, reduction, boost) come from the shop
+ * settings at the time it is used. A racing write is retried from a fresh
+ * read.
  */
 import { getRepositories } from '../repositories';
 import { isConcurrentWriteError } from '../repositories/errors';
@@ -33,16 +36,27 @@ import type {
   PlayerConditionGuard,
   PlayerConditionPatch,
 } from '../repositories/injuries';
+import { applyInventoryItemApplication, type InventoryItemApplication } from '../repositories/inventory';
 import type {
   InjuryShieldEffect,
+  InventoryItem,
   Player,
-  RehabEffect,
-  StaminaTopUpEffect,
+  PurchaseOutcome,
 } from '../repositories/types';
-import { activeInjury, currentStamina } from '../injuries';
+import type { ShopSettings } from '../policies/economyDefaults';
+import { activeInjury, currentStamina, injuryWeeksLeft } from '../injuries';
 import { returnDate } from '../policies/fatigue';
 import { leagueWeekOf } from '../leagueWeek';
-import { isActiveInjuryShield } from './effects';
+import {
+  buildPlayerEffect,
+  buildSimBoost,
+  checkInjuryShield,
+  checkRehab,
+  checkSimInterference,
+  checkStaminaTopUp,
+  isActiveInjuryShield,
+  type ApplyRefusal,
+} from './effects';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -131,22 +145,23 @@ function weeksAfterRehab(weeks: number, returnsAtBefore: string, returnsAtAfter:
 
 export interface RehabPlan {
   injuryStartedAt: string;
+  returnsAtBefore: string;
+  returnsAt: string;
   injuryPatch: InjuryPatch;
   conditionPatch: PlayerConditionPatch;
   guard: PlayerConditionGuard;
 }
 
-/** Pure: the writes for using `effect` (at `index`) on the player's active injury; null without one. */
+/** Pure: the writes for a rehab of `weeksOff` weeks on the player's active injury; null without one. */
 export function planRehab(
   player: Pick<Player, 'playerId' | 'userId' | 'currentInjury'>,
-  effect: RehabEffect,
-  index: number,
+  weeksOff: number,
   now: string,
   timezone: string,
 ): RehabPlan | null {
   const injury = activeInjury(player, now);
   if (!injury) return null;
-  const returnsAt = rehabReturnDate(injury, effect.weeksOff, now, timezone);
+  const returnsAt = rehabReturnDate(injury, weeksOff, now, timezone);
   const weeks = weeksAfterRehab(injury.weeks, injury.returnsAt, returnsAt);
   const change: InjuryChange = {
     kind: 'rehab',
@@ -159,11 +174,10 @@ export function planRehab(
   };
   return {
     injuryStartedAt: injury.startedAt,
+    returnsAtBefore: injury.returnsAt,
+    returnsAt,
     injuryPatch: { returnsAt, weeks, appendChanges: [change] },
-    conditionPatch: {
-      currentInjury: { ...injury, returnsAt, weeks },
-      useEffect: { effectId: effect.effectId, index },
-    },
+    conditionPatch: { currentInjury: { ...injury, returnsAt, weeks } },
     guard: { currentInjuryId: injury.injuryId },
   };
 }
@@ -175,74 +189,177 @@ export function toppedUpStamina(stamina: number, amount: number, maxStamina: num
   return Math.min(maxStamina, Math.max(0, stamina) + Math.max(0, amount));
 }
 
-/** Pure: the write for using a stamina top-up (at `index`). */
+/** Pure: the write for a stamina top-up of `amount`. */
 export function planStaminaTopUp(
   player: Pick<Player, 'stamina' | 'currentInjury'>,
-  effect: StaminaTopUpEffect,
-  index: number,
+  amount: number,
   maxStamina: number,
 ): { patch: PlayerConditionPatch; guard: PlayerConditionGuard } {
   return {
-    patch: {
-      stamina: toppedUpStamina(currentStamina(player, maxStamina), effect.amount, maxStamina),
-      useEffect: { effectId: effect.effectId, index },
-    },
+    patch: { stamina: toppedUpStamina(currentStamina(player, maxStamina), amount, maxStamina) },
     guard: { stamina: typeof player.stamina === 'number' ? player.stamina : null },
   };
 }
 
-// ─── Pending effects ────────────────────────────────────────────────
-
-/** Most effects one call applies; a player has at most a handful pending. */
-const MAX_EFFECTS_PER_CALL = 10;
+// ─── Injury shield from the inventory (SHOP-03) ─────────────────────
 
 /**
- * Applies the player's pending rehab and stamina top-ups, one unit of work
- * each, oldest first. Called right after a purchase (and again when the
- * purchase is retried), so an effect whose write failed is picked up later.
- * Returns the ids of the effects it used. Never throws for a racing write.
+ * Pure: the write that starts `effect` (a new shield), guarded on the number
+ * of effects as read so a shield started in the meantime is never doubled.
+ * It counts down from the player's next match.
  */
-export async function applyPendingEffects(playerId: string, now: Date = new Date()): Promise<string[]> {
+export function planInjuryShield(
+  player: EffectsField,
+  effect: InjuryShieldEffect,
+): { patch: PlayerConditionPatch; guard: PlayerConditionGuard } {
+  return {
+    patch: { addEffect: effect },
+    guard: { effectCount: (player.effects ?? []).length },
+  };
+}
+
+// ─── Using an inventory item (SHOP-03) ──────────────────────────────
+
+export type UseInventoryItemResult =
+  | { kind: 'applied'; item: InventoryItem; outcome: PurchaseOutcome }
+  | { kind: 'refused'; refusal: ApplyRefusal }
+  /** The caller has no such item (another player's item looks the same). */
+  | { kind: 'itemNotFound' }
+  | { kind: 'matchNotFound' };
+
+/** What one attempt would write: the effect, the item's application and the result. */
+type UsePlan =
+  | { refusal: ApplyRefusal }
+  | { matchNotFound: true }
+  | { stage: (tx: UnitOfWork) => void; outcome: PurchaseOutcome; appliedTarget?: string };
+
+const ITEM_ALREADY_USED: ApplyRefusal = {
+  code: 'ITEM_ALREADY_USED',
+  message: 'This item was already used or refunded',
+};
+
+/**
+ * Uses one of the player's inventory items now (`POST /inventory/{itemId}/apply`):
+ * checks it can be used, then writes its effect and `tx.markInventoryItemApplied`
+ * in one unit of work. A refusal leaves the item `unused`. `target` is the
+ * matchId for sim interference (the caller checks it is given only there).
+ * A racing write is retried from a fresh read; the last one throws.
+ */
+export async function useInventoryItem(
+  playerId: string,
+  itemId: string,
+  target: string | undefined,
+  now: Date = new Date(),
+): Promise<UseInventoryItemResult> {
   const repos = getRepositories();
-  const { roster: { players }, runInTransaction } = repos;
-  const tunables = await repos.user.siteConfig.getInjuryTunables();
-  const nowIso = now.toISOString();
-  const applied: string[] = [];
-  let conflicts = 0;
+  const { roster: { players }, inventory, runInTransaction } = repos;
+  const { shop } = await repos.user.siteConfig.getEconomySettings();
+  const appliedAt = now.toISOString();
 
-  for (let round = 0; round < MAX_EFFECTS_PER_CALL && conflicts < EFFECT_WRITE_ATTEMPTS; round++) {
-    const player = await players.findById(playerId);
-    if (!player || player.deletedAt) break;
+  for (let attempt = 1; ; attempt++) {
+    const [player, item] = await Promise.all([players.findById(playerId), inventory.get(playerId, itemId)]);
+    if (!player || player.deletedAt || !item) return { kind: 'itemNotFound' };
+    if (item.status !== 'unused') return { kind: 'refused', refusal: ITEM_ALREADY_USED };
 
-    const effects = player.effects ?? [];
-    let staged: ((tx: UnitOfWork) => void) | null = null;
-    let effectId = '';
-    for (let index = 0; index < effects.length && !staged; index++) {
-      const effect = effects[index];
-      if (effect.kind === 'staminaTopUp') {
-        const { patch, guard } = planStaminaTopUp(player, effect, index, tunables.maxStamina);
-        staged = (tx) => tx.updatePlayerCondition(playerId, patch, guard);
-        effectId = effect.effectId;
-      } else if (effect.kind === 'rehab') {
-        const plan = planRehab(player, effect, index, nowIso, tunables.timezone);
-        if (!plan) continue; // No active injury: it waits for one.
-        staged = (tx) => {
-          tx.updateInjury(playerId, plan.injuryStartedAt, plan.injuryPatch);
-          tx.updatePlayerCondition(playerId, plan.conditionPatch, plan.guard);
-        };
-        effectId = effect.effectId;
-      }
-    }
-    if (!staged) break;
+    const plan = await planUse(player, item, target, shop, appliedAt);
+    if ('refusal' in plan) return { kind: 'refused', refusal: plan.refusal };
+    if ('matchNotFound' in plan) return { kind: 'matchNotFound' };
 
-    const stage = staged;
+    const application: InventoryItemApplication = {
+      appliedAt,
+      ...(plan.appliedTarget !== undefined && { appliedTarget: plan.appliedTarget }),
+      outcome: plan.outcome,
+    };
     try {
-      await runInTransaction(async (tx) => stage(tx));
-      applied.push(effectId);
+      await runInTransaction(async (tx) => {
+        plan.stage(tx);
+        tx.markInventoryItemApplied(playerId, itemId, application);
+      });
+      return { kind: 'applied', item: applyInventoryItemApplication(item, application), outcome: plan.outcome };
     } catch (err) {
-      if (!isConcurrentWriteError(err)) throw err;
-      conflicts++;
+      if (isConcurrentWriteError(err) && attempt < EFFECT_WRITE_ATTEMPTS) continue;
+      throw err;
     }
   }
-  return applied;
+}
+
+async function planUse(
+  player: Player,
+  item: InventoryItem,
+  target: string | undefined,
+  shop: ShopSettings,
+  now: string,
+): Promise<UsePlan> {
+  const playerId = player.playerId;
+  switch (item.item) {
+    case 'rehab': {
+      const tunables = await getRepositories().user.siteConfig.getInjuryTunables();
+      const refusal = checkRehab(injuryWeeksLeft(player, now));
+      if (refusal) return { refusal };
+      const plan = planRehab(player, shop.rehab.weeksOff, now, tunables.timezone);
+      if (!plan) return { refusal: { code: 'NO_ACTIVE_INJURY', message: 'Rehab needs an active injury' } };
+      return {
+        stage: (tx) => {
+          tx.updateInjury(playerId, plan.injuryStartedAt, plan.injuryPatch);
+          tx.updatePlayerCondition(playerId, plan.conditionPatch, plan.guard);
+        },
+        outcome: {
+          item: 'rehab',
+          previousReturnsAt: plan.returnsAtBefore,
+          returnsAt: plan.returnsAt,
+          healed: Date.parse(plan.returnsAt) <= Date.parse(now),
+        },
+      };
+    }
+    case 'staminaTopUp': {
+      const { maxStamina } = await getRepositories().user.siteConfig.getInjuryTunables();
+      const previousStamina = currentStamina(player, maxStamina);
+      const refusal = checkStaminaTopUp(previousStamina, maxStamina);
+      if (refusal) return { refusal };
+      const { patch, guard } = planStaminaTopUp(player, shop.staminaTopUp.amount, maxStamina);
+      return {
+        stage: (tx) => tx.updatePlayerCondition(playerId, patch, guard),
+        outcome: { item: 'staminaTopUp', previousStamina, stamina: patch.stamina ?? previousStamina },
+      };
+    }
+    case 'injuryShield': {
+      const refusal = checkInjuryShield(player.effects);
+      if (refusal) return { refusal };
+      const effect = buildPlayerEffect('injuryShield', shop, {
+        effectId: item.itemId,
+        purchasedAt: item.purchasedAt,
+        purchaseKey: item.purchaseKey,
+      }) as InjuryShieldEffect;
+      const { patch, guard } = planInjuryShield(player, effect);
+      return {
+        stage: (tx) => tx.updatePlayerCondition(playerId, patch, guard),
+        outcome: { item: 'injuryShield', matchesLeft: effect.matchesLeft, reduction: effect.reduction },
+      };
+    }
+    case 'simInterference': {
+      if (target === undefined) {
+        return { refusal: { code: 'MATCH_NOT_SCHEDULED', message: 'Sim interference needs a scheduled match' } };
+      }
+      const match = await getRepositories().competition.matches.findByIdWithDate(target);
+      if (!match) return { matchNotFound: true };
+      const refusal = checkSimInterference(match, playerId);
+      if (refusal) return { refusal };
+      const boost = buildSimBoost(playerId, shop, {
+        purchasedAt: item.purchasedAt,
+        purchaseKey: item.purchaseKey,
+        itemId: item.itemId,
+      });
+      return {
+        // Guarded on the match as read: still scheduled, no boost added since.
+        stage: (tx) => tx.updateMatch(
+          match.matchId,
+          match.date,
+          { simBoosts: [...(match.simBoosts ?? []), boost] },
+          { kind: 'unchangedSince', updatedAt: match.updatedAt },
+        ),
+        outcome: { item: 'simInterference', matchId: match.matchId, ratingBoost: boost.boost },
+        appliedTarget: match.matchId,
+      };
+    }
+  }
 }
