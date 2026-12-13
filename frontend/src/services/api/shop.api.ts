@@ -72,14 +72,64 @@ export type PlayerEffect = InjuryShieldEffect | RehabEffect | StaminaTopUpEffect
 export interface OwnEconomyFields {
   balance?: number;
   effects?: PlayerEffect[];
+  /** SHOP-02: items waiting in the inventory, for the nav badge. */
+  unusedInventoryCount?: number;
 }
 
-export interface PurchaseResult {
+/*
+ * Inventory (SHOP-01, SHOP-02). Mirrors `InventoryItem` in
+ * `backend/lib/repositories/types.ts` and `backend/functions/shop/getMyInventory.ts`.
+ */
+export type InventoryItemStatus = 'unused' | 'applied' | 'refunded';
+
+/** What using an item did, keyed by `item`. */
+export type PurchaseOutcome =
+  | { item: 'rehab'; previousReturnsAt: string; returnsAt: string; healed: boolean }
+  | { item: 'staminaTopUp'; previousStamina: number; stamina: number }
+  | { item: 'injuryShield'; matchesLeft: number; reduction: number }
+  | { item: 'simInterference'; matchId: string; ratingBoost: number };
+
+export interface InventoryItem {
+  playerId: string;
+  itemId: string;
   item: PurchasableItem;
-  entry: ShopLedgerEntry;
+  status: InventoryItemStatus;
+  purchasedAt: string;
+  purchaseKey: string;
+  price: number;
+  appliedAt?: string;
+  appliedTarget?: string;
+  outcome?: PurchaseOutcome;
+  refundedAt?: string;
+}
+
+/** A sim boost the player has on an upcoming match. */
+export interface ActiveSimBoost {
+  playerId: string;
+  boost: number;
+  purchasedAt: string;
+  purchaseKey: string;
+  matchId: string;
+  matchDate: string;
+}
+
+export interface MyInventory {
+  /** Waiting to be used, newest purchase first. */
+  unused: InventoryItem[];
+  /** Used, newest use first (latest 50). */
+  applied: InventoryItem[];
+  activeEffects: {
+    injuryShields: InjuryShieldEffect[];
+    simBoosts: ActiveSimBoost[];
+  };
+}
+
+/** SHOP-02: a purchase adds an unused inventory item; nothing applies yet. */
+export interface PurchaseResult {
   balance: number;
-  effect?: PlayerEffect;
-  simBoost?: { playerId: string; boost: number; purchasedAt: string; matchId: string };
+  item: InventoryItem;
+  unusedCount: number;
+  entry: ShopLedgerEntry;
   alreadyApplied: boolean;
 }
 
@@ -128,15 +178,21 @@ export interface ResolveGmInterferenceInput {
 
 export const shopApi = {
   /**
-   * POST /shop/purchase (the player themselves). `target` is the matchId for
-   * sim interference. A resent `requestId` never charges twice. Refusals are
-   * 409s with a `code` (see SHOP_REFUSAL_CODES).
+   * POST /shop/purchase (the player themselves). The item goes into the
+   * inventory as unused (SHOP-02). `target` is no longer read by the server
+   * (sim interference picks its match when used). A resent `requestId` never
+   * charges twice. Refusals are 409s with a `code` (see SHOP_REFUSAL_CODES).
    */
   purchase: async (input: { item: PurchasableItem; target?: string; requestId?: string }): Promise<PurchaseResult> => {
     return fetchWithAuth(`${API_BASE_URL}/shop/purchase`, {
       method: 'POST',
       body: JSON.stringify(input),
     });
+  },
+
+  /** GET /inventory/me (SHOP-02): unused and applied items plus active effects. */
+  getMyInventory: async (signal?: AbortSignal): Promise<MyInventory> => {
+    return fetchWithAuth(`${API_BASE_URL}/inventory/me`, {}, signal);
   },
 
   /** POST /shop/gm-interference: pays up front and files the request. */
