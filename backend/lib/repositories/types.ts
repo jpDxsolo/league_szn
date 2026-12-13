@@ -261,6 +261,13 @@ export interface Player {
   // PublicProfile) stay untouched.
   currentWrestlerId?: string;
   alternateWrestlerId?: string;
+  /**
+   * NICK-01: a nickname per character slot, at most 40 characters. `nickname`
+   * stays when the primary wrestler changes; `alternateNickname` is cleared
+   * when the alternate wrestler is removed.
+   */
+  nickname?: string;
+  alternateNickname?: string;
   wins: number;
   losses: number;
   draws: number;

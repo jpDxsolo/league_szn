@@ -853,3 +853,105 @@ describe('assigning a wrestler with stale release state', () => {
     });
   });
 });
+
+// ─── NICK-01: nicknames follow the slots ─────────────────────────────
+
+describe('nicknames when wrestler slots change', () => {
+  async function seedPlayerWithBothSlots(sub?: string) {
+    const rock = await seedWrestler('The Rock');
+    const foley = await seedWrestler('Mick Foley');
+    const created = await createPlayer(
+      makeEvent({
+        body: JSON.stringify({
+          name: 'John',
+          currentWrestlerId: rock.wrestlerId,
+          alternateWrestlerId: foley.wrestlerId,
+        }),
+      }),
+      ctx,
+      cb,
+    );
+    const { playerId } = JSON.parse(created!.body);
+    await repos.roster.players.update(playerId, {
+      nickname: 'The Great One',
+      alternateNickname: 'Mrs. Foley\'s Baby Boy',
+      ...(sub ? { userId: sub } : {}),
+    });
+    return playerId as string;
+  }
+
+  it('updateMyProfile keeps the nickname when the primary wrestler changes', async () => {
+    const playerId = await seedPlayerWithBothSlots('user-sub-1');
+    const austin = await seedWrestler('Stone Cold');
+
+    const result = await updateMyProfile(
+      withWrestlerAuth(makeEvent({ httpMethod: 'PUT', body: JSON.stringify({ currentWrestlerId: austin.wrestlerId }) })),
+      ctx,
+      cb,
+    );
+
+    expect(result!.statusCode).toBe(200);
+    const after = await repos.roster.players.findById(playerId);
+    expect(after?.currentWrestler).toBe('Stone Cold');
+    expect(after?.nickname).toBe('The Great One');
+    expect(after?.alternateNickname).toBe('Mrs. Foley\'s Baby Boy');
+  });
+
+  it('updateMyProfile clears the alternate nickname when the alternate wrestler is removed', async () => {
+    const playerId = await seedPlayerWithBothSlots('user-sub-1');
+
+    const result = await updateMyProfile(
+      withWrestlerAuth(makeEvent({ httpMethod: 'PUT', body: JSON.stringify({ alternateWrestlerId: '' }) })),
+      ctx,
+      cb,
+    );
+
+    expect(result!.statusCode).toBe(200);
+    const after = await repos.roster.players.findById(playerId);
+    expect(after).not.toHaveProperty('alternateWrestlerId');
+    expect(after).not.toHaveProperty('alternateNickname');
+    expect(after?.nickname).toBe('The Great One');
+  });
+
+  it('updatePlayer keeps the nickname when the primary wrestler changes', async () => {
+    const playerId = await seedPlayerWithBothSlots();
+    const austin = await seedWrestler('Stone Cold');
+
+    await updatePlayer(
+      makeEvent({ httpMethod: 'PUT', pathParameters: { playerId }, body: JSON.stringify({ currentWrestlerId: austin.wrestlerId }) }),
+      ctx,
+      cb,
+    );
+
+    expect((await repos.roster.players.findById(playerId))?.nickname).toBe('The Great One');
+  });
+
+  it('updatePlayer keeps the alternate nickname when the alternate is swapped, not removed', async () => {
+    const playerId = await seedPlayerWithBothSlots();
+    const kane = await seedWrestler('Kane');
+
+    await updatePlayer(
+      makeEvent({ httpMethod: 'PUT', pathParameters: { playerId }, body: JSON.stringify({ alternateWrestlerId: kane.wrestlerId }) }),
+      ctx,
+      cb,
+    );
+
+    const after = await repos.roster.players.findById(playerId);
+    expect(after?.alternateWrestler).toBe('Kane');
+    expect(after?.alternateNickname).toBe('Mrs. Foley\'s Baby Boy');
+  });
+
+  it('updatePlayer clears the alternate nickname when the alternate wrestler is removed', async () => {
+    const playerId = await seedPlayerWithBothSlots();
+
+    await updatePlayer(
+      makeEvent({ httpMethod: 'PUT', pathParameters: { playerId }, body: JSON.stringify({ alternateWrestlerId: '' }) }),
+      ctx,
+      cb,
+    );
+
+    const after = await repos.roster.players.findById(playerId);
+    expect(after).not.toHaveProperty('alternateNickname');
+    expect(after?.nickname).toBe('The Great One');
+  });
+});

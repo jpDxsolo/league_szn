@@ -14,6 +14,10 @@ export interface Player {
   /** FK to Wrestlers table (P1 of #294). Denormalized name fields above remain as the display cache. */
   currentWrestlerId?: string;
   alternateWrestlerId?: string;
+  /** NICK-01: nickname for the primary slot (max 40 characters). */
+  nickname?: string;
+  /** NICK-01: nickname for the alternate slot; cleared when the alternate is removed. */
+  alternateNickname?: string;
   wins: number;
   losses: number;
   draws: number;
