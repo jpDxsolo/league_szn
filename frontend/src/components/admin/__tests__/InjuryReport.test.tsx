@@ -29,7 +29,7 @@ vi.mock('../../../services/api/injuries.api', () => ({
   },
 }));
 vi.mock('../../../contexts/AuthContext', () => ({ useAuth: mockUseAuth }));
-vi.mock('../../../services/api', () => ({ playersApi: { getAll: mockGetPlayers } }));
+vi.mock('../../../services/api', () => ({ playersApi: { getAllWithActivity: mockGetPlayers } }));
 vi.mock('react-i18next', async () => (await import('./i18nMock')).i18nMock);
 
 import InjuryReport from '../InjuryReport';
@@ -57,7 +57,8 @@ const entry: InjuryBoardEntry = {
 const roster = [
   { playerId: 'p1', name: 'Rock', currentWrestler: 'The Rock', stamina: 30, wins: 0, losses: 0, draws: 0,
     currentInjury: { startedAt: entry.injury.startedAt, returnsAt, severity: 'moderate', weeks: 2 } },
-  { playerId: 'p2', name: 'Steve', currentWrestler: 'Stone Cold', wins: 0, losses: 0, draws: 0 },
+  { playerId: 'p2', name: 'Steve', currentWrestler: 'Stone Cold', wins: 0, losses: 0, draws: 0,
+    lastMatchDate: new Date().toISOString() },
 ];
 
 beforeEach(() => {
@@ -83,6 +84,23 @@ describe('InjuryReport', () => {
     const table = await screen.findByRole('table', { name: 'injuryReport.rosterTitle' });
     expect(within(table).getByText('Stone Cold').closest('tr')).not.toHaveClass('injury-report__row--low');
     expect(within(table).getByText('The Rock').closest('tr')).toHaveClass('injury-report__row--low');
+  });
+
+  it('hides inactive players who are not injured until asked', async () => {
+    mockGetPlayers.mockResolvedValue([
+      ...roster,
+      { playerId: 'p3', name: 'Idle', currentWrestler: 'Sting', wins: 0, losses: 0, draws: 0,
+        lastMatchDate: '2020-01-01T00:00:00.000Z' },
+    ]);
+    render(<InjuryReport />);
+    const table = await screen.findByRole('table', { name: 'injuryReport.rosterTitle' });
+    // Rock has no recent match but is injured, so he stays.
+    expect(within(table).getByText('The Rock')).toBeInTheDocument();
+    expect(within(table).queryByText('Sting')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /injuryReport.showInactive/ }));
+
+    expect(within(table).getByText('Sting')).toBeInTheDocument();
   });
 
   it('heals an injury after confirming and reloads the board', async () => {

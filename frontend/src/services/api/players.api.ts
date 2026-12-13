@@ -34,6 +34,11 @@ export const playersApi = {
     return fetchWithAuth(`${API_BASE_URL}/players?includeHidden=true`, {}, signal);
   },
 
+  /** Staff only: the public list plus each player's `lastMatchDate`, for hiding inactive players. */
+  getAllWithActivity: async (signal?: AbortSignal): Promise<Player[]> => {
+    return fetchWithAuth(`${API_BASE_URL}/players?withActivity=true`, {}, signal);
+  },
+
   /** Public name lookup covering all players, so old matches can resolve names. */
   getDirectory: async (signal?: AbortSignal): Promise<PlayerDirectoryEntry[]> => {
     return fetchWithAuth(`${API_BASE_URL}/players?view=directory`, {}, signal);

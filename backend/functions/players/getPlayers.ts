@@ -5,6 +5,7 @@ import { isNeedsWrestler, isPlayerVisible } from '../../lib/needsWrestler';
 import { getVerifiedCaller, isStaff } from '../../lib/optionalCaller';
 import { toPublicPlayer } from '../../lib/publicPlayer';
 import { isDeactivated } from '../../lib/discipline';
+import { lastMatchDates } from '../../lib/lastMatchDates';
 
 /**
  * GET /players
@@ -20,8 +21,8 @@ import { isDeactivated } from '../../lib/discipline';
  */
 export const handler: APIGatewayProxyHandler = async (event) => {
   try {
-    const { view, includeHidden } = event.queryStringParameters || {};
-    const { roster: { players: playersRepo } } = getRepositories();
+    const { view, includeHidden, withActivity } = event.queryStringParameters || {};
+    const { roster: { players: playersRepo }, competition: { matches: matchesRepo } } = getRepositories();
 
     if (view === 'directory') {
       const allPlayers = await playersRepo.listWithDeleted();
@@ -41,7 +42,16 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       ? players
       : players.filter(isPlayerVisible);
 
-    return success(listed.map((player) => toPublicPlayer(player, caller)));
+    const rows = listed.map((player) => toPublicPlayer(player, caller));
+    // Staff pages hide players who haven't wrestled lately, so they ask for each
+    // player's latest completed match. Costs a scan of completed matches.
+    if (withActivity !== 'true' || !isStaff(caller)) return success(rows);
+
+    const latest = lastMatchDates(await matchesRepo.listCompleted(), new Set(listed.map((player) => player.playerId)));
+    return success(rows.map((row) => {
+      const lastMatchDate = latest.get(row.playerId);
+      return lastMatchDate ? { ...row, lastMatchDate } : row;
+    }));
   } catch (err) {
     console.error('Error fetching players:', err);
     return serverError('Failed to fetch players');

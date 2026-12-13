@@ -14,6 +14,7 @@ import {
   staminaOf,
 } from '../../utils/injuryBooking';
 import { isNeedsWrestler } from '../../utils/needsWrestler';
+import { isInactive } from '../../utils/playerActivity';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
 import DataTable, { type DataTableColumn } from '../ui/DataTable';
@@ -73,6 +74,8 @@ export default function InjuryReport() {
   const [staminaDraft, setStaminaDraft] = useState('');
   const [noteDraft, setNoteDraft] = useState('');
   const [rosterPage, setRosterPage] = useState(0);
+  const [showInactive, setShowInactive] = useState(false);
+  const [loadedAt, setLoadedAt] = useState(0);
   const [createPlayerId, setCreatePlayerId] = useState('');
   const [createSeverity, setCreateSeverity] = useState<InjurySeverityKey>('minor');
   const [createAttempted, setCreateAttempted] = useState(false);
@@ -85,10 +88,11 @@ export default function InjuryReport() {
     try {
       const [board, roster] = await Promise.all([
         injuriesApi.listActive(signal),
-        playersApi.getAll(signal),
+        playersApi.getAllWithActivity(signal),
       ]);
       setEntries(board);
       setPlayers(roster);
+      setLoadedAt(Date.now());
     } catch (err) {
       if (signal?.aborted) return;
       setLoadError(err instanceof Error ? err.message : t('injuryReport.loadError'));
@@ -110,13 +114,24 @@ export default function InjuryReport() {
     return () => controller.abort();
   }, [load]);
 
-  const rosterRows = useMemo<RosterRow[]>(() => players.map((player) => ({
+  // Inactive = no completed match in INACTIVE_DAYS. Injured players always stay listed.
+  const isHidden = useCallback(
+    (player: PlayerWithCondition) => isInactive(player, loadedAt) && injuredUntil(player) === null,
+    [loadedAt],
+  );
+  const hiddenInactive = useMemo(() => players.filter(isHidden).length, [players, isHidden]);
+  const shownPlayers = useMemo(
+    () => (showInactive ? players : players.filter((player) => !isHidden(player))),
+    [players, showInactive, isHidden],
+  );
+
+  const rosterRows = useMemo<RosterRow[]>(() => shownPlayers.map((player) => ({
     playerId: player.playerId,
     name: player.name,
     wrestler: isNeedsWrestler(player.currentWrestler) ? '' : player.currentWrestler,
     stamina: staminaOf(player),
     injuredUntil: injuredUntil(player),
-  })), [players]);
+  })), [shownPlayers]);
 
   const openAction = (action: PendingAction) => {
     setActionError(null);
@@ -405,6 +420,17 @@ export default function InjuryReport() {
       <section className="injury-report__section" aria-labelledby="injury-report-roster">
         <h2 id="injury-report-roster" className="ar-section-title">{t('injuryReport.rosterTitle')}</h2>
         <p className="ar-hint">{t('injuryReport.rosterHint', { threshold: LOW_STAMINA_THRESHOLD })}</p>
+        <label className="ar-check">
+          <input
+            type="checkbox"
+            checked={showInactive}
+            onChange={(event) => {
+              setShowInactive(event.target.checked);
+              setRosterPage(0);
+            }}
+          />
+          {t('injuryReport.showInactive', { count: hiddenInactive })}
+        </label>
         <DataTable
           columns={rosterColumns}
           rows={rosterRows}
@@ -508,7 +534,7 @@ export default function InjuryReport() {
               onChange={(event) => setCreatePlayerId(event.target.value)}
             >
               <option value="">{t('injuryReport.choosePlayer')}</option>
-              {players.map((player) => (
+              {shownPlayers.map((player) => (
                 <option key={player.playerId} value={player.playerId}>
                   {isNeedsWrestler(player.currentWrestler) ? player.name : `${player.currentWrestler} (${player.name})`}
                 </option>

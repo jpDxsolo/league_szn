@@ -4508,6 +4508,7 @@
       "side": "Seite {{number}}",
       "memberLabel": "Seite {{side}}, Wrestler {{member}}",
       "pickWrestler": "Wrestler wählen",
+      "showInactive": "Inaktive anzeigen ({{count}})",
       "removeMember": "Wrestler {{member}} von Seite {{side}} entfernen",
       "addPartner": "Partner hinzufügen",
       "removeSide": "Seite entfernen",
@@ -4622,6 +4623,7 @@
     "noInjuries": "Gerade ist niemand verletzt.",
     "rosterTitle": "Ausdauer im Kader",
     "rosterHint": "Ausdauer unter {{threshold}} ist hervorgehoben.",
+    "showInactive": "Inaktive anzeigen ({{count}})",
     "columns": {
       "player": "Spieler",
       "severity": "Schwere",

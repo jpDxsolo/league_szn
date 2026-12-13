@@ -72,6 +72,8 @@ export interface Player {
   stamina?: number;
   /** Public: the open injury. Can still be set after `returnsAt` until the weekly recovery clears it. */
   currentInjury?: PublicCurrentInjury;
+  /** Staff only, with `?withActivity=true`: the latest completed match. Missing means none. */
+  lastMatchDate?: string;
 }
 
 /** A player's W-L-D, form and streak counting only results since they joined their division. */

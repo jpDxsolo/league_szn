@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Player, SimulatePreviewResponse } from '../../../types';
 
@@ -12,7 +12,7 @@ const { mockSimulate, mockGetPlayers, mockGetStipulations, mockGetMatchTypes } =
 
 vi.mock('../../../services/api', () => ({
   matchesApi: { simulate: mockSimulate },
-  playersApi: { getAll: mockGetPlayers },
+  playersApi: { getAllWithActivity: mockGetPlayers },
   stipulationsApi: { getAll: mockGetStipulations },
   matchTypesApi: { getAll: mockGetMatchTypes },
 }));
@@ -24,7 +24,10 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: stableT }) }));
 import MatchSimulator from '../MatchSimulator';
 
 function player(playerId: string, name: string, currentWrestler: string): Player {
-  return { playerId, name, currentWrestler, wins: 0, losses: 0, draws: 0, createdAt: 'x', updatedAt: 'x' };
+  return {
+    playerId, name, currentWrestler, wins: 0, losses: 0, draws: 0, createdAt: 'x', updatedAt: 'x',
+    lastMatchDate: new Date().toISOString(),
+  };
 }
 
 const players = [player('p1', 'Alice', 'Cena'), player('p2', 'Bob', 'Rock'), player('p3', 'Cara', 'Edge')];
@@ -87,6 +90,17 @@ describe('MatchSimulator', () => {
     const otherSide = screen.getByLabelText('sim.simulator.memberLabel 2 1');
     const takenOption = Array.from((otherSide as HTMLSelectElement).options).find((option) => option.value === 'p1');
     expect(takenOption?.disabled).toBe(true);
+  });
+
+  it('offers only active wrestlers until inactive ones are shown', async () => {
+    mockGetPlayers.mockResolvedValue([...players, { ...player('p4', 'Dan', 'Sting'), lastMatchDate: '2020-01-01T00:00:00.000Z' }]);
+    render(<MatchSimulator />);
+    const select = await screen.findByLabelText('sim.simulator.memberLabel 1 1');
+    expect(within(select).queryByRole('option', { name: /Sting/ })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /sim.simulator.showInactive/ }));
+
+    expect(within(select).getByRole('option', { name: /Sting/ })).toBeInTheDocument();
   });
 
   it('adds up to four sides', async () => {
