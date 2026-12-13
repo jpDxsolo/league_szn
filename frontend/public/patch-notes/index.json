@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.8.0",
+      "date": "2026-12-13",
+      "title": "Inventory, Nicknames and SLW",
+      "titleDe": "Inventar, Spitznamen und SLW",
+      "file": "v1.8.0.md",
+      "summary": "The league is now Szn League Wrestling. Shop items wait in your new inventory until you use them, you can give your wrestler a nickname that shows wherever your name does, and the shows have their own Episodes page with a live card for Twitch streams. Simulated matches go on a separate sim record and no longer count toward the standings.",
+      "summaryDe": "Die Liga heißt jetzt Szn League Wrestling. Shop-Artikel warten in deinem neuen Inventar, bis du sie benutzt, du kannst deinem Wrestler einen Spitznamen geben, der überall bei deinem Namen steht, und die Shows haben eine eigene Episoden-Seite mit einer Live-Karte für Twitch-Streams. Simulierte Matches landen in einer separaten Sim-Bilanz und zählen nicht mehr für die Tabelle."
+    },
+    {
       "version": "1.7.0",
       "date": "2026-11-25",
       "title": "Stamina and Injuries",

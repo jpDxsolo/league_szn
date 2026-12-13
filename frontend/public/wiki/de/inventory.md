@@ -41,4 +41,4 @@ Dieser Bereich zeigt, was gerade für dich wirkt:
 
 Jeder benutzte Artikel steht im **Verlauf**, mit dem Datum und dem, was er bewirkt hat. Dein Inventar ist privat: Nur du und die GMs sehen es.
 
-Trägt ein GM ein Match von Hand ein, statt es zu simulieren, oder wird das Match gelöscht, bekommst du das Geld für einen Sim-Eingriff darauf zurück.
+Trägt ein GM ein Match von Hand ein, statt es zu simulieren, oder wird das Match gelöscht, kommt ein Sim-Eingriff, den du darauf benutzt hast, unbenutzt zurück in dein Inventar, und du kannst ihn für ein anderes Match einsetzen.

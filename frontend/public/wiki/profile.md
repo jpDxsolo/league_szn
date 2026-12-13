@@ -12,13 +12,15 @@ If you haven't entered a wrestler name, a notice at the top says you're hidden f
 
 Click **Edit profile** to change:
 
-- Your wrestler name and an alternate wrestler
+- Your wrestler name and an alternate wrestler, each with an optional nickname
 - Your player name and PSN ID
 - Your alignment: Face, Neutral or Heel
 - Your bio
 - Up to 5 signature moves and 5 finishers
 - Your main and alternate overalls (60 to 99)
 - Your wrestler image
+
+A nickname goes in front of your wrestler name in quotes, for example **"The Great One" The Rock**, wherever your name appears on the site: standings, match cards, events, titles, contender rankings, your profile and notifications. It can be up to 40 characters, and the form previews how it will look. Your alternate wrestler has its own nickname.
 
 Add at least one signature and one finisher so commentary can call your matches. If anything important is missing, the site reminds you after you sign in. **Remind me later** puts that off until your next visit.
 
