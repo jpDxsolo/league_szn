@@ -1,9 +1,10 @@
 import { dynamoDb, TableNames } from './dynamodb';
 import { matchWinners } from './matchResult';
+import { isOfficialResult } from './matchResultSource';
 import { matchResultTime } from './matchTime';
 import { isPlayerVisible } from './needsWrestler';
 import { getRepositories } from './repositories';
-import type { TagTeam } from './repositories/types';
+import type { StoredResultSource, TagTeam } from './repositories/types';
 import { buildTagTeamIndex, splitSidesIntoTeams } from './tagTeams/resolveTagTeams';
 
 // ---------------------------------------------------------------------------
@@ -70,7 +71,7 @@ interface MatchRecord {
   matchType?: string;
   completedAt?: string;
   /** `simulation` when the official sim settled the match. */
-  resultSource?: string;
+  resultSource?: StoredResultSource;
 }
 
 /** Aggregate win/loss totals for one entity (player or team) in the period. */
@@ -94,6 +95,8 @@ export interface EntityMatchResult {
  * How much a simulated win counts towards a contender score, next to a played
  * win's 1. Applies to win rate, the win-streak bonus, quality of wins and
  * recency. The win still counts in `winsInPeriod` and the displayed streak.
+ * Since SREC-02 `calculateRankingsForChampionship` drops sim matches before
+ * scoring, so this only applies to callers that pass simulated results in.
  */
 export const SIM_WIN_WEIGHT = 0.75;
 
@@ -217,7 +220,9 @@ export async function calculateRankingsForChampionship(
     },
   });
 
-  const matches: MatchRecord[] = allMatches as unknown as MatchRecord[];
+  // SREC-02: only official results rank contenders. Sim matches are skipped
+  // here, so the scheduled recalculation (recalculateContenders) skips them too.
+  const matches: MatchRecord[] = (allMatches as unknown as MatchRecord[]).filter(isOfficialResult);
 
   if (params.championshipType === 'tag') {
     const teams = await getRepositories().roster.tagTeams.listAll();

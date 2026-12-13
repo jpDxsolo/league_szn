@@ -125,6 +125,34 @@ describe('faction records', () => {
     expect(standings[0].winPercentage).toBe(66.7);
   });
 
+  it('counts only official results, but still lists the sim match on detail (SREC-03)', async () => {
+    await repos.competition.matches.create({
+      matchId: 'sim-loss',
+      date: '2026-01-04T00:00:00.000Z',
+      status: 'completed',
+      matchFormat: 'singles',
+      participants: [rivalId, leaderId],
+      winners: [rivalId],
+      losers: [leaderId],
+      resultSource: 'simulation',
+    });
+
+    type DetailRow = FactionRow & {
+      standings: { currentStreak: unknown };
+      recentMatches: Array<{ matchId: string }>;
+    };
+    const list = await call<FactionRow[]>(getStables, makeEvent());
+    const detail = await call<DetailRow>(getStable, makeEvent({ pathParameters: { stableId } }));
+    const standings = await call<FactionRow[]>(getStableStandings, makeEvent());
+
+    const expected = { wins: 2, losses: 1, draws: 0 };
+    expect(list[0]).toMatchObject(expected);
+    expect(detail).toMatchObject(expected);
+    expect(standings[0]).toMatchObject(expected);
+    expect(detail.standings.currentStreak).toEqual({ type: 'W', count: 2 });
+    expect(detail.recentMatches.map((match) => match.matchId)).toContain('sim-loss');
+  });
+
   describe('lifetime', () => {
     type DetailRow = FactionRow & { recentMatches: Array<{ matchId: string }> };
 

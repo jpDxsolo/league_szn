@@ -45,6 +45,7 @@ vi.mock('../revertGroupStats', () => ({ revertGroupStats: vi.fn().mockResolvedVa
 vi.mock('../../../lib/economy/matchPay', () => ({ reverseMatchPay: vi.fn().mockResolvedValue(undefined) }));
 
 import { handler as deleteMatch } from '../deleteMatch';
+import { revertGroupStats } from '../revertGroupStats';
 
 // ---- Helpers ---------------------------------------------------------------
 
@@ -77,10 +78,17 @@ const titleMatch = { ...completed, isChampionship: true, championshipId: 'c1' };
 interface FakeTx {
   incrementPlayerRecord: ReturnType<typeof vi.fn>;
   incrementStanding: ReturnType<typeof vi.fn>;
+  incrementPlayerSimRecord: ReturnType<typeof vi.fn>;
+  incrementSimStanding: ReturnType<typeof vi.fn>;
 }
 
 function captureTx(): FakeTx {
-  const tx: FakeTx = { incrementPlayerRecord: vi.fn(), incrementStanding: vi.fn() };
+  const tx: FakeTx = {
+    incrementPlayerRecord: vi.fn(),
+    incrementStanding: vi.fn(),
+    incrementPlayerSimRecord: vi.fn(),
+    incrementSimStanding: vi.fn(),
+  };
   mockRunInTransaction.mockImplementation(async (fn: (tx: FakeTx) => Promise<unknown>) => {
     await fn(tx);
   });
@@ -296,6 +304,52 @@ describe('deleteMatch — stale references', () => {
     expect(r!.statusCode).toBe(200);
     expect(mockRunInTransaction).not.toHaveBeenCalled();
     expect(mockMatches.delete).toHaveBeenCalled();
+  });
+});
+
+// ---- SREC-01: sim record ---------------------------------------------------
+
+describe('deleteMatch — sim record (SREC-01)', () => {
+  it('decrements the sim record, not the official one, for a simulated match', async () => {
+    const tx = captureTx();
+    mockMatches.findByIdWithDate.mockResolvedValue({ ...completed, seasonId: 's1', resultSource: 'simulation' });
+
+    const r = await deleteMatch(ev(), ctx, cb);
+
+    expect(r!.statusCode).toBe(200);
+    expect(tx.incrementPlayerSimRecord).toHaveBeenCalledWith('p1', { wins: -1 });
+    expect(tx.incrementPlayerSimRecord).toHaveBeenCalledWith('p2', { losses: -1 });
+    expect(tx.incrementSimStanding).toHaveBeenCalledWith('s1', 'p1', { wins: -1 });
+    expect(tx.incrementSimStanding).toHaveBeenCalledWith('s1', 'p2', { losses: -1 });
+    expect(tx.incrementPlayerRecord).not.toHaveBeenCalled();
+    expect(tx.incrementStanding).not.toHaveBeenCalled();
+    expect(revertGroupStats).not.toHaveBeenCalled();
+    expect(mockMatches.delete).toHaveBeenCalledWith('m1', completed.date);
+  });
+
+  it('decrements sim draws for a simulated draw', async () => {
+    const tx = captureTx();
+    mockMatches.findByIdWithDate.mockResolvedValue({
+      ...completed, resultSource: 'simulation', isDraw: true, winners: ['p1', 'p2'], losers: [],
+    });
+
+    await deleteMatch(ev(), ctx, cb);
+
+    expect(tx.incrementPlayerSimRecord.mock.calls).toEqual([['p1', { draws: -1 }], ['p2', { draws: -1 }]]);
+    expect(tx.incrementPlayerRecord).not.toHaveBeenCalled();
+  });
+
+  it('keeps decrementing the official record for a manual match', async () => {
+    const tx = captureTx();
+    mockMatches.findByIdWithDate.mockResolvedValue({ ...completed, seasonId: 's1', resultSource: 'manual' });
+
+    await deleteMatch(ev(), ctx, cb);
+
+    expect(tx.incrementPlayerRecord).toHaveBeenCalledWith('p1', { wins: -1 });
+    expect(tx.incrementStanding).toHaveBeenCalledWith('s1', 'p2', { losses: -1 });
+    expect(tx.incrementPlayerSimRecord).not.toHaveBeenCalled();
+    expect(tx.incrementSimStanding).not.toHaveBeenCalled();
+    expect(revertGroupStats).toHaveBeenCalledTimes(1);
   });
 });
 

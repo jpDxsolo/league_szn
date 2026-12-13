@@ -1,7 +1,8 @@
 import { matchWinners } from './matchResult';
+import { isOfficialResult } from './matchResultSource';
 import type { Match } from './repositories/types';
 
-export type HeadToHeadMatch = Pick<Match, 'matchId' | 'date' | 'participants' | 'winners' | 'isDraw'>;
+export type HeadToHeadMatch = Pick<Match, 'matchId' | 'date' | 'participants' | 'winners' | 'isDraw' | 'resultSource'>;
 
 export interface HeadToHeadRecord {
   player1Id: string;
@@ -41,8 +42,9 @@ export function pairWinnerId(
 /**
  * Record between two players across the completed matches they both took
  * part in. A match neither of them won outright (see `pairWinnerId`) counts
- * as a draw *between the pair*. Shared by the
- * statistics head-to-head section and the event commentary view.
+ * as a draw *between the pair*. Only official results count; sim-settled
+ * matches are left out (SREC-03). Shared by the statistics head-to-head
+ * section and the event commentary view.
  */
 export function computeHeadToHead<T extends HeadToHeadMatch>(
   completedMatches: T[],
@@ -50,6 +52,7 @@ export function computeHeadToHead<T extends HeadToHeadMatch>(
   player2Id: string,
 ): HeadToHeadResult<T> {
   const shared = completedMatches
+    .filter((m) => isOfficialResult(m))
     .filter((m) => m.participants.includes(player1Id) && m.participants.includes(player2Id))
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 

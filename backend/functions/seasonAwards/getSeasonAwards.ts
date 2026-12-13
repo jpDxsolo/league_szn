@@ -3,6 +3,7 @@ import { getRepositories } from '../../lib/repositories';
 import { success, badRequest, serverError } from '../../lib/response';
 import { FORMER_MEMBER, isHiddenLivePlayer } from '../../lib/needsWrestler';
 import { matchWinners } from '../../lib/matchResult';
+import { isOfficialResult } from '../../lib/matchResultSource';
 import { getVerifiedCaller, isStaff } from '../../lib/optionalCaller';
 
 interface MatchRecord {
@@ -17,6 +18,7 @@ interface MatchRecord {
   isChampionship?: boolean;
   isTitleDefense?: boolean;
   championshipId?: string;
+  resultSource?: 'manual' | 'simulation';
 }
 
 interface PlayerRecord {
@@ -57,8 +59,9 @@ function computeAutoAwards(
   const awards: AutoAward[] = [];
   const playerMap = new Map(players.map(p => [p.playerId, p.name]));
 
+  // SREC-03: awards are earned on official results only.
   const seasonMatches = matches.filter(
-    m => m.seasonId === seasonId && m.status === 'completed'
+    m => m.seasonId === seasonId && m.status === 'completed' && isOfficialResult(m)
   );
 
   if (seasonMatches.length === 0) return awards;

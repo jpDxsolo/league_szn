@@ -15,6 +15,7 @@
  */
 
 import { getRepositories } from '../repositories';
+import { isOfficialResult } from '../matchResultSource';
 import type { Rivalry } from '../repositories';
 import type { HeatTier } from '../policies/rivalryHeat';
 import type {
@@ -81,7 +82,12 @@ function toMatchInput(match: Match, playerId: string, hotRivalryIds: ReadonlySet
     matchOfTheNight: match.matchOfTheNight,
   };
   if (isHotAngleMatch(match, hotRivalryIds)) input.isHotAngle = true;
-  if (match.resultSource === 'simulation') input.isSimulated = true;
+  // SREC-02: sim matches stay in the inputs but are flagged, not dropped.
+  // `computeMetric` skips them for every win/record goal (wins, win %, streaks,
+  // losses...), yet still counts them for `daysSinceLastMatch`: a sim means the
+  // player was booked and active, so it keeps them off the inactivity clock.
+  // The track board's `lastMatchDate` counts them for the same reason.
+  if (!isOfficialResult(match)) input.isSimulated = true;
   return input;
 }
 

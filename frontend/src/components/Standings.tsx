@@ -65,6 +65,25 @@ function formatRecord(player: Player): string {
   return `${player.wins} - ${player.losses} - ${player.draws}`;
 }
 
+/** SREC-05: the official record with a muted sim W-L-D under it, when there is one. */
+function RecordCell({ player }: { player: Player }) {
+  const { t } = useTranslation();
+  const simWins = player.simWins ?? 0;
+  const simLosses = player.simLosses ?? 0;
+  const simDraws = player.simDraws ?? 0;
+  const hasSimRecord = simWins + simLosses + simDraws > 0;
+  return (
+    <span className="standings-record">
+      {formatRecord(player)}
+      {hasSimRecord && (
+        <span className="standings-record__sim" title={t('standings.simRecordHint')} data-testid="standings-sim-record">
+          {t('standings.simRecord', { record: `${simWins}-${simLosses}-${simDraws}` })}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function formatWinRate(player: RankedPlayer): string {
   return player.matchesPlayed > 0 ? `${player.winRate.toFixed(1)}%` : '-';
 }
@@ -404,7 +423,7 @@ export default function Standings() {
     {
       key: 'record',
       header: t('standings.record'),
-      render: formatRecord,
+      render: (player) => <RecordCell player={player} />,
       align: 'center',
       sortValue: (player) => player.wins,
     },
@@ -502,7 +521,7 @@ export default function Standings() {
                         </span>
                       </span>
                       <span className="standings-row__stats">
-                        <span className="standings-row__record">{formatRecord(player)}</span>
+                        <span className="standings-row__record"><RecordCell player={player} /></span>
                         <span className="standings-row__win-rate">{formatWinRate(player)}</span>
                         <span className="standings-row__form">
                           <Streak streak={player.currentStreak} />

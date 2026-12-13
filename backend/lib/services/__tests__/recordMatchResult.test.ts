@@ -16,6 +16,8 @@ const mockPlayersRepo = {
 
 const mockEventsRepo = { list: vi.fn(), update: vi.fn() };
 
+const mockSeasonsRepo = { findById: vi.fn() };
+
 const mockRunInTransaction = vi.fn();
 
 vi.mock('../../repositories', () => ({
@@ -28,7 +30,7 @@ vi.mock('../../repositories', () => ({
     },
     leagueOps: { events: mockEventsRepo },
     roster: { players: mockPlayersRepo },
-    season: { seasons: { findById: vi.fn() } },
+    season: { seasons: mockSeasonsRepo },
     // INJ-04: injuries off, so no drain is planned
     user: { siteConfig: { getFeatures: async () => ({ injuries: false }) } },
     runInTransaction: mockRunInTransaction,
@@ -42,6 +44,13 @@ vi.mock('../../economy/refundSimBoosts', () => ({ refundSimBoosts: vi.fn().mockR
 vi.mock('../../../functions/matches/updateGroupStats', () => ({
   updateGroupStats: vi.fn().mockResolvedValue(undefined),
 }));
+// SREC-01: no condition plan unless a test sets one, as with injuries off.
+vi.mock('../../injuries/applyMatchCondition', () => ({
+  loadMatchConditionPlan: vi.fn().mockResolvedValue(null),
+  matchConditionFields: vi.fn(() => ({})),
+  notifyInjuredPlayers: vi.fn().mockResolvedValue(undefined),
+  stageMatchCondition: vi.fn(),
+}));
 
 import {
   recordMatchResult,
@@ -52,6 +61,10 @@ import {
 import { handler as recordResultHandler } from '../../../functions/matches/recordResult';
 import { settleMatchPay } from '../../economy/matchPay';
 import { refundSimBoosts } from '../../economy/refundSimBoosts';
+import { invokeAsync } from '../../asyncLambda';
+import { triggerProgressionRecompute } from '../../progression/trigger';
+import { updateGroupStats } from '../../../functions/matches/updateGroupStats';
+import { loadMatchConditionPlan, stageMatchCondition } from '../../injuries/applyMatchCondition';
 
 // ---- Helpers ---------------------------------------------------------------
 
@@ -63,15 +76,25 @@ const scheduledMatch = {
   simBoosts: [{ purchaseKey: 'k1' }],
 };
 
-let lastTx: { updateMatch: ReturnType<typeof vi.fn> } | null = null;
+interface FakeTx {
+  updateMatch: ReturnType<typeof vi.fn>;
+  incrementPlayerRecord: ReturnType<typeof vi.fn>;
+  incrementStanding: ReturnType<typeof vi.fn>;
+  incrementPlayerSimRecord: ReturnType<typeof vi.fn>;
+  incrementSimStanding: ReturnType<typeof vi.fn>;
+}
+
+let lastTx: FakeTx | null = null;
 
 function stubSuccess(match: Record<string, unknown> = scheduledMatch): void {
   mockMatchesRepo.findByIdWithDate.mockResolvedValue(match);
-  mockRunInTransaction.mockImplementation(async (work: (tx: Record<string, unknown>) => Promise<unknown>) => {
-    const tx = {
+  mockRunInTransaction.mockImplementation(async (work: (tx: FakeTx) => Promise<unknown>) => {
+    const tx: FakeTx = {
       updateMatch: vi.fn(),
       incrementPlayerRecord: vi.fn(),
       incrementStanding: vi.fn(),
+      incrementPlayerSimRecord: vi.fn(),
+      incrementSimStanding: vi.fn(),
     };
     lastTx = tx;
     await work(tx);
@@ -207,5 +230,73 @@ describe('recordMatchResult — source and extraMatchFields', () => {
     });
     expect(lastTx!.updateMatch.mock.calls[0][3]).toEqual({ kind: 'notCompleted' });
     expect(match).toMatchObject({ resultSource: 'simulation', status: 'completed' });
+  });
+});
+
+// ---- SREC-01: sim record ------------------------------------------------------
+
+describe('recordMatchResult — sim record (SREC-01)', () => {
+  const seasonMatch = { ...scheduledMatch, seasonId: 's1' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSeasonsRepo.findById.mockResolvedValue({ seasonId: 's1', name: 'S1', status: 'active' });
+    stubSuccess(seasonMatch);
+  });
+
+  it('counts a sim result only in the sim record, all-time and season', async () => {
+    await recordMatchResult({ matchId: 'm1', winners: ['p1'], losers: ['p2'] }, simulated);
+
+    expect(lastTx!.incrementPlayerSimRecord).toHaveBeenCalledWith('p1', { wins: 1 });
+    expect(lastTx!.incrementPlayerSimRecord).toHaveBeenCalledWith('p2', { losses: 1 });
+    expect(lastTx!.incrementSimStanding).toHaveBeenCalledWith('s1', 'p1', { wins: 1 });
+    expect(lastTx!.incrementSimStanding).toHaveBeenCalledWith('s1', 'p2', { losses: 1 });
+    expect(lastTx!.incrementPlayerRecord).not.toHaveBeenCalled();
+    expect(lastTx!.incrementStanding).not.toHaveBeenCalled();
+  });
+
+  it('counts a sim draw as sim draws for every participant', async () => {
+    await recordMatchResult({ matchId: 'm1', winners: ['p1', 'p2'], isDraw: true }, simulated);
+
+    expect(lastTx!.incrementPlayerSimRecord.mock.calls).toEqual([['p1', { draws: 1 }], ['p2', { draws: 1 }]]);
+    expect(lastTx!.incrementSimStanding.mock.calls).toEqual([['s1', 'p1', { draws: 1 }], ['s1', 'p2', { draws: 1 }]]);
+    expect(lastTx!.incrementPlayerRecord).not.toHaveBeenCalled();
+  });
+
+  it('counts a manual result only in the official record', async () => {
+    await recordMatchResult({ matchId: 'm1', winners: ['p1'], losers: ['p2'] }, manual);
+
+    expect(lastTx!.incrementPlayerRecord).toHaveBeenCalledWith('p1', { wins: 1 });
+    expect(lastTx!.incrementPlayerRecord).toHaveBeenCalledWith('p2', { losses: 1 });
+    expect(lastTx!.incrementStanding).toHaveBeenCalledWith('s1', 'p1', { wins: 1 });
+    expect(lastTx!.incrementStanding).toHaveBeenCalledWith('s1', 'p2', { losses: 1 });
+    expect(lastTx!.incrementPlayerSimRecord).not.toHaveBeenCalled();
+    expect(lastTx!.incrementSimStanding).not.toHaveBeenCalled();
+  });
+
+  it('still pays a sim result and stages its stamina drain', async () => {
+    const plan = { injured: [], shieldedPlayerIds: [], timezone: 'UTC' };
+    vi.mocked(loadMatchConditionPlan).mockResolvedValueOnce(plan as never);
+
+    await recordMatchResult({ matchId: 'm1', winners: ['p1'], losers: ['p2'] }, simulated);
+
+    expect(settleMatchPay).toHaveBeenCalledWith('m1');
+    expect(stageMatchCondition).toHaveBeenCalledWith(lastTx, plan);
+  });
+
+  it('skips group stats, contender rankings and progression for a sim result', async () => {
+    await recordMatchResult({ matchId: 'm1', winners: ['p1'], losers: ['p2'] }, simulated);
+
+    expect(updateGroupStats).not.toHaveBeenCalled();
+    expect(invokeAsync).not.toHaveBeenCalled();
+    expect(triggerProgressionRecompute).not.toHaveBeenCalled();
+  });
+
+  it('still runs group stats, contender rankings and progression for a manual result', async () => {
+    await recordMatchResult({ matchId: 'm1', winners: ['p1'], losers: ['p2'] }, manual);
+
+    expect(updateGroupStats).toHaveBeenCalledTimes(1);
+    expect(invokeAsync).toHaveBeenCalledWith('contenders', { source: 'recordResult' });
+    expect(triggerProgressionRecompute).toHaveBeenCalledWith(['p1', 'p2'], 'recordResult');
   });
 });
