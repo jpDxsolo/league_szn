@@ -21,8 +21,12 @@ import {
   toLeagueMatch,
 } from '../../lib/stats/leagueStandings';
 import { rankLeagueTable, type LeagueRow } from '../../lib/policies/leaguePoints';
+import { isOfficialResult } from '../../lib/matchResultSource';
 
-type ShownRecord = Omit<DivisionRecord, 'since'>;
+/** Sim record shown beside the official W-L-D (SREC-02). */
+type SimRecord = { simWins: number; simLosses: number; simDraws: number };
+
+type ShownRecord = Omit<DivisionRecord, 'since'> & SimRecord;
 
 /** How many mismatched player ids the drift warning lists. */
 const DRIFT_SAMPLE_SIZE = 5;
@@ -38,7 +42,11 @@ function divisionRecordFor(
   matchesInWindow: ReadonlyArray<MatchForDivisionRecord>,
 ): DivisionRecord {
   const since = divisionRecordLowerBound(player.divisionJoinedAt);
-  if (!since) return { ...shownRecord };
+  if (!since) {
+    // The sim record sits on the row itself, not in the division record.
+    const { simWins: _simWins, simLosses: _simLosses, simDraws: _simDraws, ...officialRecord } = shownRecord;
+    return officialRecord;
+  }
   return computeDivisionRecord(player.playerId, since, matchesInWindow);
 }
 
@@ -139,10 +147,12 @@ export const handler: APIGatewayProxyHandler = rejectOverlongQuery(async (event)
       .filter(isPlayerVisible)
       .filter(hasWrestlerRole);
 
-    // Every completed result in the window (one season, or all time).
+    // Every completed official result in the window (one season, or all time).
+    // SREC-02: sim results never move points, form, streak or division record.
+    const officialMatches = rawMatches.filter(isOfficialResult);
     const windowMatches: Match[] = seasonId
-      ? rawMatches.filter((m) => m.seasonId === seasonId)
-      : rawMatches;
+      ? officialMatches.filter((m) => m.seasonId === seasonId)
+      : officialMatches;
     // Last 5 and streak: only matches with updatedAt, in the same window.
     const formMatches = windowMatches.filter((m) => m.updatedAt);
 
@@ -162,6 +172,9 @@ export const handler: APIGatewayProxyHandler = rejectOverlongQuery(async (event)
             wins: stored?.wins || 0,
             losses: stored?.losses || 0,
             draws: stored?.draws || 0,
+            simWins: stored?.simWins || 0,
+            simLosses: stored?.simLosses || 0,
+            simDraws: stored?.simDraws || 0,
             ...computeRecentFormAndStreak(player.playerId, formMatches),
           },
         ];

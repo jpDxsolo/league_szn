@@ -272,6 +272,11 @@ export interface Player {
   wins: number;
   losses: number;
   draws: number;
+  // SREC-01: results settled by the official sim, kept apart from the official
+  // record above. A missing field counts as 0.
+  simWins?: number;
+  simLosses?: number;
+  simDraws?: number;
   imageUrl?: string;
   psnId?: string;
   divisionId?: string;
@@ -1021,6 +1026,11 @@ export interface SimBoost {
   purchasedAt: string;
   /** Idempotency key of the `purchase` ledger entry; the refund key derives from it. */
   purchaseKey: string;
+  /**
+   * SHOP-03: the inventory item that was used for this boost. A boost with an
+   * item is never refunded as money: the item goes back to `unused`.
+   */
+  itemId?: string;
 }
 
 /**
@@ -1088,6 +1098,11 @@ export interface SeasonStanding {
   wins: number;
   losses: number;
   draws: number;
+  // SREC-01: this season's sim results, kept apart from the official record.
+  // A missing field counts as 0.
+  simWins?: number;
+  simLosses?: number;
+  simDraws?: number;
   updatedAt: string;
 }
 

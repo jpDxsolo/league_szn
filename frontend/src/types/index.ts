@@ -21,6 +21,10 @@ export interface Player {
   wins: number;
   losses: number;
   draws: number;
+  /** SREC-01: results settled by the official sim, apart from the record above. Missing means 0. */
+  simWins?: number;
+  simLosses?: number;
+  simDraws?: number;
   imageUrl?: string;
   psnId?: string;
   divisionId?: string;
@@ -768,7 +772,7 @@ export type NotificationType = 'promo_mention' | 'challenge_received' | 'match_s
 export interface AppNotification {
   notificationId: string;
   userId: string;
-  type: NotificationType | GmInterferenceNotificationType;
+  type: NotificationType | GmInterferenceNotificationType | ShopNotificationType;
   message: string;
   sourceId: string;
   sourceType: 'promo' | 'challenge' | 'match' | 'announcement' | 'stable' | 'tag_team' | 'transfer' | 'rivalry' | 'storyline_request' | 'discipline' | 'progression' | 'contract' | 'economy' | 'build'
@@ -780,6 +784,9 @@ export interface AppNotification {
 
 // ECO-14
 export type GmInterferenceNotificationType = 'gm_interference_requested' | 'gm_interference_resolved';
+
+// SHOP-04: staff hear when a player buys or uses a shop item.
+export type ShopNotificationType = 'shop_purchase' | 'shop_item_applied';
 
 export interface WrestlerOverall {
   playerId: string;

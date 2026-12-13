@@ -376,6 +376,24 @@ export interface UnitOfWork {
    */
   clearPlayerActiveContract(playerId: string, expectedContractId: string): void;
 
+  // ── Sim record (SREC-01) ─────────────────────────────────────────
+  /**
+   * Stage a sim record increment/decrement on a player: `simWins`,
+   * `simLosses`, `simDraws` (a missing field counts as 0). Same rules as
+   * `incrementPlayerRecord`: the player must exist, and a condition write
+   * (`updatePlayerCondition`) for the same player merges into it. Do not
+   * stage both this and `incrementPlayerRecord` for one player in one unit
+   * of work.
+   */
+  incrementPlayerSimRecord(playerId: string, delta: RecordDelta): void;
+
+  /**
+   * Stage a season standing sim record increment/decrement (`simWins`,
+   * `simLosses`, `simDraws`). A new standing row starts with an official
+   * 0-0-0 record.
+   */
+  incrementSimStanding(seasonId: string, playerId: string, delta: RecordDelta): void;
+
   // ── Inventory (SHOP-01) ─────────────────────────────────────────
   /**
    * Stage adding a bought item to a player's inventory. Fails the whole unit
@@ -393,6 +411,22 @@ export interface UnitOfWork {
    * so an item can be used only once.
    */
   markInventoryItemApplied(playerId: string, itemId: string, application: InventoryItemApplication): void;
+
+  /**
+   * SHOP-03: stage putting an applied item back to `unused` (its sim boost was
+   * refunded), removing `appliedAt`, `appliedTarget` and `outcome`. The row
+   * must still be `applied` on `appliedTarget`, or the whole unit of work
+   * fails with `ConcurrencyError('InventoryItem', inventoryRowId(playerId, itemId))`,
+   * so a repeated refund never returns it twice.
+   */
+  returnInventoryItem(playerId: string, itemId: string, appliedTarget: string): void;
+
+  /**
+   * SHOP-03: stage marking an item `refunded` at `refundedAt` (an admin gave
+   * the money back). The row must exist and not be refunded already, or the
+   * whole unit of work fails with `ConcurrencyError('InventoryItem', ...)`.
+   */
+  markInventoryItemRefunded(playerId: string, itemId: string, refundedAt: string): void;
   // ── end Inventory (SHOP-01) ─────────────────────────────────────
 
   /** Flush all staged operations. */

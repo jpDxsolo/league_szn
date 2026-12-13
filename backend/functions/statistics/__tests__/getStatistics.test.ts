@@ -683,6 +683,48 @@ describe('getStatistics - seasonId filtering', () => {
   });
 });
 
+// ─── SREC-03: official results only ─────────────────────────────────
+
+describe('getStatistics - sim results are left out (SREC-03)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const manualAndSim = () => [
+    makeMatch({ matchId: 'manual', date: '2024-01-01', resultSource: 'manual', winners: ['p1'], losers: ['p2'] }),
+    makeMatch({ matchId: 'sim', date: '2024-02-01', resultSource: 'simulation', winners: ['p2'], losers: ['p1'] }),
+  ];
+
+  it('counts only the manual match in player stats', async () => {
+    setupDefaultMocks([player1, player2], manualAndSim());
+
+    const event = makeEvent({ queryStringParameters: { section: 'player-stats', playerId: 'p1' } });
+    const body = JSON.parse((await handler(event, ctx, cb))!.body);
+
+    const overall = body.statistics.find((s: Record<string, unknown>) => s.statType === 'overall');
+    expect(overall).toMatchObject({ wins: 1, losses: 0, matchesPlayed: 1 });
+  });
+
+  it('counts only the manual match in head-to-head', async () => {
+    setupDefaultMocks([player1, player2], manualAndSim());
+
+    const event = makeEvent({ queryStringParameters: { section: 'head-to-head', player1Id: 'p1', player2Id: 'p2' } });
+    const body = JSON.parse((await handler(event, ctx, cb))!.body);
+
+    expect(body.headToHead).toMatchObject({ player1Wins: 1, player2Wins: 0, totalMatches: 1, lastMatchId: 'manual' });
+    expect(body.headToHead.recentResults.map((r: { matchId: string }) => r.matchId)).toEqual(['manual']);
+  });
+
+  it('counts only the manual match in the leaderboards', async () => {
+    setupDefaultMocks([player1, player2], manualAndSim());
+
+    const event = makeEvent({ queryStringParameters: { section: 'leaderboards' } });
+    const body = JSON.parse((await handler(event, ctx, cb))!.body);
+
+    const winsFor = (id: string) => body.leaderboards.mostWins.find((e: { playerId: string }) => e.playerId === id).value;
+    expect(winsFor('p1')).toBe(1);
+    expect(winsFor('p2')).toBe(0);
+  });
+});
+
 // ─── Error Handling ──────────────────────────────────────────────────
 
 describe('getStatistics - error handling', () => {

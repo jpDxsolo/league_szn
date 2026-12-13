@@ -35,6 +35,8 @@ import {
   InvalidInventoryWriteError,
   applyInventoryItemApplication,
   inventoryRowId,
+  refundInventoryItemRow,
+  returnInventoryItemToUnused,
   validateInventoryItem,
   validateInventoryItemApplication,
   type InventoryItemApplication,
@@ -723,6 +725,11 @@ export class InMemoryUnitOfWork implements UnitOfWork {
         const stored = (player.currentInjury as { injuryId?: string } | undefined)?.injuryId ?? null;
         if (stored !== guard.currentInjuryId) throw new ConcurrencyError('Player', playerId);
       }
+      // SHOP-03
+      if (guard?.effectCount !== undefined) {
+        const stored = Array.isArray(player.effects) ? player.effects.length : 0;
+        if (stored !== guard.effectCount) throw new ConcurrencyError('Player', playerId);
+      }
       // ECO-10: the effect must still sit where it was read.
       const use = stagedPatch.useEffect;
       if (use) {
@@ -751,6 +758,10 @@ export class InMemoryUnitOfWork implements UnitOfWork {
           effects[use.index] = { ...effects[use.index], matchesLeft: use.matchesLeft!.after } as PlayerEffect;
         }
         next.effects = effects;
+      }
+      // SHOP-03
+      if (stagedPatch.addEffect) {
+        next.effects = [...((existing.effects as PlayerEffect[] | undefined) ?? []), stagedPatch.addEffect];
       }
       this.stores.players.set(playerId, next);
     });
@@ -861,6 +872,38 @@ export class InMemoryUnitOfWork implements UnitOfWork {
     });
   }
 
+  // ── Sim record (SREC-01) ─────────────────────────────────────────
+  incrementPlayerSimRecord(playerId: string, delta: RecordDelta): void {
+    // Same rules as incrementPlayerRecord: the player must exist, and a
+    // condition write may share the unit of work.
+    this.playerWrites.add(playerId);
+    this.preconditions.push(() => {
+      const player = this.stores.players.get(playerId);
+      if (!player || player.deletedAt) throw new ConcurrencyError('Player', playerId);
+    });
+    this.staged.push(() => {
+      const existing = this.stores.players.get(playerId);
+      if (existing) {
+        addSimRecord(existing, delta);
+        existing.updatedAt = new Date().toISOString();
+      }
+    });
+  }
+
+  incrementSimStanding(seasonId: string, playerId: string, delta: RecordDelta): void {
+    this.staged.push(() => {
+      let standing = this.stores.seasonStandings.find(
+        (s) => s.seasonId === seasonId && s.playerId === playerId,
+      );
+      if (!standing) {
+        standing = { seasonId, playerId, wins: 0, losses: 0, draws: 0, updatedAt: new Date().toISOString() };
+        this.stores.seasonStandings.push(standing);
+      }
+      addSimRecord(standing, delta);
+      standing.updatedAt = new Date().toISOString();
+    });
+  }
+
   // ── Inventory (SHOP-01) ──────────────────────────────────────────
   private inventoryStore(): Map<string, InventoryItem> {
     if (!this.stores.inventory) throw new Error('InMemoryUnitOfWork: inventory store not wired');
@@ -902,6 +945,38 @@ export class InMemoryUnitOfWork implements UnitOfWork {
       this.inventoryStore().set(key, applyInventoryItemApplication(existing, staged));
     });
   }
+
+  // SHOP-03
+  returnInventoryItem(playerId: string, itemId: string, appliedTarget: string): void {
+    const key = inventoryRowId(playerId, itemId);
+    this.claimInventoryRow(key);
+    this.preconditions.push(() => {
+      const stored = this.inventoryStore().get(key);
+      if (stored?.status !== 'applied' || stored.appliedTarget !== appliedTarget) {
+        throw new ConcurrencyError('InventoryItem', key);
+      }
+    });
+    this.staged.push(() => {
+      const existing = this.inventoryStore().get(key);
+      if (!existing) return;
+      this.inventoryStore().set(key, returnInventoryItemToUnused(existing));
+    });
+  }
+
+  markInventoryItemRefunded(playerId: string, itemId: string, refundedAt: string): void {
+    if (!refundedAt) throw new InvalidInventoryWriteError('refundedAt is required');
+    const key = inventoryRowId(playerId, itemId);
+    this.claimInventoryRow(key);
+    this.preconditions.push(() => {
+      const stored = this.inventoryStore().get(key);
+      if (!stored || stored.status === 'refunded') throw new ConcurrencyError('InventoryItem', key);
+    });
+    this.staged.push(() => {
+      const existing = this.inventoryStore().get(key);
+      if (!existing) return;
+      this.inventoryStore().set(key, refundInventoryItemRow(existing, refundedAt));
+    });
+  }
   // ── end Inventory (SHOP-01) ──────────────────────────────────────
 
   async commit(): Promise<void> {
@@ -922,4 +997,11 @@ export class InMemoryUnitOfWork implements UnitOfWork {
     this.preconditions = [];
     this.committed = true;
   }
+}
+
+/** SREC-01: add `delta` to a row's simWins/simLosses/simDraws (missing = 0). */
+function addSimRecord(row: Record<string, unknown>, delta: RecordDelta): void {
+  if (delta.wins) row.simWins = ((row.simWins as number) || 0) + delta.wins;
+  if (delta.losses) row.simLosses = ((row.simLosses as number) || 0) + delta.losses;
+  if (delta.draws) row.simDraws = ((row.simDraws as number) || 0) + delta.draws;
 }

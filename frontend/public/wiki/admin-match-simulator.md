@@ -7,7 +7,11 @@ The match sim lets GMs settle a match without playing it. It reads both sides' [
 There are two ways to use the sim:
 
 - **Preview** shows the odds and a sample match, and records nothing. Run it as often as you like; every run draws again, so the winner can change.
-- **Simulate & record** settles a scheduled match for real. The result counts exactly like one you enter by hand: records, standings, season standings, titles and tournament brackets all update. Four things work differently: a simulated win is worth 2 league points instead of 3 with no bonus points, it counts for three-quarters of a played win in the contender rankings, the match is paid but doesn't count toward anyone's contract, and it doesn't count toward promotion, relegation or call-up goals.
+- **Simulate & record** settles a scheduled match for real. Titles and tournament brackets update just as they do for a result you enter by hand, and the match is paid but doesn't count toward anyone's contract. The result goes on the wrestlers' separate sim record, not their official one (see below).
+
+### Sims don't count toward standings
+
+A simulated result never touches the official record. It earns no league points and doesn't change the standings, season standings, form, streaks, contender rankings, or promotion, relegation and call-up goals. Wrestlers keep a separate **sim record**, shown as "Sim record: W-L-D" under the official record on their profile, and as a small "Sim W-L-D" line under the record in the standings. It's hidden for anyone with no simulated results.
 
 ### The Match Simulator page
 

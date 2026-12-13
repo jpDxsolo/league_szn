@@ -24,7 +24,6 @@ import type {
   InjuryShieldEffect,
   Match,
   Player,
-  RehabEffect,
   StaminaTopUpEffect,
 } from '../../repositories/types';
 import { recordMatchResult } from '../../services/recordMatchResult';
@@ -33,9 +32,11 @@ import { returnDate } from '../../policies/fatigue';
 import { refundSimBoosts } from '../refundSimBoosts';
 import {
   activeInjuryShield,
-  applyPendingEffects,
   consumeInjuryShields,
   injuryShieldReduction,
+  planInjuryShield,
+  planRehab,
+  planStaminaTopUp,
   rehabReturnDate,
   toppedUpStamina,
 } from '../applyEffects';
@@ -46,7 +47,6 @@ const NOW = '2026-11-24T20:00:00.000Z'; // Tuesday
 const meta = (effectId: string) => ({ effectId, purchasedAt: NOW, purchaseKey: `key-${effectId}` });
 const shield = (effectId: string, matchesLeft: number, reduction = 0.5): InjuryShieldEffect =>
   ({ ...meta(effectId), kind: 'injuryShield', reduction, matchesLeft });
-const rehab = (effectId: string, weeksOff = 1): RehabEffect => ({ ...meta(effectId), kind: 'rehab', weeksOff });
 const topUp = (effectId: string, amount = 20): StaminaTopUpEffect => ({ ...meta(effectId), kind: 'staminaTopUp', amount });
 
 let repos: Repositories;
@@ -201,30 +201,40 @@ describe('rehabReturnDate', () => {
   });
 });
 
-describe('applyPendingEffects', () => {
-  it('a top-up adds stamina capped at the maximum and is used once', async () => {
+// SHOP-03: the planners `useInventoryItem` stages (the pending path is gone).
+describe('planStaminaTopUp', () => {
+  it('adds stamina capped at the maximum, guarded on the stamina as read', async () => {
     expect(toppedUpStamina(90, 20, 100)).toBe(100);
     expect(toppedUpStamina(30, 20, 100)).toBe(50);
+    expect(planStaminaTopUp({ stamina: 90 }, 20, 100)).toEqual({ patch: { stamina: 100 }, guard: { stamina: 90 } });
+    expect(planStaminaTopUp({}, 20, 100)).toEqual({ patch: { stamina: 100 }, guard: { stamina: null } });
 
-    seedPlayer('p1', { stamina: 90, effects: [topUp('t1', 20)] });
-    expect(await applyPendingEffects('p1')).toEqual(['t1']);
-    expect(await player('p1')).toMatchObject({ stamina: 100, effects: [] });
-
-    expect(await applyPendingEffects('p1')).toEqual([]);
-    expect((await player('p1')).stamina).toBe(100);
+    seedPlayer('p1', { stamina: 30 });
+    const { patch, guard } = planStaminaTopUp(await player('p1'), 20, 100);
+    await repos.runInTransaction(async (tx) => tx.updatePlayerCondition('p1', patch, guard));
+    expect((await player('p1')).stamina).toBe(50);
+    // The same plan again is stale: stamina moved since it was read.
+    await expect(repos.runInTransaction(async (tx) => tx.updatePlayerCondition('p1', patch, guard)))
+      .rejects.toBeInstanceOf(ConcurrencyError);
   });
+});
 
-  it('rehab shortens the active injury, logs a rehab change and is used once', async () => {
+describe('planRehab', () => {
+  it('shortens the active injury and logs a rehab change', async () => {
     const startedAt = '2026-11-23T20:00:00.000Z';
-    seedPlayer('p1', { effects: [rehab('r1')] });
+    seedPlayer('p1');
     const injury = await seedInjury('p1', startedAt, 4);
 
-    expect(await applyPendingEffects('p1', new Date(NOW))).toEqual(['r1']);
-
+    const plan = planRehab(await player('p1'), 1, NOW, TZ)!;
     const expected = returnDate(startedAt, 3, TZ).toISOString();
+    expect(plan).toMatchObject({ returnsAtBefore: injury.returnsAt, returnsAt: expected });
+    await repos.runInTransaction(async (tx) => {
+      tx.updateInjury('p1', plan.injuryStartedAt, plan.injuryPatch);
+      tx.updatePlayerCondition('p1', plan.conditionPatch, plan.guard);
+    });
+
     const stored = await player('p1');
     expect(stored.currentInjury).toMatchObject({ injuryId: injury.injuryId, returnsAt: expected, weeks: 3 });
-    expect(stored.effects).toEqual([]);
     const row = await repos.injuries.get('p1', startedAt);
     expect(row?.returnsAt).toBe(expected);
     expect(row?.changes).toEqual([expect.objectContaining({
@@ -237,10 +247,28 @@ describe('applyPendingEffects', () => {
     })]);
   });
 
-  it('rehab without an active injury waits; a top-up behind it still applies', async () => {
-    seedPlayer('p1', { stamina: 40, effects: [rehab('r1'), topUp('t1', 20)] });
-    expect(await applyPendingEffects('p1', new Date(NOW))).toEqual(['t1']);
-    expect(await player('p1')).toMatchObject({ stamina: 60, effects: [rehab('r1')] });
+  it('is null without an active injury', () => {
+    expect(planRehab({ playerId: 'p1', userId: 'u1' }, 1, NOW, TZ)).toBeNull();
+  });
+});
+
+describe('planInjuryShield', () => {
+  it('appends the shield, guarded on the number of effects as read', async () => {
+    seedPlayer('p1', { effects: [topUp('t1')] });
+    const { patch, guard } = planInjuryShield(await player('p1'), shield('s1', 3));
+    expect(guard).toEqual({ effectCount: 1 });
+    await repos.runInTransaction(async (tx) => tx.updatePlayerCondition('p1', patch, guard));
+    expect((await player('p1')).effects).toEqual([topUp('t1'), shield('s1', 3)]);
+    // A second shield staged from the same read is refused.
+    await expect(repos.runInTransaction(async (tx) => tx.updatePlayerCondition('p1', patch, guard)))
+      .rejects.toBeInstanceOf(ConcurrencyError);
+  });
+
+  it('works on a player with no effects yet', async () => {
+    seedPlayer('p1');
+    const { patch, guard } = planInjuryShield(await player('p1'), shield('s1', 3));
+    await repos.runInTransaction(async (tx) => tx.updatePlayerCondition('p1', patch, guard));
+    expect((await player('p1')).effects).toEqual([shield('s1', 3)]);
   });
 });
 
