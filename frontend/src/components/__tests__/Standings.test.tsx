@@ -234,6 +234,27 @@ describe('Standings', () => {
     expect(within(table).getByText('50.0%')).toBeInTheDocument();
   });
 
+  it('puts the nickname in front of the wrestler on the podium, table and phone rows', async () => {
+    const nicknamed = [
+      { ...mockPlayers[0], nickname: 'Never Give Up' },
+      mockPlayers[1],
+      mockPlayers[2],
+      { ...chasePack[0], nickname: 'Texas Rattlesnake' },
+      chasePack[1],
+    ];
+    mockGetStandings.mockResolvedValue({ players: nicknamed, sortedByWins: true });
+    const { unmount } = renderStandings();
+
+    const podium = await screen.findByRole('list', { name: 'Top three' });
+    expect(within(podium).getByText('"Never Give Up" The Champ')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('"Texas Rattlesnake" The Rattlesnake')).toBeInTheDocument();
+    unmount();
+
+    mockMobile.value = true;
+    renderStandings();
+    expect(await screen.findByRole('link', { name: /Stone Cold/ })).toHaveTextContent('"Texas Rattlesnake" The Rattlesnake');
+  });
+
   it('links players to their profile', async () => {
     renderStandings();
 

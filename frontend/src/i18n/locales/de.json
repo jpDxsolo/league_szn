@@ -4855,7 +4855,7 @@
     "confirmTitle": "{{item}} kaufen?",
     "confirmBuy": "{{price}} bezahlen",
     "pickMatch": "Match",
-    "simRefundHint": "Wenn der GM dieses Match von Hand einträgt statt es zu simulieren, bekommst du dein Geld zurück.",
+    "simRefundHint": "Das Match wählst du, wenn du den Artikel in deinem Inventar benutzt. Trägt der GM dieses Match dann von Hand ein, statt es zu simulieren, kommt der Artikel zurück in dein Inventar.",
     "price": "Preis",
     "balanceAfter": "Kontostand danach",
     "items": {
@@ -4886,10 +4886,6 @@
       "comingSoon": "Wirkt, sobald Verletzungen und die Match-Simulation starten.",
       "inDebt": "Schulden: Der Shop ist gesperrt, bis dein Kontostand wieder bei null ist.",
       "insufficientFunds": "Dafür hast du nicht genug Geld.",
-      "shieldActive": "Du hast schon einen aktiven Verletzungsschutz.",
-      "noActiveInjury": "Braucht eine aktive Verletzung.",
-      "injuryTooShort": "Deine Verletzung muss noch mindestens 2 Wochen dauern.",
-      "noScheduledMatch": "Braucht ein angesetztes Match, für das du noch keinen Eingriff gekauft hast.",
       "requestPending": "Du hast schon eine Anfrage, die auf den GM wartet."
     },
     "refusals": {

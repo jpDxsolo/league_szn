@@ -64,14 +64,14 @@ Tiredness shows in [simulated matches](wrestler-builds). The lower your stamina,
 
 ## Shop items
 
-If the league economy is on, the [shop](contracts-and-money) sells items that help:
+If the league economy is on, the [shop](contracts-and-money) sells items that help. They wait in your Inventory until you use them, so you can buy them ahead of time:
 
 | Item | What it does |
 |------|--------------|
 | **Injury shield** | Lowers your injury chance for your next few matches. You can only have one active at a time. |
-| **Rehab** | Takes time off an active injury. Your return date moves earlier but stays on a Sunday, and an injury never ends sooner than a week after it started. You need at least two weeks left to buy it. |
+| **Rehab** | Takes time off an active injury. Your return date moves earlier but stays on a Sunday, and an injury never ends sooner than a week after it started. You need at least two weeks left to use it. |
 | **Stamina top-up** | Gives you stamina back straight away, up to your maximum. It doesn't change your Sunday recovery. |
-| **Sim interference** | Boosts your rating in one of your scheduled matches when the GMs simulate it. If they record that match by hand instead, you get your money back. |
+| **Sim interference** | Boosts your rating in one of your scheduled matches when the GMs simulate it. You pick the match when you use it. If they record that match by hand instead, the item goes back into your inventory. |
 
 ## Good to know
 

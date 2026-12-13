@@ -41,4 +41,4 @@ This section shows what's working for you right now:
 
 Every item you've used is listed under **History** with the date you used it and what it did. Your inventory is private: only you and the GMs can see it.
 
-If a GM records a match by hand instead of simulating it, or the match is deleted, sim interference you used on it is refunded.
+If a GM records a match by hand instead of simulating it, or the match is deleted, the sim interference you used on it goes back into your inventory unused, so you can use it on another match.

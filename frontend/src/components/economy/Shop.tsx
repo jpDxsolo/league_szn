@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Package, ShoppingBag, Wallet } from 'lucide-react';
@@ -11,7 +11,6 @@ import {
 import {
   shopApi,
   type OwnEconomyFields,
-  type PlayerEffect,
   type PlayerGmInterferenceRequest,
   type PurchasableItem,
 } from '../../services/api/shop.api';
@@ -24,15 +23,12 @@ import Card from '../ui/Card';
 import EmptyState from '../ui/EmptyState';
 import Modal from '../ui/Modal';
 import PageHeader from '../ui/PageHeader';
-import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
 import { setInventoryCount } from '../../hooks/useInventoryCount';
 import { economyErrorMessage } from './economyErrors';
 import GmInterferenceSection from './GmInterferenceSection';
 import {
-  boostableMatches,
   formatMoney,
-  injuryWeeksLeft,
   itemEffectText as effectText,
   PENDING_EFFECT_ITEMS,
   shopBlockReason,
@@ -44,9 +40,6 @@ interface ShopData {
   catalog: EconomyCatalog;
   playerId: string;
   balance: number;
-  effects: PlayerEffect[];
-  /** When the active injury ends (INJ-03 `currentInjury.returnsAt`); unset when not injured. */
-  injuryReturnsAt?: string;
   matches: Match[];
   names: Map<string, string>;
   requests: PlayerGmInterferenceRequest[];
@@ -61,7 +54,6 @@ export default function Shop() {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [buying, setBuying] = useState<CatalogItem | null>(null);
-  const [boostMatchId, setBoostMatchId] = useState('');
   const [requestId, setRequestId] = useState('');
   const [busy, setBusy] = useState(false);
   const [buyError, setBuyError] = useState<string | null>(null);
@@ -79,14 +71,12 @@ export default function Shop() {
         playersApi.getDirectory(signal),
       ]);
       if (signal?.aborted) return;
-      const own = profile as typeof profile & OwnEconomyFields & { currentInjury?: { returnsAt?: string } };
+      const own = profile as typeof profile & OwnEconomyFields;
       setInventoryCount(own.unusedInventoryCount);
       setData({
         catalog,
         playerId: profile.playerId,
         balance: own.balance ?? 0,
-        effects: own.effects ?? [],
-        injuryReturnsAt: own.currentInjury?.returnsAt,
         matches,
         names: new Map(directory.map((entry) => [entry.playerId, entry.name])),
         requests: mine.requests,
@@ -105,11 +95,6 @@ export default function Shop() {
     return () => controller.abort();
   }, [load]);
 
-  const boostable = useMemo(
-    () => (data ? boostableMatches(data.matches, data.playerId) : []),
-    [data],
-  );
-
   const symbol = data?.catalog.currencySymbol ?? '$';
   const money = (amount: number) => formatMoney(amount, symbol, i18n.language);
 
@@ -126,7 +111,6 @@ export default function Shop() {
   const openBuy = (item: CatalogItem) => {
     setBuying(item);
     setBuyError(null);
-    setBoostMatchId(item.key === 'simInterference' ? boostable[0]?.matchId ?? '' : '');
     setRequestId(crypto.randomUUID());
   };
 
@@ -141,9 +125,9 @@ export default function Shop() {
     setBusy(true);
     setBuyError(null);
     try {
-      const result = await shopApi.purchase(
-        item === 'simInterference' ? { item, target: boostMatchId } : { item, requestId },
-      );
+      // Every item, sim interference included, is bought without a target:
+      // the player picks the match when they use it from the inventory.
+      const result = await shopApi.purchase({ item, requestId });
       setBuying(null);
       setBought({ item, balance: result.balance });
       // Re-reads the profile, which also brings the new inventory count for the nav badge.
@@ -182,15 +166,12 @@ export default function Shop() {
     );
   }
 
-  const { catalog, balance, effects, requests } = data;
+  const { catalog, balance, requests } = data;
   const hasPendingRequest = requests.some((request) => request.status === 'pending');
   const reasonFor = (item: CatalogItem): ShopBlockReason | null => shopBlockReason(item.key, {
     balance,
     price: item.price,
-    effects,
-    boostableMatchCount: boostable.length,
     hasPendingRequest,
-    injuryWeeksLeft: injuryWeeksLeft(data.injuryReturnsAt),
     pendingItems: PENDING_EFFECT_ITEMS,
   });
   const gmItem = catalog.items.find((item) => item.key === 'gmInterference');
@@ -273,11 +254,7 @@ export default function Shop() {
         footer={(
           <>
             <Button variant="ghost" onClick={closeBuy} disabled={busy}>{t('common.cancel', 'Cancel')}</Button>
-            <Button
-              onClick={() => void confirmBuy()}
-              loading={busy}
-              disabled={buying?.key === 'simInterference' && boostMatchId === ''}
-            >
+            <Button onClick={() => void confirmBuy()} loading={busy}>
               {buying ? t('economyShop.confirmBuy', { price: money(buying.price) }) : ''}
             </Button>
           </>
@@ -288,15 +265,7 @@ export default function Shop() {
             {buyError && <p className="shop-confirm__error" role="alert">{buyError}</p>}
             <p>{effectText(buying, t)}</p>
             {buying.key === 'simInterference' && (
-              <>
-                <Select
-                  label={t('economyShop.pickMatch')}
-                  value={boostMatchId}
-                  onValueChange={setBoostMatchId}
-                  options={boostable.map((match) => ({ value: match.matchId, label: describeMatch(match) }))}
-                />
-                <p className="shop-confirm__hint">{t('economyShop.simRefundHint')}</p>
-              </>
+              <p className="shop-confirm__hint">{t('economyShop.simRefundHint')}</p>
             )}
             <dl className="shop-confirm__sums">
               <div>

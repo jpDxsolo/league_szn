@@ -7,13 +7,12 @@ Die [Tabelle](standings) wird nach **Ligapunkten** sortiert. Jedes Ergebnis brin
 | Ergebnis | Punkte |
 |----------|--------|
 | Sieg | 3 |
-| Simulierter Sieg | 2 |
 | Unentschieden | 1 |
 | Niederlage | 0 |
 
 Das gilt für jede Art von Match. Ein Sieg im Fatal 4-Way bringt 3 Punkte, genau wie ein Sieg im Einzel. In einem Tag-Team-Match bekommt jeder auf der siegreichen Seite 3 Punkte. Bei einem Unentschieden bekommt jeder im Match 1 Punkt.
 
-Ein **simulierter Sieg**, also ein Match, das die GMs mit der Match-Simulation entschieden haben, bringt **2 Punkte** statt 3 und nie einen Bonuspunkt. In deiner Bilanz zählt er trotzdem als Sieg. Für den Serienbonus zählt er nicht, beendet deine Serie aber auch nicht. Ein simuliertes Unentschieden oder eine simulierte Niederlage zählt genauso wie ein gespieltes Match.
+**Simulierte Matches zählen nicht.** Entscheiden die GMs ein Match mit der Match-Simulation, landet das Ergebnis in deiner separaten Sim-Bilanz, nicht in deiner offiziellen. Es bringt keine Ligapunkte, ändert weder Form noch Serie und zählt nicht für die Herausforderer-Ranglisten. Deine Sim-Bilanz steht auf deinem Profil und in der Tabelle unter deiner offiziellen Bilanz, als „Sim S-N-U“. Ein simuliertes Match kostet trotzdem Ausdauer, wird trotzdem bezahlt und bringt Turnierbäume trotzdem voran. Titelmatches werden immer gespielt, nie simuliert.
 
 ## Bonuspunkte
 
@@ -73,6 +72,6 @@ Jede Tabelle rechnet Qualitätssiege mit ihren eigenen Punkten. Ein Sieg gegen j
 Die Tabelle und die [Herausforderer-Ranglisten](contenders) beantworten unterschiedliche Fragen:
 
 - **Die Tabelle** zählt die Punkte über die ganze Saison zusammen. Beständige Ergebnisse bringen dich also nach oben.
-- **Die Herausforderer-Ranglisten** entscheiden, wer als Nächstes eine Titelchance bekommt. Sie nutzen einen Wert aus Siegquote, aktueller Serie, Qualität der Siege und aktueller Form, wobei neuere Matches mehr zählen. Ein simulierter Sieg zählt dabei drei Viertel eines gespielten Siegs. Du brauchst mindestens 3 Matches, und das Liga-Team kann einen Spieler aus Storyline-Gründen nach oben oder unten setzen.
+- **Die Herausforderer-Ranglisten** entscheiden, wer als Nächstes eine Titelchance bekommt. Sie nutzen einen Wert aus Siegquote, aktueller Serie, Qualität der Siege und aktueller Form, wobei neuere Matches mehr zählen. Du brauchst mindestens 3 Matches, und das Liga-Team kann einen Spieler aus Storyline-Gründen nach oben oder unten setzen.
 
 Du kannst also weit oben in der Tabelle stehen und trotzdem weiter hinten in der Herausforderer-Liste eines Titels, oder umgekehrt, zum Beispiel nach einer starken Siegesserie in letzter Zeit.

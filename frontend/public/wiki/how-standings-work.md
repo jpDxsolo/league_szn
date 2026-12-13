@@ -7,13 +7,12 @@ The [Standings](standings) table is ranked by **league points**. Every result ea
 | Result | Points |
 |--------|--------|
 | Win | 3 |
-| Simulated win | 2 |
 | Draw | 1 |
 | Loss | 0 |
 
 It's the same in every kind of match. Winning a Fatal 4-Way is worth 3 points, just like a singles win. In a tag team match, everyone on the winning side gets 3 points. On a draw, everyone in the match gets 1.
 
-A **simulated win**, where the GMs settled the match with the match sim, is worth **2 points** instead of 3 and never earns a bonus point. It still counts as a win on your record. It doesn't count toward a streak bonus, but it doesn't end your run either. A simulated draw or loss scores the same as a played one.
+**Simulated matches don't count.** When the GMs settle a match with the match sim, the result goes on your separate sim record, not your official one. It earns no league points, doesn't touch your form or streak, and doesn't count toward contender rankings. Your sim record shows under your official record on your profile and in the standings as "Sim W-L-D". A simulated match still costs stamina, still pays you, and still moves tournament brackets on. Title matches are always played, never simulated.
 
 ## Bonus points
 
@@ -73,6 +72,6 @@ Each table works out quality wins with its own points. So a win over someone who
 The standings and the [Contender Rankings](contenders) answer different questions:
 
 - **Standings** add up points over the whole season, so steady results over time put you near the top.
-- **Contender rankings** decide who's next in line for a title. They use a score built from win %, current streak, quality of wins and recent form, with newer matches counting for more. A simulated win counts for three-quarters of a played win in that score. You need at least 3 matches to qualify, and staff can move a player up or down for storyline reasons.
+- **Contender rankings** decide who's next in line for a title. They use a score built from win %, current streak, quality of wins and recent form, with newer matches counting for more. You need at least 3 matches to qualify, and staff can move a player up or down for storyline reasons.
 
 So you can be high in the standings but further down a title's contender list, or the other way round, for example after a hot run of recent wins.

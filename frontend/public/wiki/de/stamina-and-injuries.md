@@ -64,14 +64,14 @@ Müdigkeit zeigt sich in [simulierten Matches](wrestler-builds). Je weniger Ausd
 
 ## Shop-Artikel
 
-Ist die Liga-Wirtschaft eingeschaltet, verkauft der [Shop](contracts-and-money) Artikel, die helfen:
+Ist die Liga-Wirtschaft eingeschaltet, verkauft der [Shop](contracts-and-money) Artikel, die helfen. Sie warten in deinem Inventar, bis du sie benutzt, du kannst sie also im Voraus kaufen:
 
 | Artikel | Was er bewirkt |
 |---------|----------------|
 | **Verletzungsschutz** | Senkt dein Verletzungsrisiko für deine nächsten paar Matches. Du kannst immer nur einen aktiven haben. |
-| **Reha** | Verkürzt eine laufende Verletzung. Dein Rückkehrdatum rückt nach vorn, bleibt aber auf einem Sonntag, und eine Verletzung endet nie früher als eine Woche nach ihrem Beginn. Dafür muss deine Verletzung noch mindestens zwei Wochen dauern. |
+| **Reha** | Verkürzt eine laufende Verletzung. Dein Rückkehrdatum rückt nach vorn, bleibt aber auf einem Sonntag, und eine Verletzung endet nie früher als eine Woche nach ihrem Beginn. Zum Benutzen muss deine Verletzung noch mindestens zwei Wochen dauern. |
 | **Ausdauer-Auffüllung** | Gibt dir sofort Ausdauer zurück, bis zu deinem Maximum. An deiner Erholung am Sonntag ändert das nichts. |
-| **Sim-Eingriff** | Erhöht deine Wertung in einem deiner angesetzten Matches, wenn die GMs es simulieren. Tragen sie das Match stattdessen von Hand ein, bekommst du dein Geld zurück. |
+| **Sim-Eingriff** | Erhöht deine Wertung in einem deiner angesetzten Matches, wenn die GMs es simulieren. Das Match wählst du beim Benutzen. Tragen sie es stattdessen von Hand ein, kommt der Artikel zurück in dein Inventar. |
 
 ## Gut zu wissen
 
