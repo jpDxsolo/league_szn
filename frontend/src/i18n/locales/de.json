@@ -1278,7 +1278,8 @@
       "subtitle": "Der Kontostand jedes Spielers und jede Zahlung der Liga. Nur das Team sieht diese Seite.",
       "tabs": {
         "balances": "Kontostände",
-        "payouts": "Zahlungen"
+        "payouts": "Zahlungen",
+        "inventory": "Inventar"
       },
       "summary": {
         "total": "Gesamt bei Spielern",
@@ -1315,7 +1316,49 @@
       "shownTotals_one": "{{count}} Eintrag angezeigt: {{paidIn}} eingezahlt, {{takenOut}} abgezogen.",
       "shownTotals_other": "{{count}} Einträge angezeigt: {{paidIn}} eingezahlt, {{takenOut}} abgezogen.",
       "balancesFailed": "Kontostände konnten nicht geladen werden.",
-      "feedFailed": "Zahlungen konnten nicht geladen werden."
+      "feedFailed": "Zahlungen konnten nicht geladen werden.",
+      "inventory": {
+        "totalSpent": "Im Shop ausgegeben",
+        "summary": {
+          "bought": "Gekauft",
+          "unused": "Unbenutzt",
+          "used": "Benutzt",
+          "refunded": "Erstattet",
+          "spent": "Ausgegeben"
+        },
+        "columns": {
+          "item": "Artikel",
+          "status": "Status",
+          "bought": "Gekauft",
+          "used": "Benutzt",
+          "outcome": "Ergebnis"
+        },
+        "status": {
+          "unused": "Unbenutzt",
+          "applied": "Benutzt",
+          "refunded": "Erstattet"
+        },
+        "filters": {
+          "status": "Status",
+          "notRefunded": "Unbenutzt + benutzt",
+          "allStatuses": "Alle Status",
+          "item": "Artikel",
+          "allItems": "Alle Artikel"
+        },
+        "outcome": {
+          "refunded": "Erstattet am {{date}}",
+          "healed": "Verletzung geheilt",
+          "rehab": "Rückkehr jetzt am {{date}}",
+          "stamina": "Ausdauer {{from}} → {{to}}",
+          "shield_one": "{{percent}} % weniger Verletzungsrisiko für {{count}} Match",
+          "shield_other": "{{percent}} % weniger Verletzungsrisiko für {{count}} Matches",
+          "simBoost": "+{{boost}} % Wertung in einem simulierten Match"
+        },
+        "empty": "Keine Artikel für diese Filter.",
+        "loadMore": "Ältere Artikel zeigen",
+        "summaryFailed": "Die Kaufübersicht konnte nicht geladen werden.",
+        "listFailed": "Das Inventar konnte nicht geladen werden."
+      }
     }
   },
   "announcements": {
