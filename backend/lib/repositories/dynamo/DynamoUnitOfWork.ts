@@ -26,6 +26,15 @@ import {
   type PlayerConditionGuard,
   type PlayerConditionPatch,
 } from '../injuries';
+// SHOP-01
+import {
+  InvalidInventoryWriteError,
+  inventoryRowId,
+  validateInventoryItem,
+  validateInventoryItemApplication,
+  type InventoryItemApplication,
+} from '../inventory';
+import type { InventoryItem } from '../types';
 import {
   buildClearConsiderationUpdate,
   buildSetConsiderationUpdate,
@@ -98,6 +107,8 @@ export class DynamoUnitOfWork implements UnitOfWork {
   // player's record increment when there is one (one operation per item).
   private conditionWrites = new Map<string, { patch: PlayerConditionPatch; guard?: PlayerConditionGuard }>();
   private recordIncrementIndex = new Map<string, number>();
+  // SHOP-01: inventory rows already written in this unit of work.
+  private inventoryRowWrites = new Set<string>();
 
   /** Attach metadata to the item most recently pushed onto `staged`. */
   private tagLastStaged(meta: StagedMeta): void {
@@ -1293,6 +1304,65 @@ export class DynamoUnitOfWork implements UnitOfWork {
       },
     });
   }
+
+  // ── Inventory (SHOP-01) ──────────────────────────────────────────
+  /** One write per row per unit of work: DynamoDB rejects two operations on one item. */
+  private claimInventoryRow(key: string): void {
+    if (this.inventoryRowWrites.has(key)) {
+      throw new InvalidInventoryWriteError(`Inventory item ${key} already has a write in this unit of work`);
+    }
+    this.inventoryRowWrites.add(key);
+  }
+
+  addInventoryItem(item: InventoryItem): void {
+    validateInventoryItem(item);
+    const key = inventoryRowId(item.playerId, item.itemId);
+    this.claimInventoryRow(key);
+    this.staged.push({
+      Put: {
+        TableName: TableNames.INVENTORY,
+        Item: structuredClone(item) as unknown as Record<string, unknown>,
+        ConditionExpression: 'attribute_not_exists(playerId)',
+      },
+    });
+    this.tagLastStaged({ kind: 'guarded', entityName: 'InventoryItem', id: key });
+  }
+
+  markInventoryItemApplied(playerId: string, itemId: string, application: InventoryItemApplication): void {
+    validateInventoryItemApplication(application);
+    const key = inventoryRowId(playerId, itemId);
+    this.claimInventoryRow(key);
+    const names: Record<string, string> = {
+      '#playerId': 'playerId',
+      '#status': 'status',
+      '#appliedAt': 'appliedAt',
+      '#outcome': 'outcome',
+    };
+    const values: Record<string, unknown> = {
+      ':applied': 'applied',
+      ':unused': 'unused',
+      ':appliedAt': application.appliedAt,
+      ':outcome': structuredClone(application.outcome),
+    };
+    const sets = ['#status = :applied', '#appliedAt = :appliedAt', '#outcome = :outcome'];
+    if (application.appliedTarget !== undefined) {
+      names['#appliedTarget'] = 'appliedTarget';
+      values[':appliedTarget'] = application.appliedTarget;
+      sets.push('#appliedTarget = :appliedTarget');
+    }
+    this.staged.push({
+      Update: {
+        TableName: TableNames.INVENTORY,
+        Key: { playerId, itemId },
+        UpdateExpression: `SET ${sets.join(', ')}`,
+        ConditionExpression: 'attribute_exists(#playerId) AND #status = :unused',
+        ExpressionAttributeNames: names,
+        ExpressionAttributeValues: values,
+      },
+    });
+    this.tagLastStaged({ kind: 'guarded', entityName: 'InventoryItem', id: key });
+  }
+  // ── end Inventory (SHOP-01) ──────────────────────────────────────
 
   // ── Commit / Rollback ────────────────────────────────────────────
   async commit(): Promise<void> {

@@ -1,24 +1,11 @@
 import type { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
-import type { Match, ProgressionConsideration, ProgressionTrack } from '../../lib/repositories/types';
+import { lastMatchDates } from '../../lib/lastMatchDates';
+import type { ProgressionConsideration, ProgressionTrack } from '../../lib/repositories/types';
 import { badRequest, notFound, serverError, success } from '../../lib/response';
 import { toGoalDetails, type ProgressionGoalDetail } from './getPlayerProgression';
 
 export const MAX_BOARD_LIMIT = 500;
-
-/** Latest completed-match date per player, for the players in `playerIds`. */
-export function lastMatchDates(matches: readonly Match[], playerIds: ReadonlySet<string>): Map<string, string> {
-  const latest = new Map<string, string>();
-  for (const match of matches) {
-    if (!match.date) continue;
-    for (const playerId of match.participants ?? []) {
-      if (!playerIds.has(playerId)) continue;
-      const current = latest.get(playerId);
-      if (current === undefined || match.date > current) latest.set(playerId, match.date);
-    }
-  }
-  return latest;
-}
 
 export interface TrackBoardEntry {
   playerId: string;

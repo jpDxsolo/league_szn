@@ -21,7 +21,7 @@ import ProgressionMeter from '../../progression/ProgressionMeter';
 import AdminFormModal from '../AdminFormModal';
 import AdminNotice from '../AdminNotice';
 import ExecuteModal from './ExecuteModal';
-import { daysSinceLastMatch, INACTIVE_DAYS, isInactive } from './candidateActivity';
+import { daysSinceLastMatch, INACTIVE_DAYS, isInactive } from '../../../utils/playerActivity';
 
 type CandidateSort = 'progress' | 'goalsMet' | 'name';
 

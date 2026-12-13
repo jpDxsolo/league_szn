@@ -2194,6 +2194,7 @@
         "available": "Verfügbar",
         "tentative": "Vielleicht",
         "unavailable": "Nicht verfügbar",
+        "unavailableCount": "{{count}} nicht verfügbar",
         "noResponse": "Keine Antwort",
         "unassigned": "Keine Division",
         "booked": "Gebucht",

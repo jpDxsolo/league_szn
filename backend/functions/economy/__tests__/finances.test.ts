@@ -83,6 +83,19 @@ describe('GET /admin/economy/balances', () => {
     expect(body.total).toBe(400);
   });
 
+  it('adds the latest completed match date, and omits it for a player with none', async () => {
+    const { matches } = repos.competition;
+    await matches.create({ matchId: 'm-old', date: '2026-10-01T20:00:00.000Z', status: 'completed', participants: [rock] });
+    await matches.create({ matchId: 'm-new', date: '2026-11-01T20:00:00.000Z', status: 'completed', participants: [rock] });
+    await matches.create({ matchId: 'm-next', date: '2026-12-01T20:00:00.000Z', status: 'scheduled', participants: [austin] });
+
+    const { body } = await getBalances();
+    const byId = new Map(body.players.map((row) => [row.playerId, row]));
+
+    expect(byId.get(rock)?.lastMatchDate).toBe('2026-11-01T20:00:00.000Z');
+    expect(byId.get(austin)).not.toHaveProperty('lastMatchDate');
+  });
+
   it.each([['Wrestler'], ['Fantasy']])('refuses %s with 403', async (role) => {
     expect((await getBalances(bearer('someone', role))).statusCode).toBe(403);
   });

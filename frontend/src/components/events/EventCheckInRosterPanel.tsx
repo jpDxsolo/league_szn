@@ -17,14 +17,11 @@ interface EventCheckInRosterPanelProps {
   bookedPlayerIds?: ReadonlySet<string>;
 }
 
-type BucketKey = 'available' | 'tentative' | 'unavailable' | 'noResponse';
+// Unavailable players are not bookable, so they get a count in the header
+// instead of their own column.
+type BucketKey = 'available' | 'tentative' | 'noResponse';
 
-const BUCKET_ORDER: BucketKey[] = [
-  'available',
-  'tentative',
-  'unavailable',
-  'noResponse',
-];
+const BUCKET_ORDER: BucketKey[] = ['available', 'tentative', 'noResponse'];
 
 const UNASSIGNED_KEY = '__unassigned__';
 
@@ -207,20 +204,27 @@ export default function EventCheckInRosterPanel({
     return null;
   }
 
-  const isEmpty =
-    roster.available.length === 0 &&
-    roster.tentative.length === 0 &&
-    roster.unavailable.length === 0 &&
-    roster.noResponse.length === 0;
+  const isEmpty = BUCKET_ORDER.every((key) => roster[key].length === 0);
+  const unavailableCount = roster.unavailable.length;
 
   return (
     <div className="checkin-roster-panel">
       <div className="checkin-roster-header">
-        <h2 className="checkin-roster-title">
-          {t('events.checkIn.roster.title', {
-            defaultValue: 'Check-in Roster',
-          })}
-        </h2>
+        <div className="checkin-roster-heading">
+          <h2 className="checkin-roster-title">
+            {t('events.checkIn.roster.title', {
+              defaultValue: 'Check-in Roster',
+            })}
+          </h2>
+          {unavailableCount > 0 && (
+            <p className="checkin-roster-unavailable-count">
+              {t('events.checkIn.roster.unavailableCount', {
+                count: unavailableCount,
+                defaultValue: '{{count}} unavailable',
+              })}
+            </p>
+          )}
+        </div>
         <div className="checkin-roster-actions">
           <Button variant="secondary" size="sm" onClick={() => void fetchRoster()} disabled={loading}>
             {t('events.checkIn.roster.refresh', { defaultValue: 'Refresh' })}
