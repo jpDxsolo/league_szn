@@ -175,6 +175,9 @@ export const TableNames = {
   // INJ-03
   INJURIES: process.env.INJURIES_TABLE!,
 
+  // SHOP-01
+  INVENTORY: process.env.INVENTORY_TABLE!,
+
 };
 
 type DynamoRecord = Record<string, unknown>;

@@ -1,5 +1,6 @@
 import type { CoreStat, SimCategory, StyleId } from '../policies/buildRules';
 import type { CurrentInjury, InjurySeverity } from './injuries'; // INJ-03, INJ-04
+import type { PurchasableItem } from '../economy/effects'; // SHOP-01
 
 export interface Division {
   divisionId: string;
@@ -1315,3 +1316,40 @@ export interface ContractPatch {
   endReason?: ContractEndReason | null;
   note?: string | null;
 }
+
+// ─── Inventory (SHOP-01) ─────────────────────────────────────────────
+
+/**
+ * - `unused`: bought, waiting in the player's inventory.
+ * - `applied`: used once; `appliedAt` and `outcome` say when and what it did.
+ * - `refunded`: the money went back (`refundedAt`).
+ */
+export type InventoryItemStatus = 'unused' | 'applied' | 'refunded';
+
+/** What using an item did, recorded on the item for the admin history. Keyed by `item`. */
+export type PurchaseOutcome =
+  | { item: 'rehab'; previousReturnsAt: string; returnsAt: string; healed: boolean }
+  | { item: 'staminaTopUp'; previousStamina: number; stamina: number }
+  | { item: 'injuryShield'; matchesLeft: number; reduction: number }
+  | { item: 'simInterference'; matchId: string; ratingBoost: number };
+
+/** A row in the InventoryItems table (PK `playerId`, SK `itemId`). */
+export interface InventoryItem {
+  playerId: string;
+  /** Sort key; unique per bought item. */
+  itemId: string;
+  item: PurchasableItem;
+  status: InventoryItemStatus;
+  /** StatusIndex sort key. */
+  purchasedAt: string;
+  /** Idempotency key of the `purchase` ledger entry that paid for it. */
+  purchaseKey: string;
+  /** What was charged, at purchase time. */
+  price: number;
+  appliedAt?: string;
+  /** The match it was used on, for items used on a match. */
+  appliedTarget?: string;
+  outcome?: PurchaseOutcome;
+  refundedAt?: string;
+}
+// ─── end Inventory (SHOP-01) ─────────────────────────────────────────
