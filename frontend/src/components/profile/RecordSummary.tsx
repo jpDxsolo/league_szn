@@ -2,11 +2,12 @@ import { useTranslation } from 'react-i18next';
 import Card from '../ui/Card';
 import FormDots from '../ui/FormDots';
 import type { FormResult } from '../ui/FormDots';
-import { formatRecord, getWinPercentage, getWinTone } from './profileRecord';
-import type { RecordBreakdown, WinLossRecord } from './profileRecord';
+import { formatRecord, getSimRecord, getWinPercentage, getWinTone } from './profileRecord';
+import type { RecordBreakdown, SimRecordFields, WinLossRecord } from './profileRecord';
 
 interface RecordSummaryProps {
-  record: WinLossRecord;
+  /** The official record; sim fields, when sent, show as a line under it. */
+  record: WinLossRecord & SimRecordFields;
   recentForm?: FormResult[];
   streak?: { type: FormResult; count: number };
   /** Current championships. Left out where titles are not shown. */
@@ -25,6 +26,7 @@ const BREAKDOWN_ROWS = ['standard', 'simulated', 'combined'] as const;
 export default function RecordSummary({ record, recentForm, streak, titlesHeld, points, rank, breakdown }: RecordSummaryProps) {
   const { t } = useTranslation();
   const tone = getWinTone(record);
+  const simRecord = getSimRecord(record);
 
   return (
     <section className="profile-section" aria-labelledby="profile-record-title">
@@ -34,6 +36,11 @@ export default function RecordSummary({ record, recentForm, streak, titlesHeld, 
           <div>
             <dt>{t('publicProfile.record')}</dt>
             <dd>{formatRecord(record)}</dd>
+            {simRecord && (
+              <dd className="profile-sim-record" title={t('publicProfile.simRecordHint')} data-testid="profile-sim-record">
+                {t('publicProfile.simRecord', { record: formatRecord(simRecord) })}
+              </dd>
+            )}
           </div>
           {points !== undefined && (
             <div>
