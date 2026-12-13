@@ -21,8 +21,12 @@ import {
   checkItemForSale,
   isPurchasableItem,
   itemPurchaseKey,
+  PURCHASABLE_ITEM_LABELS,
+  type PurchasableItem,
   type PurchaseRefusal,
 } from '../../lib/economy/effects';
+import { createNotifications } from '../../lib/notifications';
+import { listStaffUserIds } from '../../lib/staffUsers';
 
 export const PURCHASE_REQUEST_ID_MAX_LENGTH = 100;
 
@@ -101,7 +105,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       if (existing) return replayed(existing);
     }
 
-    const { shop } = await siteConfig.getEconomySettings();
+    const { shop, currencySymbol } = await siteConfig.getEconomySettings();
     const notForSale = checkItemForSale(item, shop);
     if (notForSale) return refuse(notForSale);
     const price = shop[item].price;
@@ -148,6 +152,16 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     const entry = await ledger.getByIdempotencyKey(idempotencyKey);
     if (!entry) throw new Error(`Ledger entry ${idempotencyKey} missing after commit`);
+
+    await notifyStaffOfPurchase({
+      buyerUserId: sub,
+      wrestlerName: player.currentWrestler || player.name,
+      item,
+      price,
+      currencySymbol,
+      itemId: inventoryItem.itemId,
+    });
+
     const result: PurchaseResult = {
       balance: entry.balanceAfter,
       item: inventoryItem,
@@ -161,6 +175,40 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     return serverError('Failed to complete the purchase');
   }
 };
+
+interface PurchaseNotice {
+  buyerUserId: string;
+  wrestlerName: string;
+  item: PurchasableItem;
+  price: number;
+  currencySymbol: string;
+  itemId: string;
+}
+
+/**
+ * Tells every staff member except the buyer about a purchase (SHOP-04), the
+ * same fan-out as GM interference. Runs after the commit; any failure is
+ * logged and never fails the purchase.
+ */
+async function notifyStaffOfPurchase(notice: PurchaseNotice): Promise<void> {
+  try {
+    const staffIds = await listStaffUserIds();
+    const message = `${notice.wrestlerName} bought ${PURCHASABLE_ITEM_LABELS[notice.item]} for ${notice.currencySymbol}${notice.price.toLocaleString('en-US')}`;
+    await createNotifications(
+      staffIds
+        .filter((staffId) => staffId !== notice.buyerUserId)
+        .map((staffId) => ({
+          userId: staffId,
+          type: 'shop_purchase' as const,
+          message,
+          sourceId: notice.itemId,
+          sourceType: 'economy' as const,
+        })),
+    );
+  } catch (err) {
+    console.error('Failed to notify staff of a shop purchase:', err);
+  }
+}
 
 /**
  * The answer to a resent requestId: the original entry and the inventory item

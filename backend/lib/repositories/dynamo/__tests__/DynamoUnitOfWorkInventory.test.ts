@@ -104,6 +104,31 @@ describe('DynamoUnitOfWork inventory', () => {
     expect((err as ConcurrencyError).message).toContain('p1/item-1');
   });
 
+  // SHOP-03
+  it('returns an item to unused only while it is applied to that match', async () => {
+    const uow = new DynamoUnitOfWork();
+    uow.returnInventoryItem('p1', 'item-1', 'm1');
+    await uow.commit();
+
+    const update = transactItems()[0].Update!;
+    expect(update.Key).toEqual({ playerId: 'p1', itemId: 'item-1' });
+    expect(update.UpdateExpression).toBe('SET #status = :unused REMOVE #appliedAt, #appliedTarget, #outcome');
+    expect(update.ConditionExpression)
+      .toBe('attribute_exists(#playerId) AND #status = :applied AND #appliedTarget = :appliedTarget');
+    expect(update.ExpressionAttributeValues).toEqual({ ':unused': 'unused', ':applied': 'applied', ':appliedTarget': 'm1' });
+  });
+
+  it('marks an item refunded unless it already is', async () => {
+    const uow = new DynamoUnitOfWork();
+    uow.markInventoryItemRefunded('p1', 'item-1', '2026-12-03T10:00:00.000Z');
+    await uow.commit();
+
+    const update = transactItems()[0].Update!;
+    expect(update.UpdateExpression).toBe('SET #status = :refunded, #refundedAt = :refundedAt');
+    expect(update.ConditionExpression).toBe('attribute_exists(#playerId) AND #status <> :refunded');
+    expect(update.ExpressionAttributeValues).toEqual({ ':refunded': 'refunded', ':refundedAt': '2026-12-03T10:00:00.000Z' });
+  });
+
   it('refuses a second write to the same row before committing', () => {
     const uow = new DynamoUnitOfWork();
     uow.addInventoryItem(item);

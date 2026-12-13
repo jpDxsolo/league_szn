@@ -15,6 +15,7 @@ import { handler as updateInjuryConfigHandler } from './updateInjuryConfig'; // 
 import { handler as runInjuryRecoveryHandler } from './runInjuryRecovery'; // INJ-05
 import { handler as shopPurchaseHandler } from '../shop/purchase'; // ECO-08
 import { handler as getMyInventoryHandler } from '../shop/getMyInventory'; // SHOP-02
+import { handler as applyInventoryItemHandler } from '../shop/applyInventoryItem'; // SHOP-03
 // ECO-09
 import {
   listGmInterference,
@@ -152,6 +153,14 @@ export const routes: ReadonlyArray<RouteConfig> = [
     resource: '/inventory/me',
     method: 'GET',
     handler: getMyInventoryHandler,
+    access: 'self-service',
+  },
+  // SHOP-03: use one of your own items; the handler checks the Wrestler role
+  // and looks the item up under the caller's own player.
+  {
+    resource: '/inventory/{itemId}/apply',
+    method: 'POST',
+    handler: applyInventoryItemHandler,
     access: 'self-service',
   },
 

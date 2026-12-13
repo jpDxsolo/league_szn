@@ -113,6 +113,52 @@ describe('tag team lists', () => {
     expect(team.losses).toBe(0);
   });
 
+  describe('sim results (SREC-03)', () => {
+    async function addManualWinAndSimLoss() {
+      await addTeam('a', 'b', {});
+      const tagMatch = {
+        status: 'completed',
+        matchFormat: 'tag',
+        participants: ['a', 'b', 'x', 'y'],
+        teams: [['a', 'b'], ['x', 'y']],
+      };
+      await repos.competition.matches.create({
+        ...tagMatch, matchId: 'manual', date: new Date().toISOString(),
+        winners: ['a', 'b'], losers: ['x', 'y'], resultSource: 'manual',
+      });
+      await repos.competition.matches.create({
+        ...tagMatch, matchId: 'sim', date: new Date(Date.now() + 1000).toISOString(),
+        winners: ['x', 'y'], losers: ['a', 'b'], resultSource: 'simulation',
+      });
+    }
+
+    it.each([
+      ['list', getTagTeams],
+      ['standings', getTagTeamStandings],
+    ])('counts only the manual match in the record (%s)', async (_label, handler) => {
+      await addManualWinAndSimLoss();
+
+      const [team] = await rows(handler);
+
+      expect(team.wins).toBe(1);
+      expect(team.losses).toBe(0);
+    });
+
+    it('counts only the manual match on the detail page, but still lists the sim match', async () => {
+      await addManualWinAndSimLoss();
+      const [team] = await repos.roster.tagTeams.list();
+
+      const result = await getTagTeam({ ...event, pathParameters: { tagTeamId: team.tagTeamId } }, ctx, cb);
+
+      expect(result?.statusCode).toBe(200);
+      const body = JSON.parse(result!.body);
+      expect(body).toMatchObject({ wins: 1, losses: 0, draws: 0 });
+      expect(body.standings.recentForm).toEqual(['W']);
+      expect(body.matchTypeRecords).toEqual([{ matchFormat: 'tag', wins: 1, losses: 0, draws: 0 }]);
+      expect(body.recentMatches.map((m: { matchId: string }) => m.matchId).sort()).toEqual(['manual', 'sim']);
+    });
+  });
+
   it('puts standings win percentage on the 0-100 scale', async () => {
     await addTeam('a', 'b', {});
     await repos.competition.matches.create({

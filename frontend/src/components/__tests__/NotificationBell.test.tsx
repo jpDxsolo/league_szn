@@ -101,6 +101,19 @@ describe('NotificationBell source types', () => {
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(path));
   });
 
+  // SHOP-04
+  it.each([
+    ['shop_purchase', 'notifications.typeShopPurchase', '🛒'],
+    ['shop_item_applied', 'notifications.typeShopItemApplied', '🎒'],
+  ] as const)('labels a %s notification with its icon and opens Finances', async (type, label, icon) => {
+    await openWith(notification({ type, sourceType: 'economy' }), '/events');
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText(icon)).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Something happened'));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/admin/finances'));
+  });
+
   // INJ-11
   it('sends the staff injury notice to the Injury Report while injuries are on', async () => {
     mockFeatures.injuries = true;

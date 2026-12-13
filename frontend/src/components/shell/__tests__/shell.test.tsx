@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
@@ -84,6 +84,22 @@ describe('ShellSidebar', () => {
     const admin = screen.getByRole('link', { name: 'nav.admin' });
     expect(admin).toHaveAttribute('href', '/admin');
     expect(admin).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('lists Inventory with an unused-items badge, hidden at 0', () => {
+    mockUseSiteConfig.mockReturnValue({ features: { ...FEATURES, economy: true } });
+    mockUseAuth.mockReturnValue({ ...WRESTLER, profile: { playerId: 'p1', unusedInventoryCount: 3 } });
+    const first = renderAt('/standings', <ShellSidebar />);
+    const inventory = screen.getByRole('link', { name: /^nav\.inventory/ });
+    expect(inventory).toHaveAttribute('href', '/inventory');
+    expect(within(inventory).getByTestId('nav-count-badge')).toHaveTextContent('3');
+    expect(inventory).toHaveTextContent('nav.badges.unusedInventory');
+    first.unmount();
+
+    mockUseAuth.mockReturnValue({ ...WRESTLER, profile: { playerId: 'p1', unusedInventoryCount: 0 } });
+    renderAt('/standings', <ShellSidebar />);
+    expect(screen.getByRole('link', { name: 'nav.inventory' })).toBeInTheDocument();
+    expect(screen.queryByTestId('nav-count-badge')).not.toBeInTheDocument();
   });
 
   it('offers sign-in instead of Me when signed out, lit only on the sign-in page', () => {
@@ -178,6 +194,14 @@ describe('MeHub', () => {
     renderAt('/me', <MeHub />);
     expect(linkNames()).toEqual(expect.arrayContaining(['nav.profile', 'nav.tabs.callOuts', 'nav.myVideos', 'nav.help', 'nav.leagueRules']));
     expect(linkNames()).not.toContain('nav.admin');
+  });
+
+  it('shows the unused-items badge on the Inventory row', () => {
+    mockUseSiteConfig.mockReturnValue({ features: { ...FEATURES, economy: true } });
+    mockUseAuth.mockReturnValue({ ...WRESTLER, signOut: vi.fn(), profile: { playerId: 'p1', unusedInventoryCount: 2 } });
+    renderAt('/me', <MeHub />);
+    const inventory = screen.getByRole('link', { name: /^nav\.inventory/ });
+    expect(within(inventory).getByTestId('nav-count-badge')).toHaveTextContent('2');
   });
 
   it('puts the Admin row first for staff', () => {

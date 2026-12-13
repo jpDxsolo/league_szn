@@ -41,6 +41,7 @@ vi.mock('react-i18next', () => ({
         'standings.season': 'Season',
         'standings.allTime': 'All Time',
         'standings.record': 'Record',
+        'standings.simRecord': 'Sim {{record}}',
         'standings.emptyTitle': 'No standings yet',
         'standings.noMatchesTitle': 'No wrestlers match',
         'standings.topThree': 'Top three',
@@ -354,6 +355,44 @@ describe('Standings', () => {
     expect(link).toHaveAttribute('href', '/player/p4');
     expect(link).toHaveTextContent('10 - 5 - 5');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  describe('sim record (SREC-05)', () => {
+    const withSimRecord = [...mockPlayers, { ...chasePack[0], simWins: 2, simLosses: 1, simDraws: 0 }, chasePack[1]];
+
+    it('shows a muted sim line under the record, with the hint as a tooltip', async () => {
+      mockGetStandings.mockResolvedValue({ players: withSimRecord, sortedByWins: true });
+      renderStandings();
+
+      const table = await screen.findByRole('table');
+      const simLines = within(table).getAllByTestId('standings-sim-record');
+      expect(simLines).toHaveLength(1);
+      expect(simLines[0]).toHaveTextContent('Sim 2-1-0');
+      expect(simLines[0]).toHaveAttribute('title', 'standings.simRecordHint');
+      // The official record is unchanged beside it.
+      expect(within(table).getByText('10 - 5 - 5')).toBeInTheDocument();
+    });
+
+    it('hides the sim line when the sim record is all zero or missing', async () => {
+      mockGetStandings.mockResolvedValue({
+        players: [...mockPlayers, { ...chasePack[0], simWins: 0, simLosses: 0, simDraws: 0 }, chasePack[1]],
+        sortedByWins: true,
+      });
+      renderStandings();
+
+      const table = await screen.findByRole('table');
+      expect(within(table).getByText('10 - 5 - 5')).toBeInTheDocument();
+      expect(screen.queryByTestId('standings-sim-record')).not.toBeInTheDocument();
+    });
+
+    it('shows the sim line on the phone rows too', async () => {
+      mockMobile.value = true;
+      mockGetStandings.mockResolvedValue({ players: withSimRecord, sortedByWins: true });
+      renderStandings();
+
+      const link = await screen.findByRole('link', { name: /Stone Cold/ });
+      expect(within(link).getByTestId('standings-sim-record')).toBeInTheDocument();
+    });
   });
 
   it('defaults to the active season and reloads when the season changes', async () => {

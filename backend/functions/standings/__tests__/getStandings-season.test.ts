@@ -106,6 +106,27 @@ describe('getStandings — season-specific (with seasonId)', () => {
     expect(player.currentStreak).toEqual({ type: 'W', count: 1 });
   });
 
+  it('leaves sim results out of the season table and returns the season sim record (SREC-02)', async () => {
+    mockSeasonStandingsListBySeason.mockResolvedValue([
+      { seasonId: 's1', playerId: 'p1', wins: 1, losses: 0, draws: 0, simWins: 1, simDraws: 1 },
+    ]);
+    mockOverallsListAll.mockResolvedValue([]);
+    mockMatchesListCompleted.mockResolvedValue([
+      { matchId: 'm1', seasonId: 's1', winners: ['p1'], losers: ['p2'], participants: ['p1', 'p2'], date: '2026-02-01', updatedAt: '2026-02-01' },
+      { matchId: 'm2', seasonId: 's1', resultSource: 'simulation', winners: ['p1'], losers: ['p2'], participants: ['p1', 'p2'], date: '2026-02-02', updatedAt: '2026-02-02' },
+      { matchId: 'm3', seasonId: 's1', resultSource: 'simulation', isDraw: true, winners: [], losers: [], participants: ['p1', 'p2'], date: '2026-02-03', updatedAt: '2026-02-03' },
+    ]);
+    mockPlayersList.mockResolvedValue([{ playerId: 'p1', name: 'Alice', currentWrestler: 'Wrestler A', simWins: 9 }]);
+
+    const result = await getStandings(makeSeasonEvent('s1'), ctx, cb);
+
+    const [player] = JSON.parse(result!.body).players;
+    expect(player).toMatchObject({
+      wins: 1, losses: 0, draws: 0, simWins: 1, simLosses: 0, simDraws: 1,
+      points: 3, recentForm: ['W'], currentStreak: { type: 'W', count: 1 },
+    });
+  });
+
   it('returns season standings merged with all players', async () => {
     mockSeasonStandingsListBySeason.mockResolvedValue([
       { seasonId: 's1', playerId: 'p1', wins: 5, losses: 2, draws: 1 },

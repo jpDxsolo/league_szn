@@ -185,3 +185,43 @@ describe('in-memory inventory', () => {
     });
   });
 });
+
+// SHOP-03
+describe('in-memory inventory returns and refunds', () => {
+  const boostApplied: InventoryItemApplication = {
+    appliedAt: '2026-12-02T10:00:00.000Z',
+    appliedTarget: 'm1',
+    outcome: { item: 'simInterference', matchId: 'm1', ratingBoost: 5 },
+  };
+
+  it('returns an applied item to unused, clearing the application, only once', async () => {
+    await repos.runInTransaction(async (tx) => tx.addInventoryItem(itemFor({ item: 'simInterference' })));
+    await repos.runInTransaction(async (tx) => tx.markInventoryItemApplied('p1', 'item-1', boostApplied));
+
+    await repos.runInTransaction(async (tx) => tx.returnInventoryItem('p1', 'item-1', 'm1'));
+
+    const stored = await repos.inventory.get('p1', 'item-1');
+    expect(stored).toEqual(itemFor({ item: 'simInterference' }));
+    await expect(repos.runInTransaction(async (tx) => tx.returnInventoryItem('p1', 'item-1', 'm1')))
+      .rejects.toBeInstanceOf(ConcurrencyError);
+  });
+
+  it('does not return an item applied to another match', async () => {
+    await repos.runInTransaction(async (tx) => tx.addInventoryItem(itemFor({ item: 'simInterference' })));
+    await repos.runInTransaction(async (tx) => tx.markInventoryItemApplied('p1', 'item-1', boostApplied));
+    await expect(repos.runInTransaction(async (tx) => tx.returnInventoryItem('p1', 'item-1', 'm2')))
+      .rejects.toBeInstanceOf(ConcurrencyError);
+    expect((await repos.inventory.get('p1', 'item-1'))?.status).toBe('applied');
+  });
+
+  it('marks an item refunded once', async () => {
+    await repos.runInTransaction(async (tx) => tx.addInventoryItem(itemFor()));
+    await repos.runInTransaction(async (tx) => tx.markInventoryItemRefunded('p1', 'item-1', '2026-12-03T00:00:00.000Z'));
+    expect(await repos.inventory.get('p1', 'item-1'))
+      .toMatchObject({ status: 'refunded', refundedAt: '2026-12-03T00:00:00.000Z' });
+    await expect(repos.runInTransaction(async (tx) => tx.markInventoryItemRefunded('p1', 'item-1', '2026-12-04T00:00:00.000Z')))
+      .rejects.toBeInstanceOf(ConcurrencyError);
+    await expect(repos.runInTransaction(async (tx) => tx.markInventoryItemRefunded('p1', 'missing', '2026-12-04T00:00:00.000Z')))
+      .rejects.toBeInstanceOf(ConcurrencyError);
+  });
+});
