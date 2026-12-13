@@ -30,6 +30,16 @@ import {
   type PlayerConditionGuard,
   type PlayerConditionPatch,
 } from '../injuries';
+// SHOP-01
+import {
+  InvalidInventoryWriteError,
+  applyInventoryItemApplication,
+  inventoryRowId,
+  validateInventoryItem,
+  validateInventoryItemApplication,
+  type InventoryItemApplication,
+} from '../inventory';
+import type { InventoryItem } from '../types';
 import type { FactionMessage, FactionDirectMessage } from '../factionMessages';
 import type {
   Rivalry,
@@ -73,6 +83,8 @@ export class InMemoryUnitOfWork implements UnitOfWork {
   // (DynamoDB merges the two) but with no other player write.
   private conditionWritePlayers = new Set<string>();
   private plainPlayerWrites = new Set<string>();
+  // SHOP-01: inventory rows already written in this unit of work.
+  private inventoryRowWrites = new Set<string>();
 
   constructor(
     private stores: {
@@ -106,6 +118,9 @@ export class InMemoryUnitOfWork implements UnitOfWork {
 
       /** ECO-03. Optional so callers that never touch contracts need not wire it. */
       contracts?: Map<string, Contract>;
+
+      /** SHOP-01, keyed by `inventoryRowId`. Optional so callers that never touch inventory need not wire it. */
+      inventory?: Map<string, InventoryItem>;
     },
   ) {}
 
@@ -877,6 +892,49 @@ export class InMemoryUnitOfWork implements UnitOfWork {
       standing.updatedAt = new Date().toISOString();
     });
   }
+
+  // ── Inventory (SHOP-01) ──────────────────────────────────────────
+  private inventoryStore(): Map<string, InventoryItem> {
+    if (!this.stores.inventory) throw new Error('InMemoryUnitOfWork: inventory store not wired');
+    return this.stores.inventory;
+  }
+
+  /** One write per row per unit of work, as DynamoDB allows. */
+  private claimInventoryRow(key: string): void {
+    if (this.inventoryRowWrites.has(key)) {
+      throw new InvalidInventoryWriteError(`Inventory item ${key} already has a write in this unit of work`);
+    }
+    this.inventoryRowWrites.add(key);
+  }
+
+  addInventoryItem(item: InventoryItem): void {
+    validateInventoryItem(item);
+    const key = inventoryRowId(item.playerId, item.itemId);
+    this.claimInventoryRow(key);
+    const row = structuredClone(item);
+    this.preconditions.push(() => {
+      if (this.inventoryStore().has(key)) throw new ConcurrencyError('InventoryItem', key);
+    });
+    this.staged.push(() => {
+      this.inventoryStore().set(key, row);
+    });
+  }
+
+  markInventoryItemApplied(playerId: string, itemId: string, application: InventoryItemApplication): void {
+    validateInventoryItemApplication(application);
+    const key = inventoryRowId(playerId, itemId);
+    this.claimInventoryRow(key);
+    const staged = structuredClone(application);
+    this.preconditions.push(() => {
+      if (this.inventoryStore().get(key)?.status !== 'unused') throw new ConcurrencyError('InventoryItem', key);
+    });
+    this.staged.push(() => {
+      const existing = this.inventoryStore().get(key);
+      if (!existing) return;
+      this.inventoryStore().set(key, applyInventoryItemApplication(existing, staged));
+    });
+  }
+  // ── end Inventory (SHOP-01) ──────────────────────────────────────
 
   async commit(): Promise<void> {
     if (this.committed) throw new Error('UnitOfWork already committed');

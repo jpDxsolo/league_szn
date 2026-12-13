@@ -19,6 +19,7 @@ import type { LedgerRepository } from './ledger';
 import type { GmInterferenceRepository } from './gmInterference'; // ECO-09
 import type { InjuriesRepository } from './injuries'; // INJ-03
 import type { ContractsRepository } from './contracts';
+import type { InventoryRepository } from './inventory'; // SHOP-01
 import type { UnitOfWorkFactory } from './unitOfWork';
 
 export interface Repositories {
@@ -44,6 +45,10 @@ export interface Repositories {
   injuries: InjuriesRepository;
 
   contracts: ContractsRepository;
+
+  // SHOP-01
+  inventory: InventoryRepository;
+
   runInTransaction: UnitOfWorkFactory;
 
   // Admin bulk operations

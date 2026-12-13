@@ -244,3 +244,18 @@ export type {
   ContractListFilter,
 } from './contracts';
 export { buildContract } from './contracts';
+
+// SHOP-01
+export type {
+  InventoryItemApplication,
+  InventoryListAllQuery,
+  InventoryListForPlayerOptions,
+  InventoryPage,
+  InventoryRepository,
+} from './inventory';
+export {
+  INVENTORY_ITEM_STATUSES,
+  InvalidInventoryWriteError,
+  inventoryRowId,
+  isInventoryItemStatus,
+} from './inventory';

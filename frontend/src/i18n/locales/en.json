@@ -2194,6 +2194,7 @@
         "available": "Available",
         "tentative": "Tentative",
         "unavailable": "Unavailable",
+        "unavailableCount": "{{count}} unavailable",
         "noResponse": "No Response",
         "unassigned": "Unassigned",
         "booked": "Booked",

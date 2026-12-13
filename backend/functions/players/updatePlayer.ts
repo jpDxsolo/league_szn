@@ -10,6 +10,7 @@ import { triggerContenderRecalculation } from '../../lib/contenderTrigger';
 import { divisionMovePatch } from '../../lib/divisions';
 import { notifyBuildOverBudgetAfterMove } from '../../lib/builds/budgetNotice';
 import { applyMovesetFields } from './movesetFields';
+import { NICKNAME_FIELDS, parseNickname } from './nicknameFields';
 import type { Player, PlayerPatch } from '../../lib/repositories';
 import {
   filterExistingWrestlerIds,
@@ -76,6 +77,14 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       } else {
         return badRequest('Invalid alignment. Must be face, heel, or neutral');
       }
+    }
+
+    for (const field of NICKNAME_FIELDS) {
+      if (body[field] === undefined) continue;
+      const parsed = parseNickname(field, body[field] === null ? '' : body[field]);
+      if ('error' in parsed) return badRequest(parsed.error);
+      patch[field] = parsed.value;
+      hasChanges = true;
     }
 
     const movesetError = applyMovesetFields(body, patch, player);
@@ -201,6 +210,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         patch.alternateWrestler = undefined;
       }
       hasChanges = true;
+    }
+
+    // NICK-01: the alternate nickname goes with the alternate wrestler. The
+    // primary nickname stays when the primary wrestler changes.
+    if ('alternateWrestler' in patch && patch.alternateWrestler === undefined) {
+      patch.alternateNickname = undefined;
     }
 
     if (!hasChanges) {

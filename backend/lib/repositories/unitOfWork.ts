@@ -3,6 +3,8 @@ import type { FactionMessage, FactionDirectMessage } from './factionMessages';
 import type { PostLedgerEntryInput, StagedLedgerEntry } from './ledger';
 import type { GmInterferenceRequest, GmInterferenceResolution } from './gmInterference'; // ECO-09
 import type { Injury, InjuryPatch, PlayerConditionGuard, PlayerConditionPatch } from './injuries'; // INJ-03
+import type { InventoryItemApplication } from './inventory'; // SHOP-01
+import type { InventoryItem } from './types'; // SHOP-01
 import type {
   Rivalry,
   RivalryMessage,
@@ -391,6 +393,25 @@ export interface UnitOfWork {
    * 0-0-0 record.
    */
   incrementSimStanding(seasonId: string, playerId: string, delta: RecordDelta): void;
+
+  // ── Inventory (SHOP-01) ─────────────────────────────────────────
+  /**
+   * Stage adding a bought item to a player's inventory. Fails the whole unit
+   * of work with `ConcurrencyError('InventoryItem', inventoryRowId(playerId, itemId))`
+   * if the row already exists. Throws `InvalidInventoryWriteError`
+   * immediately for a row missing its keys, an unknown item or status, or a
+   * bad price.
+   */
+  addInventoryItem(item: InventoryItem): void;
+
+  /**
+   * Stage marking an item used: status `applied`, plus when, on what and
+   * what it did. The row must exist and still be `unused`, or the whole unit
+   * of work fails with `ConcurrencyError('InventoryItem', inventoryRowId(playerId, itemId))`,
+   * so an item can be used only once.
+   */
+  markInventoryItemApplied(playerId: string, itemId: string, application: InventoryItemApplication): void;
+  // ── end Inventory (SHOP-01) ─────────────────────────────────────
 
   /** Flush all staged operations. */
   commit(): Promise<void>;

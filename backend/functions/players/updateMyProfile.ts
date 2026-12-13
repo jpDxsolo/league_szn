@@ -5,6 +5,7 @@ import { success, badRequest, notFound, refused, serverError } from '../../lib/r
 import { parseBody } from '../../lib/parseBody';
 import { NEEDS_WRESTLER, isNeedsWrestler } from '../../lib/needsWrestler';
 import { applyMovesetFields } from './movesetFields';
+import { NICKNAME_FIELDS, parseNickname } from './nicknameFields';
 import { getAuthContext, requireRole } from '../../lib/auth';
 import { isSignupRefused } from '../../lib/accountStatus';
 import { isSignupBlocked } from '../../lib/discipline';
@@ -24,6 +25,7 @@ const STRING_FIELDS = [
   'imageUrl',
   'psnId',
   'alignment',
+  ...NICKNAME_FIELDS,
 ] as const;
 const FK_FIELDS = ['currentWrestlerId', 'alternateWrestlerId'] as const;
 const MAX_NAME_LENGTH = 100;
@@ -58,6 +60,14 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       const value = body[field];
       if (typeof value !== 'string') {
         return badRequest(`Field ${field} must be a string`);
+      }
+
+      if (field === 'nickname' || field === 'alternateNickname') {
+        const parsed = parseNickname(field, value);
+        if ('error' in parsed) return badRequest(parsed.error);
+        patch[field] = parsed.value;
+        hasChanges = true;
+        continue;
       }
 
       if (field === 'alternateWrestler' && value === '') {
@@ -209,12 +219,23 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       hasChanges = true;
     }
 
+    // NICK-01: the alternate nickname goes with the alternate wrestler. The
+    // primary nickname stays when the primary wrestler changes.
+    if ('alternateWrestler' in patch && patch.alternateWrestler === undefined) {
+      patch.alternateNickname = undefined;
+    }
+
     if (!hasChanges) {
       const all = [...STRING_FIELDS, ...FK_FIELDS, 'bio', 'signatures', 'finishers'].join(', ');
       return badRequest(`No valid fields to update. Allowed fields: ${all}`);
     }
 
-    if (toRelease.length > 0 || toAssign.length > 0) {
+    // Only the staged write removes an attribute; the simple update skips
+    // undefined values, so a clear (an empty nickname, say) goes this way too.
+    const removesAttribute = Object.values(patch).some(
+      (value) => value === undefined || value === null,
+    );
+    if (toRelease.length > 0 || toAssign.length > 0 || removesAttribute) {
       const releasable = await filterExistingWrestlerIds(toRelease);
       await runInTransaction(async (tx) => {
         for (const wrestlerId of releasable) {
