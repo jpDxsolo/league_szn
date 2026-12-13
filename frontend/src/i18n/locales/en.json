@@ -1315,7 +1315,46 @@
       "shownTotals_one": "{{count}} entry shown: {{paidIn}} paid in, {{takenOut}} taken out.",
       "shownTotals_other": "{{count}} entries shown: {{paidIn}} paid in, {{takenOut}} taken out.",
       "balancesFailed": "Could not load balances.",
-      "feedFailed": "Could not load payouts."
+      "feedFailed": "Could not load payouts.",
+      "noteRefund": "{{item}} refund",
+      "drawer": {
+        "open": "Open {{name}}'s finances",
+        "title": "Player finances",
+        "balance": "Balance: {{amount}}",
+        "loadFailed": "Could not load this player's finances.",
+        "inventory": "Inventory",
+        "tabs": {
+          "unused": "Unused ({{count}})",
+          "applied": "Used ({{count}})",
+          "refunded": "Refunded ({{count}})"
+        },
+        "empty": {
+          "unused": "No unused items.",
+          "applied": "No items used yet.",
+          "refunded": "No refunded items."
+        },
+        "bought": "Bought",
+        "used": "Used",
+        "match": "Match",
+        "outcomeLabel": "Result",
+        "refunded": "Refunded",
+        "outcome": {
+          "rehab": "back {{date}}",
+          "rehabHealed": "healed",
+          "staminaTopUp": "stamina {{from}} → {{to}}",
+          "injuryShield_one": "{{percent}}% lower injury chance for {{count}} match",
+          "injuryShield_other": "{{percent}}% lower injury chance for {{count}} matches",
+          "simInterference": "+{{boost}}% rating"
+        },
+        "activeNow": "Active now",
+        "nothingActive": "Nothing active right now.",
+        "shieldActive_one": "Injury shield: {{percent}}% lower chance, {{count}} match left",
+        "shieldActive_other": "Injury shield: {{percent}}% lower chance, {{count}} matches left",
+        "boostActive": "Sim boost: +{{boost}}% rating in the match on {{date}}",
+        "recentActivity": "Recent activity",
+        "fullHistory": "Full history",
+        "noActivity": "No money has moved yet."
+      }
     }
   },
   "announcements": {

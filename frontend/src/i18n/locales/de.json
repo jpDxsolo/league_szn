@@ -1315,7 +1315,46 @@
       "shownTotals_one": "{{count}} Eintrag angezeigt: {{paidIn}} eingezahlt, {{takenOut}} abgezogen.",
       "shownTotals_other": "{{count}} Einträge angezeigt: {{paidIn}} eingezahlt, {{takenOut}} abgezogen.",
       "balancesFailed": "Kontostände konnten nicht geladen werden.",
-      "feedFailed": "Zahlungen konnten nicht geladen werden."
+      "feedFailed": "Zahlungen konnten nicht geladen werden.",
+      "noteRefund": "Erstattung: {{item}}",
+      "drawer": {
+        "open": "Finanzen von {{name}} öffnen",
+        "title": "Finanzen des Spielers",
+        "balance": "Kontostand: {{amount}}",
+        "loadFailed": "Die Finanzen dieses Spielers konnten nicht geladen werden.",
+        "inventory": "Inventar",
+        "tabs": {
+          "unused": "Unbenutzt ({{count}})",
+          "applied": "Benutzt ({{count}})",
+          "refunded": "Erstattet ({{count}})"
+        },
+        "empty": {
+          "unused": "Keine unbenutzten Gegenstände.",
+          "applied": "Noch nichts benutzt.",
+          "refunded": "Keine erstatteten Gegenstände."
+        },
+        "bought": "Gekauft",
+        "used": "Benutzt",
+        "match": "Match",
+        "outcomeLabel": "Ergebnis",
+        "refunded": "Erstattet",
+        "outcome": {
+          "rehab": "zurück am {{date}}",
+          "rehabHealed": "geheilt",
+          "staminaTopUp": "Ausdauer {{from}} → {{to}}",
+          "injuryShield_one": "{{percent}} % weniger Verletzungsrisiko für {{count}} Match",
+          "injuryShield_other": "{{percent}} % weniger Verletzungsrisiko für {{count}} Matches",
+          "simInterference": "+{{boost}} % Wertung"
+        },
+        "activeNow": "Jetzt aktiv",
+        "nothingActive": "Gerade ist nichts aktiv.",
+        "shieldActive_one": "Verletzungsschutz: {{percent}} % weniger Risiko, noch {{count}} Match",
+        "shieldActive_other": "Verletzungsschutz: {{percent}} % weniger Risiko, noch {{count}} Matches",
+        "boostActive": "Sim-Boost: +{{boost}} % Wertung im Match am {{date}}",
+        "recentActivity": "Letzte Bewegungen",
+        "fullHistory": "Ganzer Verlauf",
+        "noActivity": "Noch kein Geld bewegt."
+      }
     }
   },
   "announcements": {
