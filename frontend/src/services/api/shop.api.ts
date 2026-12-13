@@ -24,6 +24,9 @@ export const SHOP_REFUSAL_CODES = [
   'REQUEST_PENDING',
   'ALREADY_RESOLVED',
   'OWN_REQUEST',
+  // SHOP-03: refusals when using an inventory item
+  'STAMINA_FULL',
+  'ITEM_ALREADY_USED',
 ] as const;
 export type ShopRefusalCode = typeof SHOP_REFUSAL_CODES[number];
 
@@ -124,6 +127,13 @@ export interface MyInventory {
   };
 }
 
+/** SHOP-03: `POST /inventory/{itemId}/apply`. Mirrors `ApplyInventoryItemResult` in `applyInventoryItem.ts`. */
+export interface ApplyInventoryItemResult {
+  /** The item, now `applied`. */
+  item: InventoryItem;
+  outcome: PurchaseOutcome;
+}
+
 /** SHOP-02: a purchase adds an unused inventory item; nothing applies yet. */
 export interface PurchaseResult {
   balance: number;
@@ -206,6 +216,26 @@ export const shopApi = {
   /** GET /shop/gm-interference: the caller's own requests, newest first. */
   listMyGmInterference: async (signal?: AbortSignal): Promise<{ requests: PlayerGmInterferenceRequest[] }> => {
     return fetchWithAuth(`${API_BASE_URL}/shop/gm-interference`, {}, signal);
+  },
+};
+
+/** The player's own inventory (SHOP-02, SHOP-03). */
+export const inventoryApi = {
+  /** GET /inventory/me: unused and applied items plus the effects running now. */
+  getMine: async (signal?: AbortSignal): Promise<MyInventory> => {
+    return fetchWithAuth(`${API_BASE_URL}/inventory/me`, {}, signal);
+  },
+
+  /**
+   * POST /inventory/{itemId}/apply: uses one unused item now. `target` (a
+   * matchId) is required for sim interference and refused for every other
+   * item. Refusals are 409s with a `code` and leave the item unused.
+   */
+  apply: async (itemId: string, target?: string): Promise<ApplyInventoryItemResult> => {
+    return fetchWithAuth(`${API_BASE_URL}/inventory/${encodeURIComponent(itemId)}/apply`, {
+      method: 'POST',
+      body: JSON.stringify(target === undefined ? {} : { target }),
+    });
   },
 };
 

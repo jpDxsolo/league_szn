@@ -466,6 +466,7 @@
       "tagTeamRankings": "So funktionieren die Tag-Team-Ranglisten",
       "profile": "Mein Profil",
       "contractsAndMoney": "Verträge und Geld",
+      "inventory": "Inventar",
       "challenges": "Herausforderungen",
       "promos": "Promos",
       "episodes": "Episoden",
@@ -4788,7 +4789,9 @@
       "BOOST_ALREADY_BOUGHT": "Für dieses Match hast du schon einen Eingriff gekauft.",
       "REQUEST_PENDING": "Du hast schon eine Anfrage, die auf den GM wartet.",
       "ALREADY_RESOLVED": "Ein anderer GM hat diese Anfrage schon entschieden.",
-      "OWN_REQUEST": "Das ist deine eigene Anfrage. Ein anderer GM muss sie entscheiden."
+      "OWN_REQUEST": "Das ist deine eigene Anfrage. Ein anderer GM muss sie entscheiden.",
+      "STAMINA_FULL": "Deine Ausdauer ist schon voll.",
+      "ITEM_ALREADY_USED": "Diesen Artikel hast du schon benutzt."
     },
     "gm": {
       "warning": "Der GM kann dein Geld behalten und nichts tun.",
@@ -4819,6 +4822,58 @@
         "taken": "Der GM hat dein Geld genommen. Mehr Glück beim nächsten Mal.",
         "refunded": "Der GM hat deine Anfrage abgelehnt und dir das Geld erstattet."
       }
+    }
+  },
+  "inventory": {
+    "title": "Inventar",
+    "subtitle": "Was du im Shop kaufst, wartet hier, bis du es benutzt.",
+    "loadFailed": "Dein Inventar konnte nicht geladen werden.",
+    "unused": "Unbenutzt",
+    "empty": "Nichts wartet darauf, benutzt zu werden.",
+    "emptyHint": "Was du im Shop kaufst, landet hier.",
+    "bought": "Gekauft am {{date}}",
+    "used": "Benutzt am {{date}}",
+    "use": "Benutzen",
+    "useItem": "{{item}} benutzen",
+    "useFailed": "Der Artikel konnte nicht benutzt werden. Versuch es noch einmal.",
+    "confirmTitle": "{{item}} benutzen?",
+    "confirmUse": "Benutzen",
+    "confirmHint": "Einmal benutzt, kann der Artikel nicht zurückgelegt werden.",
+    "pickMatch": "Match",
+    "blocked": {
+      "shieldActive": "Du hast schon einen aktiven Verletzungsschutz.",
+      "noActiveInjury": "Du bist nicht verletzt.",
+      "injuryTooShort": "Deine Verletzung muss noch mindestens 2 Wochen dauern.",
+      "staminaFull": "Deine Ausdauer ist voll.",
+      "noScheduledMatch": "Braucht ein angesetztes Match, für das du noch keinen Eingriff hast."
+    },
+    "activeNow": "Gerade aktiv",
+    "active": {
+      "shield_one": "Noch {{count}} Match, {{percent}} % weniger Verletzungsrisiko",
+      "shield_other": "Noch {{count}} Matches, {{percent}} % weniger Verletzungsrisiko",
+      "boost": "+{{boost}} % Wertung für {{match}}",
+      "injury": "Verletzung",
+      "injuredUntil": "Fällt aus bis {{date}}",
+      "notInjured": "Nicht verletzt",
+      "stamina": "Ausdauer",
+      "staminaValue": "{{stamina}} / {{max}}"
+    },
+    "history": "Verlauf",
+    "noHistory": "Du hast noch keine Artikel benutzt.",
+    "outcome": {
+      "rehab": "Zurück am {{date}}, statt am {{previous}}",
+      "rehabHealed": "Vollständig geheilt",
+      "staminaTopUp": "{{from}} → {{to}}",
+      "injuryShield_one": "Aktiv für dein nächstes Match",
+      "injuryShield_other": "Aktiv für deine nächsten {{count}} Matches",
+      "simInterference": "+{{boost}} % Wertung für {{match}}",
+      "simInterferenceNoMatch": "+{{boost}} % Wertung in deinem Match"
+    },
+    "result": {
+      "title": "{{item}} benutzt",
+      "done": "Fertig",
+      "staminaBar": "Ausdauer {{stamina}} von {{max}}",
+      "shieldDetail": "Solange er hält, ist dein Verletzungsrisiko um {{percent}} % niedriger."
     }
   },
   "economyFines": {
