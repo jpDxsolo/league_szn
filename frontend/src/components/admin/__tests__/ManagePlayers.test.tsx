@@ -803,4 +803,67 @@ describe('ManagePlayers', () => {
     expect(primaryLabels).toContain('AEW');
     expect(primaryLabels).toContain('WWE');
   });
+
+  // NICK-03
+  describe('nicknames', () => {
+    async function openJohn(user: ReturnType<typeof userEvent.setup>) {
+      renderComponent();
+      await screen.findByText('John');
+      await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+    }
+
+    it('shows both nickname fields on the edit form', async () => {
+      const user = userEvent.setup();
+      await openJohn(user);
+
+      expect(screen.getByLabelText('Nickname')).toBeInTheDocument();
+      expect(screen.getByLabelText('Alternate Nickname')).toBeInTheDocument();
+    });
+
+    it('previews the nickname against the picked wrestler and caps it at 40', async () => {
+      const user = userEvent.setup();
+      await openJohn(user);
+
+      const input = screen.getByLabelText('Nickname');
+      expect(screen.getByText('Shown as: The Rock')).toBeInTheDocument();
+
+      await user.type(input, 'The Great One');
+      expect(screen.getByText('Shown as: "The Great One" The Rock')).toBeInTheDocument();
+      expect(screen.getByText('13 / 40')).toBeInTheDocument();
+
+      await user.clear(input);
+      await user.type(input, 'n'.repeat(45));
+      expect(input).toHaveValue('n'.repeat(40));
+    });
+
+    it('sends changed nicknames and leaves untouched ones out', async () => {
+      const user = userEvent.setup();
+      await openJohn(user);
+
+      await user.type(screen.getByLabelText('Nickname'), ' The Great One ');
+      await user.click(screen.getByRole('button', { name: 'Update Player' }));
+
+      await waitFor(() => { expect(mockPlayersApi.update).toHaveBeenCalledTimes(1); });
+      const body = mockPlayersApi.update.mock.calls[0][1];
+      expect(body).toMatchObject({ nickname: 'The Great One' });
+      expect(body).not.toHaveProperty('alternateNickname');
+    });
+
+    it('clears a stored nickname with an empty string', async () => {
+      const user = userEvent.setup();
+      mockPlayersApi.getAllIncludingHidden.mockResolvedValue([
+        { ...mockPlayers[0], nickname: 'The Great One' },
+        mockPlayers[1],
+      ]);
+      await openJohn(user);
+
+      const input = screen.getByLabelText('Nickname');
+      expect(input).toHaveValue('The Great One');
+      await user.clear(input);
+      await user.click(screen.getByRole('button', { name: 'Update Player' }));
+
+      await waitFor(() => { expect(mockPlayersApi.update).toHaveBeenCalledTimes(1); });
+      expect(mockPlayersApi.update.mock.calls[0][1]).toMatchObject({ nickname: '' });
+    });
+  });
 });

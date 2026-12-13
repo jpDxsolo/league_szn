@@ -8,22 +8,32 @@ import Button from '../ui/Button';
 import PageHeader from '../ui/PageHeader';
 import LanguageSwitcher from '../LanguageSwitcher';
 import InstallAppRow from './InstallAppRow';
+import NavCountBadge from './NavCountBadge';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavContext } from '../../hooks/useNavContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { ADMIN_NAV_ICON, NAV_SECTIONS, getVisibleTabs } from '../../config/navConfig';
+import { ADMIN_NAV_ICON, NAV_SECTIONS, getVisibleTabs, type NavBadgeKey } from '../../config/navConfig';
 import { isNeedsWrestler } from '../../utils/needsWrestler';
 import './MeHub.css';
 
 const AdminIcon = ADMIN_NAV_ICON;
 
-function HubRow({ to, icon, label, emphasis = false }: { to: string; icon: ReactNode; label: string; emphasis?: boolean }) {
+interface HubRowProps {
+  to: string;
+  icon: ReactNode;
+  label: string;
+  emphasis?: boolean;
+  badgeKey?: NavBadgeKey;
+}
+
+function HubRow({ to, icon, label, emphasis = false, badgeKey }: HubRowProps) {
   return (
     <Link to={to} className={emphasis ? 'me-hub__row me-hub__row--emphasis' : 'me-hub__row'}>
       <span className="me-hub__row-leading">
         {icon}
         {label}
       </span>
+      {badgeKey && <NavCountBadge badgeKey={badgeKey} />}
       <ChevronRight aria-hidden="true" size={18} className="me-hub__chevron" />
     </Link>
   );
@@ -90,6 +100,7 @@ export default function MeHub() {
               to={tab.path}
               icon={Icon ? <Icon aria-hidden="true" size={20} /> : null}
               label={t(tab.labelKey)}
+              badgeKey={tab.badgeKey}
             />
           );
         })}

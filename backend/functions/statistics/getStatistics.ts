@@ -2,6 +2,7 @@ import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { computeHeadToHead, pairWinnerId } from '../../lib/headToHead';
 import { matchWinners } from '../../lib/matchResult';
+import { isOfficialResult } from '../../lib/matchResultSource';
 import type { Match, Player, Championship, ChampionshipHistoryEntry } from '../../lib/repositories';
 import { success, badRequest, serverError } from '../../lib/response';
 import { isPlayerVisible } from '../../lib/needsWrestler';
@@ -178,7 +179,9 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       const requestedId = event.queryStringParameters?.[param];
       return requestedId && !hiddenPlayerIds.has(requestedId) ? requestedId : undefined;
     };
-    const allCompletedMatches = allMatches.filter((m) => m.status === 'completed');
+    // SREC-03: every section counts official results only, so sim-settled
+    // matches never reach the stats, leaderboards, records or ratings.
+    const allCompletedMatches = allMatches.filter((m) => m.status === 'completed' && isOfficialResult(m));
     const completedMatches = seasonId ? allCompletedMatches.filter((m) => m.seasonId === seasonId) : allCompletedMatches;
 
     switch (section) {

@@ -48,6 +48,9 @@ export const profileApi = {
     alternateWrestler?: string;
     currentWrestlerId?: string;
     alternateWrestlerId?: string;
+    /** NICK-01: max 40 characters; an empty string clears it. */
+    nickname?: string;
+    alternateNickname?: string;
     imageUrl?: string;
     psnId?: string;
     alignment?: 'face' | 'heel' | 'neutral' | '';

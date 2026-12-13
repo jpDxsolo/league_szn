@@ -144,3 +144,41 @@ describe('DynamoUnitOfWork.updatePlayerCondition with useEffect', () => {
     })).toThrow();
   });
 });
+
+// SHOP-03
+describe('DynamoUnitOfWork.updatePlayerCondition with addEffect', () => {
+  const conditionUpdate = (): NonNullable<UpdateItem['Update']> & { ConditionExpression: string } =>
+    balanceUpdate() as NonNullable<UpdateItem['Update']> & { ConditionExpression: string };
+
+  it('appends the effect, guarded on an empty effects list', async () => {
+    const uow = new DynamoUnitOfWork();
+    uow.updatePlayerCondition('p1', { addEffect: shield }, { effectCount: 0 });
+    await uow.commit();
+
+    const update = conditionUpdate();
+    expect(update.UpdateExpression)
+      .toContain('#condEffects = list_append(if_not_exists(#condEffects, :condNoEffects), :condAddEffect)');
+    expect(update.ExpressionAttributeValues[':condAddEffect']).toEqual([shield]);
+    expect(update.ConditionExpression)
+      .toContain('(attribute_not_exists(#condEffects) OR size(#condEffects) = :condExpectedEffectCount)');
+    expect(update.ExpressionAttributeValues[':condExpectedEffectCount']).toBe(0);
+  });
+
+  it('guards on the size when the player already has effects', async () => {
+    const uow = new DynamoUnitOfWork();
+    uow.updatePlayerCondition('p1', { addEffect: shield }, { effectCount: 2 });
+    await uow.commit();
+
+    const update = conditionUpdate();
+    expect(update.ConditionExpression).toContain('size(#condEffects) = :condExpectedEffectCount');
+    expect(update.ConditionExpression).not.toContain('attribute_not_exists(#condEffects)');
+  });
+
+  it('refuses addEffect together with useEffect', () => {
+    const uow = new DynamoUnitOfWork();
+    expect(() => uow.updatePlayerCondition('p1', {
+      addEffect: shield,
+      useEffect: { effectId: 'e0', index: 0 },
+    })).toThrow();
+  });
+});

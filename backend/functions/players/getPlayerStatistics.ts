@@ -5,6 +5,7 @@ import { isPlayerVisible } from '../../lib/needsWrestler';
 import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { canViewHiddenPlayer } from '../../lib/optionalCaller';
 import { matchWinners } from '../../lib/matchResult';
+import { isOfficialResult } from '../../lib/matchResultSource';
 
 interface MatchRecord {
   matchId: string;
@@ -18,6 +19,7 @@ interface MatchRecord {
   isChampionship: boolean;
   status: string;
   seasonId?: string;
+  resultSource?: 'manual' | 'simulation';
 }
 
 function getMatchCategory(match: MatchRecord): string {
@@ -93,16 +95,22 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       playerMatches = playerMatches.filter((m) => m.seasonId === seasonId);
     }
 
+    // SREC-03: overall and per-type stats count official results only; sim
+    // results get their own block.
+    const officialMatches = playerMatches.filter(isOfficialResult);
+    const simulatedMatches = playerMatches.filter((m) => !isOfficialResult(m));
+
     // Group matches by type
     const matchesByType: Record<string, MatchRecord[]> = {};
-    for (const match of playerMatches) {
+    for (const match of officialMatches) {
       const category = getMatchCategory(match);
       if (!matchesByType[category]) matchesByType[category] = [];
       matchesByType[category].push(match);
     }
 
     // Compute overall stats
-    const overall = computeStatsForType(playerMatches, playerId);
+    const overall = computeStatsForType(officialMatches, playerId);
+    const simulated = computeStatsForType(simulatedMatches, playerId);
 
     // Compute per-type stats
     const byMatchType: Record<string, ReturnType<typeof computeStatsForType>> = {};
@@ -116,6 +124,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       wrestlerName: wrestlerDisplayName(player),
       overall,
       byMatchType,
+      simulated,
       ...(seasonId ? { seasonId } : {}),
     });
   } catch (err) {

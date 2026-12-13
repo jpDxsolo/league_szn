@@ -201,6 +201,8 @@ export interface WrestlerMove {
 export const MAX_MOVES = 5;
 export const MAX_MOVE_NAME_LENGTH = 60;
 export const MAX_BIO_LENGTH = 500;
+/** NICK-01: per-slot nickname limit. Mirrors backend/functions/players/nicknameFields.ts. */
+export const MAX_NICKNAME_LENGTH = 40;
 
 /** GET /players/booking-summary — per-player booking recency and streak (staff only). */
 export interface PlayerBookingInfo {
@@ -772,7 +774,7 @@ export type NotificationType = 'promo_mention' | 'challenge_received' | 'match_s
 export interface AppNotification {
   notificationId: string;
   userId: string;
-  type: NotificationType | GmInterferenceNotificationType;
+  type: NotificationType | GmInterferenceNotificationType | ShopNotificationType;
   message: string;
   sourceId: string;
   sourceType: 'promo' | 'challenge' | 'match' | 'announcement' | 'stable' | 'tag_team' | 'transfer' | 'rivalry' | 'storyline_request' | 'discipline' | 'progression' | 'contract' | 'economy' | 'build'
@@ -784,6 +786,9 @@ export interface AppNotification {
 
 // ECO-14
 export type GmInterferenceNotificationType = 'gm_interference_requested' | 'gm_interference_resolved';
+
+// SHOP-04: staff hear when a player buys or uses a shop item.
+export type ShopNotificationType = 'shop_purchase' | 'shop_item_applied';
 
 export interface WrestlerOverall {
   playerId: string;
