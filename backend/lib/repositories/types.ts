@@ -1026,6 +1026,11 @@ export interface SimBoost {
   purchasedAt: string;
   /** Idempotency key of the `purchase` ledger entry; the refund key derives from it. */
   purchaseKey: string;
+  /**
+   * SHOP-03: the inventory item that was used for this boost. A boost with an
+   * item is never refunded as money: the item goes back to `unused`.
+   */
+  itemId?: string;
 }
 
 /**
