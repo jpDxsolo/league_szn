@@ -94,6 +94,16 @@ describe('PublicProfile', () => {
     expect(screen.getByText('Raw')).toBeInTheDocument();
   });
 
+  it('puts the nickname in front of the wrestler in the heading and on the alternate', async () => {
+    mockGetById.mockResolvedValue({
+      ...player, nickname: 'The American Nightmare', alternateWrestler: 'Stardust', alternateNickname: 'Cosmic',
+    });
+    renderProfile();
+
+    expect(await screen.findByRole('heading', { level: 1, name: '"The American Nightmare" Cody Rhodes' })).toBeInTheDocument();
+    expect(screen.getByText('"Cosmic" Stardust')).toBeInTheDocument();
+  });
+
   it('shows all-time points and the rank inside the division table', async () => {
     mockGetStandings.mockResolvedValue({
       rankedBy: 'points',

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
 import { standingsApi, seasonsApi, divisionsApi } from '../services/api';
+import { formatWrestlerName } from '../utils/playerName';
 import { logger } from '../utils/logger';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -362,7 +363,7 @@ export default function Standings() {
     name: player.name,
     imageUrl: player.imageUrl,
     record: formatRecord(player),
-    subtitle: player.currentWrestler,
+    subtitle: formatWrestlerName(player.currentWrestler ?? '', player.nickname) || undefined,
     to: `/player/${player.playerId}`,
     badge: (
       <>
@@ -407,7 +408,7 @@ export default function Standings() {
             </PlayerHoverCard>
             <ConsiderationBadge playerId={player.playerId} />
             <InjuryBadge injury={player.currentInjury} />
-            <span className="standings-player__wrestler">{player.currentWrestler}</span>
+            <span className="standings-player__wrestler">{formatWrestlerName(player.currentWrestler ?? '', player.nickname)}</span>
           </div>
         </div>
       ),
@@ -517,7 +518,7 @@ export default function Standings() {
                         <InjuryBadge injury={player.currentInjury} />
                         <span className="standings-row__wrestler">
                           {player.mainOverall !== undefined && `${t('standings.table.overall')} ${player.mainOverall} · `}
-                          {player.currentWrestler}
+                          {formatWrestlerName(player.currentWrestler ?? '', player.nickname)}
                         </span>
                       </span>
                       <span className="standings-row__stats">
