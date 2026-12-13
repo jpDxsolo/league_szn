@@ -7,6 +7,7 @@ import { handler as getHeatConfigHandler } from './getHeatConfig';
 import { handler as updateHeatConfigHandler } from './updateHeatConfig';
 import { handler as getEconomyConfigHandler } from './getEconomyConfig';
 import { getBalancesHandler, getLedgerFeedHandler } from '../economy/finances';
+import { getPurchaseSummaryHandler, listInventoryHandler } from '../economy/inventoryAdmin'; // FINP-01
 import { handler as updateEconomyConfigHandler } from './updateEconomyConfig';
 import { handler as getEconomyCatalogHandler } from './getEconomyCatalog';
 import { handler as getInjuryConfigHandler } from './getInjuryConfig'; // INJ-01
@@ -94,6 +95,19 @@ export const routes: ReadonlyArray<RouteConfig> = [
     resource: '/admin/economy/ledger',
     method: 'GET',
     handler: getLedgerFeedHandler,
+    access: STAFF,
+  },
+  // FINP-01: every player's inventory and what has sold (economy flag in the handlers).
+  {
+    resource: '/admin/inventory',
+    method: 'GET',
+    handler: listInventoryHandler,
+    access: STAFF,
+  },
+  {
+    resource: '/admin/economy/purchases/summary',
+    method: 'GET',
+    handler: getPurchaseSummaryHandler,
     access: STAFF,
   },
   {

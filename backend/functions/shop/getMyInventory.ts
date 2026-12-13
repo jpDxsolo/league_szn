@@ -1,7 +1,7 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getAuthContext, requireRole } from '../../lib/auth';
 import { getRepositories } from '../../lib/repositories';
-import type { InjuryShieldEffect, InventoryItem, SimBoost } from '../../lib/repositories/types';
+import type { InjuryShieldEffect, InventoryItem, Player, SimBoost } from '../../lib/repositories/types';
 import { isActiveInjuryShield } from '../../lib/economy/effects';
 import { notFound, serverError, success } from '../../lib/response';
 
@@ -27,6 +27,26 @@ export interface MyInventory {
 }
 
 /**
+ * What is running for a player right now: shields with matches left and sim
+ * boosts on scheduled matches. Shared by `/inventory/me` and the staff
+ * inventory view (FINP-01).
+ */
+export async function loadActiveEffects(player: Pick<Player, 'playerId' | 'effects'>): Promise<ActiveEffects> {
+  const scheduled = await getRepositories().competition.matches.listByStatus('scheduled');
+  const simBoosts: ActiveSimBoost[] = [];
+  for (const match of scheduled) {
+    for (const boost of match.simBoosts ?? []) {
+      if (boost.playerId === player.playerId) simBoosts.push({ ...boost, matchId: match.matchId, matchDate: match.date });
+    }
+  }
+  simBoosts.sort((a, b) => a.matchDate.localeCompare(b.matchDate));
+  return {
+    injuryShields: (player.effects ?? []).filter(isActiveInjuryShield),
+    simBoosts,
+  };
+}
+
+/**
  * GET /inventory/me (the player themselves, SHOP-02): their unused items, the
  * latest applied ones, and what is running right now (shields with matches
  * left, sim boosts on upcoming matches).
@@ -36,35 +56,24 @@ export const handler: APIGatewayProxyHandler = async (event) => {
   if (denied) return denied;
 
   try {
-    const { roster: { players }, competition: { matches }, inventory } = getRepositories();
+    const { roster: { players }, inventory } = getRepositories();
     const { sub } = getAuthContext(event);
     const player = await players.findByUserId(sub);
     if (!player) return notFound('No player profile found for this user');
     const playerId = player.playerId;
 
-    const [unused, applied, scheduled] = await Promise.all([
+    const [unused, applied, activeEffects] = await Promise.all([
       inventory.listForPlayer(playerId, { status: 'unused' }),
       inventory.listForPlayer(playerId, { status: 'applied' }),
-      matches.listByStatus('scheduled'),
+      loadActiveEffects(player),
     ]);
-
-    const simBoosts: ActiveSimBoost[] = [];
-    for (const match of scheduled) {
-      for (const boost of match.simBoosts ?? []) {
-        if (boost.playerId === playerId) simBoosts.push({ ...boost, matchId: match.matchId, matchDate: match.date });
-      }
-    }
-    simBoosts.sort((a, b) => a.matchDate.localeCompare(b.matchDate));
 
     const result: MyInventory = {
       unused,
       applied: [...applied]
         .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''))
         .slice(0, APPLIED_ITEMS_LIMIT),
-      activeEffects: {
-        injuryShields: (player.effects ?? []).filter(isActiveInjuryShield),
-        simBoosts,
-      },
+      activeEffects,
     };
     return success(result);
   } catch (err) {
