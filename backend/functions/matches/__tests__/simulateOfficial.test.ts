@@ -200,11 +200,16 @@ describe('POST /matches/{matchId}/simulate success', () => {
     expect(match.simulation?.playByPlay.length).toBeGreaterThan(0);
     expect(body.match.resultSource).toBe('simulation');
 
+    // SREC-01: a sim result counts in the sim record, not the official one.
     for (const playerId of winners) {
-      expect((await repos.roster.players.findById(playerId))?.wins).toBe(1);
+      const player = await repos.roster.players.findById(playerId);
+      expect(player?.simWins).toBe(1);
+      expect(player?.wins ?? 0).toBe(0);
     }
     for (const playerId of losers) {
-      expect((await repos.roster.players.findById(playerId))?.losses).toBe(1);
+      const player = await repos.roster.players.findById(playerId);
+      expect(player?.simLosses).toBe(1);
+      expect(player?.losses ?? 0).toBe(0);
     }
   });
 
@@ -226,7 +231,8 @@ describe('POST /matches/{matchId}/simulate success', () => {
     await createMatch();
     const results = await Promise.all([officialRequest({ commit: true }), officialRequest({ commit: true })]);
     expect(results.map((result) => result.statusCode).sort()).toEqual([200, 409]);
-    expect((await repos.roster.players.findById(rockId))?.wins ?? 0)
+    // SREC-01: counted once, in the sim record.
+    expect((await repos.roster.players.findById(rockId))?.simWins ?? 0)
       .toBe((await storedMatch()).winners?.includes(rockId) ? 1 : 0);
   });
 });

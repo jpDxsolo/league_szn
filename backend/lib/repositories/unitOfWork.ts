@@ -376,6 +376,24 @@ export interface UnitOfWork {
    */
   clearPlayerActiveContract(playerId: string, expectedContractId: string): void;
 
+  // ── Sim record (SREC-01) ─────────────────────────────────────────
+  /**
+   * Stage a sim record increment/decrement on a player: `simWins`,
+   * `simLosses`, `simDraws` (a missing field counts as 0). Same rules as
+   * `incrementPlayerRecord`: the player must exist, and a condition write
+   * (`updatePlayerCondition`) for the same player merges into it. Do not
+   * stage both this and `incrementPlayerRecord` for one player in one unit
+   * of work.
+   */
+  incrementPlayerSimRecord(playerId: string, delta: RecordDelta): void;
+
+  /**
+   * Stage a season standing sim record increment/decrement (`simWins`,
+   * `simLosses`, `simDraws`). A new standing row starts with an official
+   * 0-0-0 record.
+   */
+  incrementSimStanding(seasonId: string, playerId: string, delta: RecordDelta): void;
+
   // ── Inventory (SHOP-01) ─────────────────────────────────────────
   /**
    * Stage adding a bought item to a player's inventory. Fails the whole unit

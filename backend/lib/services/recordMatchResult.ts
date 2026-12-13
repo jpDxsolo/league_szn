@@ -12,11 +12,16 @@
  *   4. championship, tournament, event auto-complete, group stats,
  *      contender rankings, progression recompute
  *
+ * SREC-01: a sim result (`source: 'sim'`) counts towards the sim record
+ * (`simWins`/`simLosses`/`simDraws`) instead of the official W/L/D, and skips
+ * group stats, contender rankings and progression. Everything else runs the
+ * same for both sources.
+ *
  * Validation failures throw a `RecordMatchResultError` subclass; the caller
  * maps it to a response. Anything else is unexpected and propagates.
  */
 import { getRepositories } from '../repositories';
-import type { Match, Championship } from '../repositories';
+import type { Match, Championship, RecordDelta } from '../repositories';
 import { isConcurrentWriteError } from '../repositories/errors';
 import { invokeAsync } from '../asyncLambda';
 import { triggerProgressionRecompute } from '../progression/trigger';
@@ -101,6 +106,8 @@ export async function recordMatchResult(
   context: RecordMatchResultContext,
 ): Promise<RecordMatchResultOutcome> {
   const { matchId } = input;
+  // SREC-01: a sim result goes to the sim record, not the official one.
+  const isSim = context.source === 'sim';
   if (!matchId) {
     throw new RecordMatchResultBadRequestError('Match ID is required');
   }
@@ -224,29 +231,36 @@ export async function recordMatchResult(
       // 1. Update match with results
       tx.updateMatch(matchId, match.date, matchPatch, { kind: 'notCompleted' });
 
+      // SREC-01: a sim result counts towards the separate sim record and
+      // leaves the official W/L/D untouched.
+      const incrementPlayer = (playerId: string, delta: RecordDelta) =>
+        isSim ? tx.incrementPlayerSimRecord(playerId, delta) : tx.incrementPlayerRecord(playerId, delta);
+      const incrementSeason = (seasonId: string, playerId: string, delta: RecordDelta) =>
+        isSim ? tx.incrementSimStanding(seasonId, playerId, delta) : tx.incrementStanding(seasonId, playerId, delta);
+
       // 2. Update player standings (all-time)
       for (const playerId of winners) {
-        tx.incrementPlayerRecord(playerId, isDraw ? { draws: 1 } : { wins: 1 });
+        incrementPlayer(playerId, isDraw ? { draws: 1 } : { wins: 1 });
       }
       if (!isDraw) {
         for (const playerId of losers) {
-          tx.incrementPlayerRecord(playerId, { losses: 1 });
+          incrementPlayer(playerId, { losses: 1 });
         }
       }
 
       // 3. Update season standings if match belongs to a season
       if (match.seasonId) {
         for (const playerId of winners) {
-          tx.incrementStanding(match.seasonId, playerId, isDraw ? { draws: 1 } : { wins: 1 });
+          incrementSeason(match.seasonId, playerId, isDraw ? { draws: 1 } : { wins: 1 });
         }
         if (!isDraw) {
           for (const playerId of losers) {
-            tx.incrementStanding(match.seasonId, playerId, { losses: 1 });
+            incrementSeason(match.seasonId, playerId, { losses: 1 });
           }
         }
       }
 
-      // Stamina drain and new injuries (INJ-04)
+      // Stamina drain and new injuries (INJ-04), for both sources (SREC-01)
       if (conditionPlan) stageMatchCondition(tx, conditionPlan);
     });
   } catch (transactError: unknown) {
@@ -255,6 +269,10 @@ export async function recordMatchResult(
     }
     throw transactError;
   }
+
+  // SREC-01: from here to the event auto-complete (condition, injury shields,
+  // pay, championship, tournament), everything runs for both sources. Only
+  // the record counters above and the side effects at the end differ.
 
   // INJ-04: tell each newly injured player. Never fails the result.
   if (conditionPlan) await notifyInjuredPlayers(conditionPlan, match);
@@ -310,26 +328,30 @@ export async function recordMatchResult(
   }
 
   // ── Side effects ───────────────────────────────────────────────────
-  try {
-    await updateGroupStats({
-      winners,
-      losers,
-      isDraw,
-      participants: allParticipants,
-      teams: match.teams,
-    });
-  } catch (err) {
-    console.warn('Group stats update failed:', err);
-  }
+  // SREC-01: group stats, contender rankings and progression follow the
+  // official record, which a sim result does not change, so they are skipped.
+  if (!isSim) {
+    try {
+      await updateGroupStats({
+        winners,
+        losers,
+        isDraw,
+        participants: allParticipants,
+        teams: match.teams,
+      });
+    } catch (err) {
+      console.warn('Group stats update failed:', err);
+    }
 
-  try {
-    await invokeAsync('contenders', { source: 'recordResult' });
-  } catch (err) {
-    console.warn('Failed to invoke calculateRankings async:', err);
-  }
+    try {
+      await invokeAsync('contenders', { source: 'recordResult' });
+    } catch (err) {
+      console.warn('Failed to invoke calculateRankings async:', err);
+    }
 
-  // Every participant: matchesCompeted counts players in neither winners nor losers too.
-  await triggerProgressionRecompute(matchParticipants, 'recordResult');
+    // Every participant: matchesCompeted counts players in neither winners nor losers too.
+    await triggerProgressionRecompute(matchParticipants, 'recordResult');
+  }
 
   return {
     match: {

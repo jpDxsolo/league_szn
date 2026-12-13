@@ -1,7 +1,8 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { isWithinLifetime } from '../../lib/stats/lifetime';
 import { getRepositories } from '../../lib/repositories';
-import type { Match } from '../../lib/repositories';
+import type { Match, RecordDelta } from '../../lib/repositories';
+import { isOfficialResult } from '../../lib/matchResultSource'; // SREC-01
 import { success, badRequest, conflict, notFound, serverError } from '../../lib/response';
 import { requireRole } from '../../lib/auth';
 import { invokeAsync } from '../../lib/asyncLambda';
@@ -188,29 +189,38 @@ async function rollbackCompletedMatch(
   // INJ-04: give back the drain and end injuries from this match (GM-edited ones stay).
   const conditionRevert = await loadMatchConditionRevert(match, new Date().toISOString());
 
+  // SREC-01: a sim result was counted in the sim record, so that is what
+  // gets reversed; an official result reverses the official W/L/D.
+  const official = isOfficialResult(match);
+
   // Use UoW to atomically decrement all player/season stats
   await runInTransaction(async (tx) => {
+    const decrementPlayer = (playerId: string, delta: RecordDelta) =>
+      official ? tx.incrementPlayerRecord(playerId, delta) : tx.incrementPlayerSimRecord(playerId, delta);
+    const decrementSeason = (forSeasonId: string, playerId: string, delta: RecordDelta) =>
+      official ? tx.incrementStanding(forSeasonId, playerId, delta) : tx.incrementSimStanding(forSeasonId, playerId, delta);
+
     // 1. Decrement winner stats (all-time)
     for (const playerId of existingWinners) {
-      tx.incrementPlayerRecord(playerId, isDraw ? { draws: -1 } : { wins: -1 });
+      decrementPlayer(playerId, isDraw ? { draws: -1 } : { wins: -1 });
     }
 
     // 2. Decrement loser stats (all-time) — skip for draws
     if (!isDraw) {
       for (const playerId of existingLosers) {
-        tx.incrementPlayerRecord(playerId, { losses: -1 });
+        decrementPlayer(playerId, { losses: -1 });
       }
     }
 
     // 3. Decrement season standings if match had a seasonId
     if (seasonId) {
       for (const playerId of existingWinners) {
-        tx.incrementStanding(seasonId, playerId, isDraw ? { draws: -1 } : { wins: -1 });
+        decrementSeason(seasonId, playerId, isDraw ? { draws: -1 } : { wins: -1 });
       }
 
       if (!isDraw) {
         for (const playerId of existingLosers) {
-          tx.incrementStanding(seasonId, playerId, { losses: -1 });
+          decrementSeason(seasonId, playerId, { losses: -1 });
         }
       }
     }
@@ -219,18 +229,21 @@ async function rollbackCompletedMatch(
     if (conditionRevert) stageMatchConditionRevert(tx, conditionRevert);
   });
 
-  // 4. Revert stable and tag team group stats (non-critical)
+  // 4. Revert stable and tag team group stats (non-critical). A sim result
+  // never added to them (SREC-01), so there is nothing to revert.
   const allParticipants = isDraw ? [...winners] : [...winners, ...losers];
-  try {
-    await revertGroupStats({
-      winners,
-      losers,
-      isDraw,
-      participants: allParticipants,
-      teams: match.teams,
-    });
-  } catch (err) {
-    console.warn('Group stats revert failed:', err);
+  if (official) {
+    try {
+      await revertGroupStats({
+        winners,
+        losers,
+        isDraw,
+        participants: allParticipants,
+        teams: match.teams,
+      });
+    } catch (err) {
+      console.warn('Group stats revert failed:', err);
+    }
   }
 
   // 5. Revert event auto-complete status if needed
