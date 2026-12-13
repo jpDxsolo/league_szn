@@ -928,16 +928,13 @@ describe('getMyProfile', () => {
     expect(JSON.parse(result!.body).message).toBe('No player profile found for this user');
   });
 
-  it('splits the record into standard, simulated and combined', async () => {
+  it('splits the record into standard (stored official), simulated (stored sim) and combined', async () => {
     const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
     await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
     const store = (repos.roster as unknown as { playersStore: Map<string, Record<string, unknown>> }).playersStore;
-    store.set(player.playerId, { ...store.get(player.playerId), wins: 4, losses: 2, draws: 1 });
-    const result = { status: 'completed', participants: [player.playerId, 'rival'], date: '2025-02-01' };
-    await repos.competition.matches.create({ ...result, matchId: 'm1', winners: [player.playerId], losers: ['rival'], resultSource: 'simulation' });
-    await repos.competition.matches.create({ ...result, matchId: 'm2', winners: ['rival'], losers: [player.playerId], resultSource: 'simulation' });
-    await repos.competition.matches.create({ ...result, matchId: 'm3', winners: [player.playerId], losers: ['rival'], resultSource: 'manual' });
-    await repos.competition.matches.create({ ...result, matchId: 'm4', status: 'scheduled', resultSource: 'simulation' });
+    store.set(player.playerId, {
+      ...store.get(player.playerId), wins: 3, losses: 1, draws: 1, simWins: 1, simLosses: 1, simDraws: 0,
+    });
 
     const response = await getMyProfile(withAuth(makeEvent(), 'Wrestler'), ctx, cb);
 
@@ -953,15 +950,16 @@ describe('getMyProfile', () => {
     const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
     await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
     const season = await repos.season.seasons.create({ name: 'Season 1', startDate: '2025-01-01' });
-    await repos.season.standings.increment(season.seasonId, player.playerId, { wins: 3 });
+    await repos.season.standings.increment(season.seasonId, player.playerId, { wins: 2 });
     await repos.season.standings.increment(season.seasonId, player.playerId, { losses: 1 });
-    const result = { status: 'completed', participants: [player.playerId, 'rival'], date: '2025-02-01' };
-    await repos.competition.matches.create({ ...result, matchId: 's-m1', seasonId: season.seasonId, winners: [player.playerId], losers: ['rival'], resultSource: 'simulation' });
-    await repos.competition.matches.create({ ...result, matchId: 's-m2', seasonId: 'other-season', winners: [player.playerId], losers: ['rival'], resultSource: 'simulation' });
+    const [standing] = await repos.season.standings.listByPlayer(player.playerId);
+    standing.simWins = 1;
 
     const response = await getMyProfile(withAuth(makeEvent(), 'Wrestler'), ctx, cb);
 
-    expect(JSON.parse(response!.body).seasonRecords[0].breakdown).toEqual({
+    const record = JSON.parse(response!.body).seasonRecords[0];
+    expect(record).toMatchObject({ wins: 2, losses: 1, draws: 0 });
+    expect(record.breakdown).toEqual({
       standard: { wins: 2, losses: 1, draws: 0 },
       simulated: { wins: 1, losses: 0, draws: 0 },
       combined: { wins: 3, losses: 1, draws: 0 },
@@ -993,6 +991,48 @@ describe('getMyProfile', () => {
 
     expect(result!.statusCode).toBe(500);
     expect(JSON.parse(result!.body).message).toBe('Failed to fetch player profile');
+  });
+
+  // SHOP-02
+  it("counts only the caller's unused inventory items in unusedInventoryCount", async () => {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+    await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
+    const other = await repos.roster.players.create({ name: 'Jane', currentWrestler: 'Lita' });
+    const row = (playerId: string, itemId: string) => ({
+      playerId,
+      itemId,
+      item: 'staminaTopUp' as const,
+      status: 'unused' as const,
+      purchasedAt: '2026-12-01T00:00:00.000Z',
+      purchaseKey: `key-${itemId}`,
+      price: 100,
+    });
+    await repos.runInTransaction(async (tx) => {
+      tx.addInventoryItem(row(player.playerId, 'a'));
+      tx.addInventoryItem(row(player.playerId, 'b'));
+      tx.addInventoryItem(row(player.playerId, 'c'));
+      tx.addInventoryItem(row(other.playerId, 'd'));
+    });
+    await repos.runInTransaction(async (tx) => {
+      tx.markInventoryItemApplied(player.playerId, 'c', {
+        appliedAt: '2026-12-02T00:00:00.000Z',
+        outcome: { item: 'staminaTopUp', previousStamina: 50, stamina: 70 },
+      });
+    });
+
+    const response = await getMyProfile(withAuth(makeEvent(), 'Wrestler'), ctx, cb);
+
+    expect(response!.statusCode).toBe(200);
+    expect(JSON.parse(response!.body).unusedInventoryCount).toBe(2);
+  });
+
+  it('shows unusedInventoryCount 0 for a player with no items', async () => {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+    await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
+
+    const response = await getMyProfile(withAuth(makeEvent(), 'Wrestler'), ctx, cb);
+
+    expect(JSON.parse(response!.body).unusedInventoryCount).toBe(0);
   });
 });
 

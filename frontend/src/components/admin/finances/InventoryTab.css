@@ -1,0 +1,48 @@
+/* Staff inventory tab (FINP-03). Shares .finances__* styles from ManageFinances.css. */
+.inventory-tab__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.inventory-tab__total {
+  margin: 0;
+}
+
+.inventory-tab__card-title {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-label);
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.inventory-tab__counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem 1rem;
+  margin: 0;
+}
+
+.inventory-tab__counts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.inventory-tab .inventory-tab__counts dt {
+  font-size: 0.75rem;
+}
+
+.inventory-tab .inventory-tab__counts dd {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.inventory-tab__player {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

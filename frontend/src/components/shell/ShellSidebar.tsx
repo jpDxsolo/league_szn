@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LogIn } from 'lucide-react';
+import NavCountBadge from './NavCountBadge';
 import Wordmark from './Wordmark';
 import { useNavContext } from '../../hooks/useNavContext';
 import {
@@ -65,6 +66,7 @@ export default function ShellSidebar() {
                 <Link to={tab.path} className={itemClass(active)} aria-current={active ? 'page' : undefined}>
                   {tab.icon && <tab.icon aria-hidden="true" size={18} />}
                   {t(tab.labelKey)}
+                  {tab.badgeKey && <NavCountBadge badgeKey={tab.badgeKey} />}
                 </Link>
               </li>
             );

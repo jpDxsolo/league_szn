@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -44,6 +44,13 @@ export interface DataTableProps<Row> {
   pagination?: DataTablePagination;
   /** Extra class for a row, such as a standings zone. */
   rowClassName?: (row: Row) => string | undefined;
+  /**
+   * Makes each row clickable and focusable (Enter or Space opens it). Buttons
+   * inside a row should stop propagation so they keep their own action.
+   */
+  onRowClick?: (row: Row) => void;
+  /** Accessible name for a clickable row, such as "Open Rock". */
+  rowLabel?: (row: Row) => string;
 }
 
 interface SortState {
@@ -61,7 +68,7 @@ function compareValues(first: string | number, second: string | number): number 
  * column headers as labels, so keep public tables to about six columns. The
  * header row is not on screen there, so a Select takes over sorting.
  */
-export default function DataTable<Row>({ columns, rows, rowLimit, rowKey, caption, density = 'default', loading = false, empty, className = '', pagination, rowClassName }: DataTableProps<Row>) {
+export default function DataTable<Row>({ columns, rows, rowLimit, rowKey, caption, density = 'default', loading = false, empty, className = '', pagination, rowClassName, onRowClick, rowLabel }: DataTableProps<Row>) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const [sort, setSort] = useState<SortState | null>(null);
@@ -145,7 +152,23 @@ export default function DataTable<Row>({ columns, rows, rowLimit, rowKey, captio
         </thead>
         <tbody>
           {shownRows.map((row) => (
-            <tr key={rowKey(row)} className={rowClassName?.(row) || undefined}>
+            <tr
+              key={rowKey(row)}
+              className={[rowClassName?.(row), onRowClick ? 'ui-table__row--clickable' : ''].filter(Boolean).join(' ') || undefined}
+              {...(onRowClick && {
+                tabIndex: 0,
+                'aria-label': rowLabel?.(row),
+                onClick: () => onRowClick(row),
+                onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+                  // Keys pressed on a button or link inside the row are theirs.
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onRowClick(row);
+                  }
+                },
+              })}
+            >
               {columns.map((column) => (
                 <td
                   key={column.key}

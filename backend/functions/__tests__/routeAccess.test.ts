@@ -132,6 +132,7 @@ const SELF_SERVICE_WRITES = new Set([
   'POST /promos/{promoId}/react',
   'POST /shop/purchase', // ECO-08
   'POST /shop/gm-interference', // ECO-09
+  'POST /inventory/{itemId}/apply', // SHOP-03: the handler uses only the caller's own items.
   'PUT /rivalry-requests/{rivalryId}',
   'POST /rivalries/{rivalryId}/messages',
   'POST /rivalries/{rivalryId}/notes',
@@ -216,6 +217,9 @@ const STAFF_ROUTES = [
   'POST /bonuses/{entryId}/rescind',
   'GET /admin/economy/balances',
   'GET /admin/economy/ledger',
+  // FINP-01
+  'GET /admin/inventory',
+  'GET /admin/economy/purchases/summary',
 
   // INJ-08
   'GET /injuries',
