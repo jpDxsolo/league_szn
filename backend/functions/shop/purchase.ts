@@ -5,7 +5,7 @@ import { parseBody } from '../../lib/parseBody';
 import { getRepositories } from '../../lib/repositories';
 import { ConcurrencyError, NotFoundError } from '../../lib/repositories/errors';
 import { DuplicatePostingError, type LedgerEntry } from '../../lib/repositories/ledger';
-import type { Match, PlayerEffect, SimBoost } from '../../lib/repositories/types';
+import type { InventoryItem } from '../../lib/repositories/types';
 import {
   badRequest,
   conflict,
@@ -17,60 +17,47 @@ import {
   success,
 } from '../../lib/response';
 import {
-  buildPlayerEffect,
-  buildSimBoost,
   checkFunds,
-  checkInjuryShield,
   checkItemForSale,
-  checkRehab,
-  checkSimInterference,
   isPurchasableItem,
   itemPurchaseKey,
-  simBoostPurchaseKey,
-  type PurchasableItem,
   type PurchaseRefusal,
 } from '../../lib/economy/effects';
-import { applyPendingEffects } from '../../lib/economy/applyEffects';
-import { injuryWeeksLeft } from '../../lib/injuries';
 
 export const PURCHASE_REQUEST_ID_MAX_LENGTH = 100;
 
 interface PurchaseBody {
   item?: unknown;
-  /** simInterference: the matchId to interfere in. */
+  /**
+   * No longer read (SHOP-02): sim interference picks its match when the item
+   * is used. Still accepted so older clients that send it keep working.
+   */
   target?: unknown;
   /** Optional client-generated id; resending the same id never charges twice. */
   requestId?: unknown;
 }
 
 export interface PurchaseResult {
-  item: PurchasableItem;
-  entry: LedgerEntry;
   balance: number;
-  /** The player effect this purchase added (every item but simInterference). */
-  effect?: PlayerEffect;
-  /** simInterference: the boost stored on the match. */
-  simBoost?: SimBoost & { matchId: string };
+  /** The `unused` inventory item this purchase added (SHOP-02). */
+  item: InventoryItem;
+  /** How many items the player now has waiting to be used. */
+  unusedCount: number;
+  entry: LedgerEntry;
   /** True when this requestId was already bought; nothing new was charged. */
   alreadyApplied: boolean;
-  /**
-   * ECO-10: rehab and stamina top-up take effect right away. True once the
-   * effect is used (it is then gone from `Player.effects`); false while it
-   * waits (a rehab whose injury ended before it applied).
-   */
-  used?: boolean;
 }
 
 const refuse = (refusal: PurchaseRefusal) => errorWithDetails(409, refusal.message, { code: refusal.code });
 
 /**
  * POST /shop/purchase (the player themselves). Charges the item's price as a
- * `purchase` ledger entry and records its effect in the same transaction:
- * injuryShield / rehab / staminaTopUp on `Player.effects`, simInterference on
- * `Match.simBoosts`. Rehab and stamina top-up then apply at once in their own
- * unit of work (ECO-10, `applyPendingEffects`); the shield waits for the next
- * matches and the boost for the sim. A player in debt or short of money can't
- * buy (409). GM interference has its own route (ECO-09).
+ * `purchase` ledger entry and adds an `unused` inventory item in the same
+ * transaction (SHOP-02). Nothing is applied at purchase: the player uses the
+ * item later from their inventory (SHOP-03), which is also where sim
+ * interference picks its match. Refusals here cover only money and stock: a
+ * player in debt or short of money, or an item not for sale (409). GM
+ * interference has its own route (ECO-09).
  */
 export const handler: APIGatewayProxyHandler = async (event) => {
   const denied = requireRole(event, 'Wrestler');
@@ -80,7 +67,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     const { data: body, error: parseError } = parseBody<PurchaseBody>(event);
     if (parseError) return parseError;
 
-    const { item, target, requestId } = body;
+    const { item, requestId } = body;
     if (item === 'gmInterference') {
       return badRequest('GM interference is requested at POST /shop/gm-interference');
     }
@@ -90,18 +77,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     )) {
       return badRequest(`requestId must be 1-${PURCHASE_REQUEST_ID_MAX_LENGTH} characters`);
     }
-    if (item === 'simInterference') {
-      if (typeof target !== 'string' || target.trim() === '') {
-        return badRequest('target (a matchId) is required for sim interference');
-      }
-    } else if (target !== undefined) {
-      return badRequest('target is only used for sim interference');
-    }
 
     const {
       user: { siteConfig },
       roster: { players },
-      competition: { matches },
       ledger,
       runInTransaction,
     } = getRepositories();
@@ -114,14 +93,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     if (!player) return notFound('No player profile found for this user');
     const playerId = player.playerId;
 
-    const idempotencyKey = item === 'simInterference'
-      ? simBoostPurchaseKey(target as string, playerId)
-      : itemPurchaseKey(item, playerId, typeof requestId === 'string' ? requestId : uuidv4());
+    const idempotencyKey = itemPurchaseKey(item, playerId, typeof requestId === 'string' ? requestId : uuidv4());
 
     // A resent requestId returns what it bought, even if the price changed since.
-    if (item !== 'simInterference' && requestId !== undefined) {
+    if (requestId !== undefined) {
       const existing = await ledger.getByIdempotencyKey(idempotencyKey);
-      if (existing) return success(await alreadyApplied(item, existing));
+      if (existing) return replayed(existing);
     }
 
     const { shop } = await siteConfig.getEconomySettings();
@@ -133,30 +110,15 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     const shortOfFunds = checkFunds(balance, price);
     if (shortOfFunds) return refuse(shortOfFunds);
 
-    const purchasedAt = new Date().toISOString();
-    const meta = { purchasedAt, purchaseKey: idempotencyKey };
-    let effect: PlayerEffect | undefined;
-    let boostMatch: Match | undefined;
-    let simBoost: SimBoost | undefined;
-
-    if (item === 'simInterference') {
-      const match = await matches.findByIdWithDate(target as string);
-      if (!match) return notFound('Match not found');
-      const refusal = checkSimInterference(match, playerId);
-      if (refusal) return refuse(refusal);
-      boostMatch = match;
-      simBoost = buildSimBoost(playerId, shop, meta);
-    } else {
-      if (item === 'injuryShield') {
-        const refusal = checkInjuryShield(player.effects);
-        if (refusal) return refuse(refusal);
-      }
-      if (item === 'rehab') {
-        const refusal = checkRehab(injuryWeeksLeft(player, new Date()));
-        if (refusal) return refuse(refusal);
-      }
-      effect = buildPlayerEffect(item, shop, { ...meta, effectId: uuidv4() });
-    }
+    const inventoryItem: InventoryItem = {
+      playerId,
+      itemId: uuidv4(),
+      item,
+      status: 'unused',
+      purchasedAt: new Date().toISOString(),
+      purchaseKey: idempotencyKey,
+      price,
+    };
 
     try {
       await runInTransaction(async (tx) => {
@@ -165,32 +127,20 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           kind: 'purchase',
           amount: -price,
           idempotencyKey,
-          ref: boostMatch ? { type: 'match', id: boostMatch.matchId } : { type: 'shop', id: item },
+          ref: { type: 'shop', id: item },
           note: item,
           actorUserId: sub || undefined,
-          ...(effect && { appendPlayerEffects: [effect] }),
         });
-        if (boostMatch && simBoost) {
-          // Guarded on the match as read: still scheduled, no boost added since.
-          tx.updateMatch(
-            boostMatch.matchId,
-            boostMatch.date,
-            { simBoosts: [...(boostMatch.simBoosts ?? []), simBoost] },
-            { kind: 'unchangedSince', updatedAt: boostMatch.updatedAt },
-          );
-        }
+        tx.addInventoryItem(inventoryItem);
       });
     } catch (err) {
       if (err instanceof DuplicatePostingError) {
-        if (item === 'simInterference') {
-          return refuse({ code: 'BOOST_ALREADY_BOUGHT', message: 'You already bought interference for this match' });
-        }
         const existing = await ledger.getByIdempotencyKey(idempotencyKey);
         if (!existing) throw err;
-        return success(await alreadyApplied(item, existing));
+        return replayed(existing);
       }
       if (err instanceof ConcurrencyError) {
-        return conflict('Your balance or the match changed while buying. Try again.');
+        return conflict('Your balance changed while buying. Try again.');
       }
       if (err instanceof NotFoundError) return notFound('Player not found');
       throw err;
@@ -198,15 +148,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     const entry = await ledger.getByIdempotencyKey(idempotencyKey);
     if (!entry) throw new Error(`Ledger entry ${idempotencyKey} missing after commit`);
-    const used = effect ? await usePendingEffect(playerId, effect) : undefined;
     const result: PurchaseResult = {
-      item,
-      entry,
       balance: entry.balanceAfter,
-      ...(effect && { effect }),
-      ...(boostMatch && simBoost && { simBoost: { ...simBoost, matchId: boostMatch.matchId } }),
+      item: inventoryItem,
+      unusedCount: await getRepositories().inventory.countUnused(playerId),
+      entry,
       alreadyApplied: false,
-      ...(used !== undefined && { used }),
     };
     return created(result);
   } catch (err) {
@@ -215,38 +162,23 @@ export const handler: APIGatewayProxyHandler = async (event) => {
   }
 };
 
-// ECO-10
 /**
- * Applies a just-bought rehab or stamina top-up. Returns whether `effect` is
- * used; undefined for the shield, which waits for matches. A failure leaves
- * the effect pending for the next try and never fails the purchase.
+ * The answer to a resent requestId: the original entry and the inventory item
+ * it paid for. A purchase made before SHOP-02 has no inventory item (its
+ * effect went on the player), so it is answered with a 409.
  */
-async function usePendingEffect(playerId: string, effect: PlayerEffect): Promise<boolean | undefined> {
-  if (effect.kind === 'injuryShield') return undefined;
-  try {
-    const applied = await applyPendingEffects(playerId);
-    if (applied.includes(effect.effectId)) return true;
-  } catch (err) {
-    console.error(`Applying ${effect.kind} for ${playerId} failed:`, err);
-  }
-  const current = await getRepositories().roster.players.findById(playerId);
-  return !(current?.effects ?? []).some((candidate) => candidate.effectId === effect.effectId);
-}
-
-/**
- * The answer to a resent requestId: the original entry and the effect it
- * bought. A rehab or top-up still waiting is retried here (ECO-10).
- */
-async function alreadyApplied(item: PurchasableItem, entry: LedgerEntry): Promise<PurchaseResult> {
-  const before = await getRepositories().roster.players.findById(entry.playerId);
-  const effect = before?.effects?.find((candidate) => candidate.purchaseKey === entry.idempotencyKey);
-  const used = effect ? await usePendingEffect(entry.playerId, effect) : undefined;
-  return {
+async function replayed(entry: LedgerEntry) {
+  const { roster: { players }, inventory } = getRepositories();
+  const owned = await inventory.listForPlayer(entry.playerId);
+  const item = owned.find((candidate) => candidate.purchaseKey === entry.idempotencyKey);
+  if (!item) return conflict('This request was already bought before the inventory existed');
+  const player = await players.findById(entry.playerId);
+  const result: PurchaseResult = {
+    balance: player?.balance ?? 0,
     item,
+    unusedCount: await inventory.countUnused(entry.playerId),
     entry,
-    balance: before?.balance ?? 0,
-    ...(effect && { effect }),
     alreadyApplied: true,
-    ...(used !== undefined && { used }),
   };
+  return success(result);
 }

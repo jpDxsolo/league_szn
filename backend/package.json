@@ -26,6 +26,7 @@
     "backfill-sim-categories": "ts-node scripts/backfill-sim-categories.ts",
     "sim-calibration": "ts-node scripts/sim-calibration.ts",
     "cleanup-tag-title-player-overrides": "ts-node scripts/cleanup-tag-title-player-overrides.ts",
+    "migrate-effects-to-inventory": "ts-node scripts/migrate-effects-to-inventory.ts",
     "check-stack-limits": "node scripts/check-stack-limits.js",
     "check-api-cutover": "node scripts/check-api-cutover.js",
     "proxy-parity-check": "node scripts/proxy-parity-check.js",
