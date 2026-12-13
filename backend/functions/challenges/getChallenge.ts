@@ -1,5 +1,7 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { getRepositories } from '../../lib/repositories';
+import type { Player } from '../../lib/repositories';
 import { success, notFound, badRequest, serverError } from '../../lib/response';
 
 export const handler: APIGatewayProxyHandler = async (event) => {
@@ -27,10 +29,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       ...challenge,
       challengeMode: challenge.challengeMode || 'singles',
       challenger: challengerPlayer
-        ? { playerName: challengerPlayer.name, wrestlerName: challengerPlayer.currentWrestler, imageUrl: challengerPlayer.imageUrl }
+        ? { playerName: challengerPlayer.name, wrestlerName: wrestlerDisplayName(challengerPlayer), imageUrl: challengerPlayer.imageUrl }
         : { playerName: 'Unknown', wrestlerName: 'Unknown' },
       challenged: challengedPlayer
-        ? { playerName: challengedPlayer.name, wrestlerName: challengedPlayer.currentWrestler, imageUrl: challengedPlayer.imageUrl }
+        ? { playerName: challengedPlayer.name, wrestlerName: wrestlerDisplayName(challengedPlayer), imageUrl: challengedPlayer.imageUrl }
         : { playerName: 'Unknown', wrestlerName: 'Unknown' },
     };
     if (championship) enriched.championshipName = championship.name;
@@ -51,10 +53,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           players.findById(challengedTeam.player2Id),
         ]);
 
-        const buildPlayerInfo = (player: { playerId: string; name: string; currentWrestler: string; imageUrl?: string } | null) => ({
+        const buildPlayerInfo = (player: Player | null) => ({
           playerId: player ? player.playerId : undefined,
           playerName: player ? player.name : 'Unknown',
-          wrestlerName: player ? player.currentWrestler : 'Unknown',
+          wrestlerName: player ? wrestlerDisplayName(player) : 'Unknown',
           imageUrl: player ? player.imageUrl : undefined,
         });
 

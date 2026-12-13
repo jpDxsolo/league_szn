@@ -1,4 +1,5 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { getRepositories } from '../../lib/repositories';
 import type { Challenge, Player, TagTeam } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
@@ -22,7 +23,7 @@ interface TagTeamChallengeInfo {
 const buildPlayerInfo = (player: Player | undefined): PlayerInfo => ({
   playerId: player ? player.playerId : '',
   playerName: player ? player.name : 'Unknown',
-  wrestlerName: player ? player.currentWrestler : 'Unknown',
+  wrestlerName: player ? wrestlerDisplayName(player) : 'Unknown',
   imageUrl: player ? player.imageUrl : undefined,
 });
 
@@ -144,10 +145,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         ...c,
         challengeMode: c.challengeMode || 'singles',
         challenger: challenger
-          ? { playerName: challenger.name, wrestlerName: challenger.currentWrestler, imageUrl: challenger.imageUrl }
+          ? { playerName: challenger.name, wrestlerName: wrestlerDisplayName(challenger), imageUrl: challenger.imageUrl }
           : { playerName: 'Unknown', wrestlerName: 'Unknown' },
         challenged: challenged
-          ? { playerName: challenged.name, wrestlerName: challenged.currentWrestler, imageUrl: challenged.imageUrl }
+          ? { playerName: challenged.name, wrestlerName: wrestlerDisplayName(challenged), imageUrl: challenged.imageUrl }
           : { playerName: 'Unknown', wrestlerName: 'Unknown' },
       };
       const championshipName = c.championshipId ? championshipNames.get(c.championshipId) : undefined;

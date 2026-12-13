@@ -1,5 +1,6 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
-import { isPlayerVisible, resolveBilledName } from '../../lib/needsWrestler';
+import { billedDisplayName } from '../../lib/billedDisplayName';
+import { isPlayerVisible } from '../../lib/needsWrestler';
 import { getRepositories } from '../../lib/repositories';
 import type { Match, MatchSlot, Player, WrestlerMove } from '../../lib/repositories/types';
 import { success, badRequest, notFound, serverError } from '../../lib/response';
@@ -169,7 +170,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       return {
         playerId,
         playerName: p.name,
-        wrestlerName: resolveBilledName(slot?.wrestlerNameSnapshot, p, p.playerId),
+        wrestlerName: billedDisplayName(slot?.wrestlerNameSnapshot, p, p.playerId),
         ...profile,
         divisionName: p.divisionId ? divisionNameById.get(p.divisionId) : undefined,
         seasonRecord: season

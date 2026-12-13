@@ -2,7 +2,8 @@ import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
 import type { Promo, PromoType } from '../../lib/repositories/types';
-import { FORMER_MEMBER, isHiddenLivePlayer, resolveBilledName } from '../../lib/needsWrestler';
+import { FORMER_MEMBER, isHiddenLivePlayer } from '../../lib/needsWrestler';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { getVerifiedCaller, isStaff } from '../../lib/optionalCaller';
 import { isPromoArchived } from '../../lib/promoArchive';
 import { loadChampionshipNames, withoutReactions } from '../../lib/publicPromo';
@@ -39,7 +40,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     const playerIds = [...uniquePlayerIds];
     const fetchedPlayers = await Promise.all(playerIds.map((pid) => players.findByIdWithDeleted(pid)));
 
-    const playerMap: Record<string, { name: string; currentWrestler: string; imageUrl?: string }> = {};
+    const playerMap: Record<string, { name: string; wrestlerName: string; imageUrl?: string }> = {};
     const hiddenPlayerIds = new Set<string>();
     playerIds.forEach((pid, index) => {
       const player = fetchedPlayers[index];
@@ -47,7 +48,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         if (isHiddenLivePlayer(player)) hiddenPlayerIds.add(pid);
         playerMap[pid] = {
           name: player.name,
-          currentWrestler: resolveBilledName(undefined, player, FORMER_MEMBER),
+          wrestlerName: wrestlerDisplayName(player).trim() || FORMER_MEMBER,
           imageUrl: player.imageUrl,
         };
       }
@@ -108,10 +109,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         return {
           ...withoutReactions(p),
           playerName: author?.name || FORMER_MEMBER,
-          wrestlerName: author?.currentWrestler || FORMER_MEMBER,
+          wrestlerName: author?.wrestlerName || FORMER_MEMBER,
           playerImageUrl: author?.imageUrl,
           targetPlayerName: target?.name,
-          targetWrestlerName: target?.currentWrestler,
+          targetWrestlerName: target?.wrestlerName,
           championshipName: p.championshipId ? championshipNames.get(p.championshipId) : undefined,
           targetPromo,
           responseCount: responseCounts[p.promoId] || 0,

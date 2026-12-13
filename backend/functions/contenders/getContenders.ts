@@ -3,6 +3,7 @@ import { getRepositories } from '../../lib/repositories';
 import type { Championship, ContenderRanking, Player, TagTeam } from '../../lib/repositories/types';
 import { success, badRequest, notFound, serverError } from '../../lib/response';
 import { FORMER_MEMBER, isPlayerVisible } from '../../lib/needsWrestler';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { buildTagTeamIndex, pairKey, resolveTeamForPair } from '../../lib/tagTeams/resolveTagTeams';
 
 // ─── Response shapes ────────────────────────────────────────────────
@@ -70,7 +71,7 @@ export interface TagTeamChampion {
   imageUrl: string | null;
 }
 
-type PlayerRecord = Pick<Player, 'playerId' | 'name' | 'currentWrestler' | 'imageUrl'>;
+type PlayerRecord = Pick<Player, 'playerId' | 'name' | 'currentWrestler' | 'nickname' | 'imageUrl'>;
 
 // ─── Helpers ────────────────────────────────────────────────────────
 
@@ -111,7 +112,7 @@ function toMember(playerId: string, player: PlayerRecord | undefined, fallbackWr
   return {
     playerId: player.playerId,
     playerName: player.name,
-    wrestlerName: player.currentWrestler,
+    wrestlerName: wrestlerDisplayName(player),
     imageUrl: player.imageUrl || null,
   };
 }
@@ -275,7 +276,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         currentChampionData = {
           playerId: championPlayer.playerId,
           playerName: championPlayer.name,
-          wrestlerName: championPlayer.currentWrestler,
+          wrestlerName: wrestlerDisplayName(championPlayer),
           imageUrl: championPlayer.imageUrl || null,
         };
       }
@@ -344,7 +345,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         rank: adjustedRank,
         playerId: ranking.playerId,
         playerName: player.name,
-        wrestlerName: player.currentWrestler,
+        wrestlerName: wrestlerDisplayName(player),
         imageUrl: player.imageUrl || null,
         rankingScore: ranking.rankingScore,
         winPercentage: ranking.winPercentage,

@@ -25,7 +25,13 @@ vi.mock('../../../lib/dynamodb', () => ({
   },
 }));
 
+vi.mock('../../../lib/authenticate', async () => {
+  const { fakeAuthenticate } = await import('../../__tests__/visibilityTestHelpers');
+  return { authenticate: fakeAuthenticate };
+});
+
 import { handler } from '../getPlayerStatistics';
+import { bearer } from '../../__tests__/visibilityTestHelpers';
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -86,6 +92,29 @@ describe('getPlayerStatistics', () => {
 
     expect(result!.statusCode).toBe(404);
     expect(JSON.parse(result!.body).message).toBe('Player not found');
+  });
+
+  it('names the wrestler with their nickname (NICK-04)', async () => {
+    mockGet.mockResolvedValue({
+      Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Wrestler A', nickname: 'The Ace' },
+    });
+    mockScanAll.mockResolvedValue([]);
+
+    const result = await handler(makeEvent(), ctx, cb);
+
+    expect(JSON.parse(result!.body).wrestlerName).toBe('"The Ace" Wrestler A');
+  });
+
+  it('names a player with no wrestler yet by their own name, for staff who can see them (NICK-04)', async () => {
+    mockGet.mockResolvedValue({
+      Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Needs Wrestler', nickname: 'Unused' },
+    });
+    mockScanAll.mockResolvedValue([]);
+
+    const result = await handler(makeEvent(bearer('gm-sub', 'Moderator')), ctx, cb);
+
+    expect(result!.statusCode).toBe(200);
+    expect(JSON.parse(result!.body).wrestlerName).toBe('Player One');
   });
 
   it('returns overall and per-type stats for a player', async () => {

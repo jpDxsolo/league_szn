@@ -239,6 +239,27 @@ describe('adminCreateTagTeam (TTC-07)', () => {
     expect(mockCreateNotifications).not.toHaveBeenCalled();
   });
 
+  it('names the partner with their nickname in the notice, but snapshots the bare wrestler (NICK-04)', async () => {
+    mockPlayersFindById.mockImplementation(async (id: string) =>
+      id === 'p2' ? { ...players.p2, nickname: 'The Big Red' } : players[id] ?? null);
+
+    const res = await call('Moderator', validBody);
+
+    expect(res.body).toMatchObject({ player2WrestlerName: 'Erick Rowan' });
+    const sent = mockCreateNotifications.mock.calls[0][0] as Array<Record<string, unknown>>;
+    expect(sent[0].message).toBe('You and "The Big Red" Erick Rowan are now the tag team "The Wyatt Family"');
+  });
+
+  it('names a partner with no wrestler yet by their own name in the notice (NICK-04)', async () => {
+    mockPlayersFindById.mockImplementation(async (id: string) =>
+      id === 'p2' ? { ...players.p2, currentWrestler: 'Needs Wrestler', nickname: 'Unused' } : players[id] ?? null);
+
+    await call('Moderator', validBody);
+
+    const sent = mockCreateNotifications.mock.calls[0][0] as Array<Record<string, unknown>>;
+    expect(sent[0].message).toBe('You and Bob are now the tag team "The Wyatt Family"');
+  });
+
   it('returns 409 when a concurrent write beats the transaction', async () => {
     mockRunInTransaction.mockRejectedValueOnce(new ConcurrencyError('TagTeam', 'x'));
     const res = await call('Moderator', validBody);

@@ -94,6 +94,33 @@ function setupDefaultMocks(players: unknown[] = [], matches: unknown[] = [], cha
 describe('getStatistics - leaderboards', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('names players on every leaderboard and in the player list with their nicknames (NICK-04)', async () => {
+    const matches = [makeMatch({ matchId: 'm1', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'] })];
+    const champHistory = [{ championshipId: 'c1', champion: 'p1', wonDate: '2024-01-01', daysHeld: 30 }];
+    setupDefaultMocks([{ ...player1, nickname: 'The Ace' }, player2], matches, champHistory);
+
+    const body = JSON.parse((await handler(makeEvent({ queryStringParameters: { section: 'leaderboards' } }), ctx, cb))!.body);
+
+    const ace = '"The Ace" Wrestler A';
+    expect(body.players.find((p: { playerId: string }) => p.playerId === 'p1').wrestlerName).toBe(ace);
+    for (const board of ['mostWins', 'bestWinPercentage', 'longestStreak', 'mostChampionships', 'longestReign']) {
+      const row = body.leaderboards[board].find((r: { playerId: string }) => r.playerId === 'p1');
+      expect(row.wrestlerName).toBe(ace);
+    }
+    expect(body.leaderboards.mostWins.find((r: { playerId: string }) => r.playerId === 'p2').wrestlerName).toBe('Wrestler B');
+  });
+
+  it('leaves a player with no wrestler yet off the leaderboards and the player list (NICK-04)', async () => {
+    const matches = [makeMatch({ matchId: 'm1', participants: ['p1', 'p3'], winners: ['p3'], losers: ['p1'] })];
+    const placeholder = { ...player3, currentWrestler: 'Needs Wrestler', nickname: 'Unused' };
+    setupDefaultMocks([player1, placeholder], matches, []);
+
+    const body = JSON.parse((await handler(makeEvent({ queryStringParameters: { section: 'leaderboards' } }), ctx, cb))!.body);
+
+    expect(body.players.map((p: { playerId: string }) => p.playerId)).toEqual(['p1']);
+    expect(body.leaderboards.mostWins.map((r: { playerId: string }) => r.playerId)).toEqual(['p1']);
+  });
+
   it('ranks players by most wins correctly', async () => {
     // p1: 3 wins, p2: 1 win, p3: 0 wins
     const matches = [
@@ -479,5 +506,36 @@ describe('getStatistics - records', () => {
     const streakThreat = body.activeThreats.find((t: Record<string, unknown>) => t.recordName === 'Longest Win Streak');
     expect(streakThreat).toBeDefined();
     expect(streakThreat.threatValue).toBe('5 active');
+  });
+
+  it('names record holders and active threats with their nicknames (NICK-04)', async () => {
+    const matches = [
+      makeMatch({ matchId: 'm1', date: '2024-01-01', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'] }),
+      makeMatch({ matchId: 'm2', date: '2024-02-01', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'] }),
+      makeMatch({ matchId: 'm3', date: '2024-03-01', participants: ['p1', 'p2'], winners: ['p2'], losers: ['p1'] }),
+    ];
+    setupDefaultMocks([{ ...player1, nickname: 'The Ace' }, player2], matches, []);
+
+    const body = JSON.parse((await handler(makeEvent({ queryStringParameters: { section: 'records' } }), ctx, cb))!.body);
+
+    const mostWins = body.records.overall.find((r: Record<string, unknown>) => r.recordName === 'Most Career Wins');
+    expect(mostWins.wrestlerName).toBe('"The Ace" Wrestler A');
+    const threat = body.activeThreats.find((t: Record<string, unknown>) => t.recordName === 'Most Career Wins');
+    expect(threat.currentHolder).toBe('Alpha ("The Ace" Wrestler A)');
+    expect(threat.threatPlayer).toBe('Beta (Wrestler B)');
+  });
+
+  it('never names a player with no wrestler yet as a record holder or threat (NICK-04)', async () => {
+    const matches = [
+      makeMatch({ matchId: 'm1', participants: ['p1', 'p2'], winners: ['p3'], losers: ['p2'] }),
+      makeMatch({ matchId: 'm2', participants: ['p1', 'p3'], winners: ['p3'], losers: ['p1'] }),
+    ];
+    const placeholder = { ...player3, currentWrestler: 'Needs Wrestler', nickname: 'Unused' };
+    setupDefaultMocks([player1, player2, placeholder], matches, []);
+
+    const result = await handler(makeEvent({ queryStringParameters: { section: 'records' } }), ctx, cb);
+
+    expect(result!.body).not.toContain('Gamma');
+    expect(result!.body).not.toContain('Unused');
   });
 });

@@ -2,6 +2,7 @@ import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { success, notFound, serverError } from '../../lib/response';
 import { isPlayerVisible } from '../../lib/needsWrestler';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { canViewHiddenPlayer } from '../../lib/optionalCaller';
 import { matchWinners } from '../../lib/matchResult';
 
@@ -112,7 +113,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     return success({
       playerId: player.playerId,
       playerName: player.name,
-      wrestlerName: player.currentWrestler,
+      wrestlerName: wrestlerDisplayName(player),
       overall,
       byMatchType,
       ...(seasonId ? { seasonId } : {}),

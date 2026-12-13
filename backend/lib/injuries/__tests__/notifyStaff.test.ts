@@ -87,6 +87,28 @@ describe('notifyStaffOfInjuries', () => {
     }
   });
 
+  it('names the wrestler with their nickname (NICK-04)', async () => {
+    await notifyStaffOfInjuries([{
+      player: { playerId: 'p1', name: 'Rock', currentWrestler: 'The Rock', nickname: 'The Great One' },
+      returnsAt: RETURNS_AT,
+    }], { timeZone: TZ });
+
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({
+      message: '"The Great One" The Rock is injured until Sun, Dec 6. Affected: 0 scheduled matches',
+    }));
+  });
+
+  it('names a player with no wrestler yet by their own name, with no nickname (NICK-04)', async () => {
+    await notifyStaffOfInjuries([{
+      player: { playerId: 'p1', name: 'Dwayne', currentWrestler: 'Needs Wrestler', nickname: 'Unused' },
+      returnsAt: RETURNS_AT,
+    }], { timeZone: TZ });
+
+    expect(createNotification).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'Dwayne is injured until Sun, Dec 6. Affected: 0 scheduled matches',
+    }));
+  });
+
   it('never throws when a lookup fails', async () => {
     listStaffUserIds.mockRejectedValue(new Error('cognito down'));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
