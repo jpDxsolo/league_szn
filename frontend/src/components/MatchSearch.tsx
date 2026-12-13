@@ -6,7 +6,8 @@ import { matchesApi, playersApi, seasonsApi, championshipsApi, stipulationsApi, 
 import type { PlayerDirectoryEntry } from '../services/api/players.api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useShowMore } from '../hooks/useShowMore';
-import type { Match, MatchFilters, Season, Championship, Stipulation, MatchType } from '../types';
+import type { Match, MatchFilters, Player, Season, Championship, Stipulation, MatchType } from '../types';
+import { matchWrestlerSlot, nameSourcesById, wrestlerDisplayName } from '../utils/playerName';
 import Badge from './ui/Badge';
 import type { BadgeTone } from './ui/Badge';
 import Button from './ui/Button';
@@ -17,6 +18,7 @@ import Select from './ui/Select';
 import ShowMore from './ui/ShowMore';
 import Skeleton from './ui/Skeleton';
 import Tabs from './ui/Tabs';
+import WrestlerName from './ui/WrestlerName';
 import { StarRating } from './matches/StarRating';
 import { RateMatchWidget } from './matches/RateMatchWidget';
 import { MotnToggleButton } from './matches/MotnToggleButton';
@@ -79,6 +81,7 @@ export default function MatchSearch() {
 
   const [matches, setMatches] = useState<Match[]>([]);
   const [players, setPlayers] = useState<PlayerDirectoryEntry[]>([]);
+  const [nicknamePlayers, setNicknamePlayers] = useState<Player[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [championships, setChampionships] = useState<Championship[]>([]);
   const [stipulations, setStipulations] = useState<Stipulation[]>([]);
@@ -135,6 +138,21 @@ export default function MatchSearch() {
         if ((err as Error).name !== 'AbortError') {
           console.error('Failed to load reference data', err);
         }
+      }
+    };
+    load();
+    return () => controller.abort();
+  }, []);
+
+  // Only adds nicknames, so it loads on its own and a failure changes nothing else.
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const playerList = await playersApi.getAll(controller.signal);
+        if (!controller.signal.aborted) setNicknamePlayers(playerList);
+      } catch {
+        // The directory's names still show.
       }
     };
     load();
@@ -208,16 +226,19 @@ export default function MatchSearch() {
     return map;
   }, [seasons]);
 
+  // NICK-05: the player list adds nicknames to the directory's names.
+  const nameSources = useMemo(() => nameSourcesById(players, nicknamePlayers), [players, nicknamePlayers]);
+
   // A deleted player's row is gone, so the name pinned on the match goes first.
   const getPlayerName = useCallback(
     (match: Match, id: string) => {
-      const player = playerMap.get(id);
-      if (player) return player.name;
+      const source = nameSources.get(id);
+      if (source) return wrestlerDisplayName(source, matchWrestlerSlot(match, id));
       // With no directory at all, nobody can be called a former member.
       if (playerMap.size === 0) return t('common.unknown');
       return match.slots?.find((slot) => slot.playerId === id)?.wrestlerNameSnapshot ?? t('common.formerMember');
     },
-    [playerMap, t],
+    [nameSources, playerMap, t],
   );
 
   const visibleMatches = useMemo(() => {
@@ -286,15 +307,15 @@ export default function MatchSearch() {
     }
     const isDraw = match.status === 'completed' && !!match.isDraw;
     const sides = groupMatchSides(match.participants, (pid) => pid, match.teams, match.matchFormat);
-    const renderName = (pid: string) => (
-      <span className={
-        isDraw ? '' :
+    const renderName = (pid: string) => {
+      const resultClass = isDraw ? '' :
         match.winners?.includes(pid) ? 'match-winner' :
-        match.losers?.includes(pid) ? 'match-loser' : ''
-      }>
-        {getPlayerName(match, pid)}
-      </span>
-    );
+        match.losers?.includes(pid) ? 'match-loser' : '';
+      const source = nameSources.get(pid);
+      return source
+        ? <WrestlerName className={resultClass} player={source} variant={matchWrestlerSlot(match, pid)} />
+        : <span className={resultClass}>{getPlayerName(match, pid)}</span>;
+    };
     const sideTeamClass = (side: string[]) => {
       if (isDraw) return '';
       if (side.some((pid) => match.winners?.includes(pid))) return 'match-winner';

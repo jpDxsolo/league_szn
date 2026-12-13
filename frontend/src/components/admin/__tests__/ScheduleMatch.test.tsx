@@ -529,6 +529,39 @@ describe('ScheduleMatch', () => {
     expect(chip).not.toHaveTextContent('Needs Wrestler');
   });
 
+  describe('participant chips (NICK-05)', () => {
+    const renderChallengeChips = () => render(
+      <MemoryRouter
+        initialEntries={[{
+          pathname: '/admin/schedule',
+          state: { fromChallenge: { challengeId: 'ch1', challengerId: 'p1', challengedId: 'p5', matchType: 'Singles' } },
+        }]}
+      >
+        <ScheduleMatch />
+      </MemoryRouter>,
+    );
+
+    it('shows the wrestler with their nickname', async () => {
+      setupDefaultMocks();
+      mockGetAllPlayers.mockResolvedValue([{ ...mockPlayers[0]!, nickname: 'The Leader' }, ...mockPlayers.slice(1)]);
+      renderChallengeChips();
+
+      const chip = (await screen.findByRole('button', { name: 'Remove John Cena' })).closest('li')!;
+      expect(chip).toHaveTextContent('"The Leader" The Champ (John Cena)');
+    });
+
+    it('shows a player with no wrestler by their own name, without a nickname', async () => {
+      setupDefaultMocks();
+      mockGetAllPlayers.mockResolvedValue([...mockPlayers, { ...hiddenPlayer, nickname: 'Rookie' }]);
+      renderChallengeChips();
+
+      const chip = (await screen.findByRole('button', { name: 'Remove Newbie' })).closest('li')!;
+      expect(chip).toHaveTextContent('Newbie');
+      expect(chip).not.toHaveTextContent('Rookie');
+      expect(chip).not.toHaveTextContent('Needs Wrestler');
+    });
+  });
+
   function renderFromChallenge(fromChallenge: Record<string, unknown>) {
     render(
       <MemoryRouter initialEntries={[{ pathname: '/admin/schedule', state: { fromChallenge } }]}>

@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { NEEDS_WRESTLER } from '../needsWrestler';
-import { formatWrestlerName, wrestlerDisplayName, wrestlerNameParts } from '../playerName';
+import {
+  formatWrestlerName,
+  matchWrestlerSlot,
+  nameSourcesById,
+  wrestlerDisplayName,
+  wrestlerNameParts,
+} from '../playerName';
 
 const rock = {
   name: 'dwayne',
@@ -69,5 +75,43 @@ describe('wrestlerNameParts', () => {
   it('leaves the nickname out when it is empty or the player is on the placeholder', () => {
     expect(wrestlerNameParts({ ...rock, nickname: ' ' })).toEqual({ name: 'The Rock' });
     expect(wrestlerNameParts({ ...rock, currentWrestler: NEEDS_WRESTLER })).toEqual({ name: 'dwayne' });
+  });
+});
+
+describe('nameSourcesById', () => {
+  it('prefers the full player, which has the nickname, over the directory entry', () => {
+    const sources = nameSourcesById(
+      [{ playerId: 'p1', name: 'dwayne', currentWrestler: 'The Rock' }, { playerId: 'p2', name: 'gone', currentWrestler: null }],
+      [{ playerId: 'p1', ...rock }],
+    );
+    expect(wrestlerDisplayName(sources.get('p1')!)).toBe('"The Great One" The Rock');
+    expect(wrestlerDisplayName(sources.get('p2')!)).toBe('gone');
+  });
+
+  it('uses the directory alone without a player list', () => {
+    const sources = nameSourcesById([{ playerId: 'p1', name: 'dwayne', currentWrestler: 'The Rock' }]);
+    expect(wrestlerDisplayName(sources.get('p1')!)).toBe('The Rock');
+  });
+});
+
+describe('matchWrestlerSlot', () => {
+  const match = {
+    slots: [
+      { playerId: 'p1', wrestlerChoice: 'alternate' as const },
+      { playerId: 'p2', wrestlerChoice: 'main' as const },
+      { playerId: 'p3' },
+    ],
+  };
+
+  it('reads the alternate from the slot choice', () => {
+    expect(matchWrestlerSlot(match, 'p1')).toBe('alternate');
+  });
+
+  it.each([['p2'], ['p3'], ['p4']])('is the primary otherwise (%s)', (playerId) => {
+    expect(matchWrestlerSlot(match, playerId)).toBe('primary');
+  });
+
+  it('is the primary for a match without slots', () => {
+    expect(matchWrestlerSlot({}, 'p1')).toBe('primary');
   });
 });

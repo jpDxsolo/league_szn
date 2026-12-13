@@ -267,6 +267,43 @@ describe('Championships', () => {
     expect(within(dialog).getByText('John Cena & Retired Legend')).toBeInTheDocument();
   });
 
+  describe('names (NICK-05)', () => {
+    it('shows a champion with a nickname by it, on the tile and in the history', async () => {
+      const user = userEvent.setup();
+      mockGetAllChampionships.mockResolvedValue(mockChampionships);
+      mockGetAllPlayers.mockResolvedValue([{ ...mockPlayers[0], nickname: 'The Champ' }, ...mockPlayers.slice(1)]);
+      mockGetAllDivisions.mockResolvedValue([]);
+      mockGetHistory.mockResolvedValue([
+        { championshipId: 'c1', champion: 'p1', wonDate: '2024-03-01', matchId: 'm2', defenses: 2 },
+      ]);
+
+      renderChampionships();
+
+      expect(await screen.findByText('"The Champ" John Cena')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'View History: World Heavyweight Championship' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'World Heavyweight Championship History' });
+      expect(await within(dialog).findByText('"The Champ" John Cena')).toBeInTheDocument();
+    });
+
+    it('shows a champion with no wrestler by their own name, without the nickname', async () => {
+      mockGetAllChampionships.mockResolvedValue([{ ...mockChampionships[0], currentChampion: 'p4' }]);
+      mockGetDirectory.mockResolvedValue([...mockDirectory, { playerId: 'p4', name: 'New Signing', currentWrestler: null }]);
+      mockGetAllPlayers.mockResolvedValue([
+        ...mockPlayers,
+        { ...mockPlayers[0], playerId: 'p4', name: 'New Signing', currentWrestler: 'Needs Wrestler', nickname: 'Rookie' },
+      ]);
+      mockGetAllDivisions.mockResolvedValue([]);
+
+      renderChampionships();
+
+      expect(await screen.findByText('New Signing')).toBeInTheDocument();
+      expect(screen.queryByText(/Rookie/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Needs Wrestler/)).not.toBeInTheDocument();
+    });
+  });
+
   it('names a random pairing by its members', async () => {
     mockGetAllChampionships.mockResolvedValue([{ ...mockChampionships[1], currentChampion: ['p1', 'p2'] }]);
     mockGetAllPlayers.mockResolvedValue(mockPlayers);
