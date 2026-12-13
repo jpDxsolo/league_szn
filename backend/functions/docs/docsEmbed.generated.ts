@@ -1688,9 +1688,9 @@ components:
         status: { type: string, enum: [unused, applied, refunded] }
         purchasedAt: { type: string, format: date-time }
         purchaseKey: { type: string, description: Idempotency key of the purchase ledger entry }
-        price: { type: integer, description: What was charged, at purchase time }
+        price: { type: integer, description: 'What was charged, at purchase time' }
         appliedAt: { type: string, format: date-time }
-        appliedTarget: { type: string, description: The match it was used on, for items used on a match }
+        appliedTarget: { type: string, description: 'The match it was used on, for items used on a match' }
         outcome: { type: object, description: 'What using it did, keyed by \`item\`' }
         refundedAt: { type: string, format: date-time }
     MyInventory:
@@ -1699,20 +1699,57 @@ components:
       properties:
         unused: { type: array, items: { $ref: '#/components/schemas/InventoryItem' } }
         applied: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/InventoryItem' } }
-        activeEffects:
-          type: object
-          required: [injuryShields, simBoosts]
+        activeEffects: { $ref: '#/components/schemas/ActiveEffects' }
+    ActiveEffects:
+      type: object
+      description: What is running for a player now (shields with matches left, sim boosts on scheduled matches)
+      required: [injuryShields, simBoosts]
+      properties:
+        injuryShields: { type: array, items: { $ref: '#/components/schemas/PlayerEffect' } }
+        simBoosts:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/SimBoost' }
+              - type: object
+                properties:
+                  matchId: { type: string }
+                  matchDate: { type: string, format: date-time }
+
+    # FINP-01
+    AdminInventoryRow:
+      allOf:
+        - { $ref: '#/components/schemas/InventoryItem' }
+        - type: object
+          required: [playerName, currentWrestler]
           properties:
-            injuryShields: { type: array, items: { $ref: '#/components/schemas/PlayerEffect' } }
-            simBoosts:
-              type: array
-              items:
-                allOf:
-                  - { $ref: '#/components/schemas/SimBoost' }
-                  - type: object
-                    properties:
-                      matchId: { type: string }
-                      matchDate: { type: string, format: date-time }
+            playerName: { type: string, description: 'Name at read time; deleted players keep theirs' }
+            currentWrestler: { type: string }
+    AdminInventoryResult:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AdminInventoryRow' } }
+        nextCursor: { type: string, description: Absent on the last page }
+        activeEffects: { $ref: '#/components/schemas/ActiveEffects' }
+    PurchaseSummaryResult:
+      type: object
+      required: [items, totalSpent]
+      properties:
+        items:
+          type: array
+          description: One row per shop item, zeros included
+          items:
+            type: object
+            required: [item, bought, unused, applied, refunded, spent]
+            properties:
+              item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
+              bought: { type: integer }
+              unused: { type: integer }
+              applied: { type: integer }
+              refunded: { type: integer }
+              spent: { type: integer, description: Price of every bought item that was not refunded }
+        totalSpent: { type: integer }
 
     # SHOP-03
     PurchaseOutcome:
@@ -5034,6 +5071,48 @@ paths:
         '400': { description: 'Bad kind, date, limit or cursor', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Forbidden', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /admin/inventory:
+    get:
+      tags: [Admin]
+      summary: Every player's inventory (Admin, Moderator)
+      description: >-
+        Bought items, newest purchase first, each with the owner's name and
+        wrestler. With \`playerId\`, also returns that player's \`activeEffects\`.
+        403 while the economy feature is off.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: playerId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [unused, applied, refunded] } }
+        - { name: item, in: query, schema: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] } }
+        - { name: from, in: query, schema: { type: string, format: date }, description: Inclusive UTC date on purchasedAt }
+        - { name: to, in: query, schema: { type: string, format: date }, description: Inclusive UTC date on purchasedAt }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200': { description: One page, content: { application/json: { schema: { $ref: '#/components/schemas/AdminInventoryResult' } } } }
+        '400': { description: 'Bad status, item, date, limit or cursor', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Forbidden, or the economy is off', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Player not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /admin/economy/purchases/summary:
+    get:
+      tags: [Admin]
+      summary: What has sold, per shop item (Admin, Moderator)
+      description: >-
+        Counts every item bought in the date range by where it is now, and the
+        money kept. Covers the whole range, not one page. 403 while the economy
+        feature is off.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date }, description: Inclusive UTC date on purchasedAt }
+        - { name: to, in: query, schema: { type: string, format: date }, description: Inclusive UTC date on purchasedAt }
+      responses:
+        '200': { description: Summary, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseSummaryResult' } } } }
+        '400': { description: 'Bad date', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Forbidden, or the economy is off', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ── Companies ─────────────────────────────────────────────────────
 

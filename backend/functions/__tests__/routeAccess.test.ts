@@ -217,6 +217,9 @@ const STAFF_ROUTES = [
   'POST /bonuses/{entryId}/rescind',
   'GET /admin/economy/balances',
   'GET /admin/economy/ledger',
+  // FINP-01
+  'GET /admin/inventory',
+  'GET /admin/economy/purchases/summary',
 
   // INJ-08
   'GET /injuries',
