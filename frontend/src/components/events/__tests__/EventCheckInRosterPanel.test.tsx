@@ -23,8 +23,11 @@ vi.mock('../../../services/api/divisions.api', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string }) =>
-      options?.defaultValue ?? key,
+    t: (key: string, options?: { defaultValue?: string; count?: number }) =>
+      (options?.defaultValue ?? key).replace(
+        '{{count}}',
+        String(options?.count ?? '')
+      ),
   }),
 }));
 
@@ -84,19 +87,49 @@ describe('EventCheckInRosterPanel', () => {
     });
   });
 
-  it('renders all four buckets when data loads', async () => {
+  it('renders the bookable buckets and only a count for unavailable', async () => {
     render(<EventCheckInRosterPanel eventId="evt-123" />);
     await waitFor(() => {
       expect(screen.getByText(/Available \(2\)/)).toBeInTheDocument();
     });
     expect(screen.getByText(/Tentative \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Unavailable \(1\)/)).toBeInTheDocument();
     expect(screen.getByText(/No Response \(1\)/)).toBeInTheDocument();
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.getByText('Carol')).toBeInTheDocument();
-    expect(screen.getByText('Dave')).toBeInTheDocument();
     expect(screen.getByText('Eve')).toBeInTheDocument();
+    // Unavailable players get no column and no chips, just a header count.
+    expect(screen.queryByText(/Unavailable \(1\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Dave')).not.toBeInTheDocument();
+    expect(screen.getByText('1 unavailable')).toBeInTheDocument();
+  });
+
+  it('hides the unavailable count when nobody is unavailable', async () => {
+    mockGetCheckIns.mockResolvedValue({ ...sampleRoster, unavailable: [] });
+    render(<EventCheckInRosterPanel eventId="evt-123" />);
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/unavailable/)).not.toBeInTheDocument();
+  });
+
+  it('treats a roster with only unavailable players as empty', async () => {
+    mockGetCheckIns.mockResolvedValue({
+      available: [],
+      tentative: [],
+      unavailable: [
+        { playerId: 'p4', name: 'Dave', currentWrestler: 'Delta' },
+        { playerId: 'p6', name: 'Finn', currentWrestler: 'Fox' },
+      ],
+      noResponse: [],
+    });
+    render(<EventCheckInRosterPanel eventId="evt-123" />);
+    await waitFor(() => {
+      expect(screen.getByText('No check-ins yet.')).toBeInTheDocument();
+    });
+    expect(screen.getByText('2 unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Dave')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy as text' })).toBeDisabled();
   });
 
   it('refetches when refresh button clicked', async () => {
@@ -135,8 +168,9 @@ describe('EventCheckInRosterPanel', () => {
     expect(text).toContain('- Bob (Bravo)');
     expect(text).toContain('Tentative (1):');
     expect(text).toContain('- Carol (Charlie)');
-    expect(text).toContain('Unavailable (1):');
     expect(text).toContain('No Response (1):');
+    expect(text).not.toContain('Unavailable');
+    expect(text).not.toContain('Dave');
 
     await waitFor(() => {
       expect(screen.getByText('Copied!')).toBeInTheDocument();
