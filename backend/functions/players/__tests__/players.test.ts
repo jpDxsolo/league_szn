@@ -1117,6 +1117,195 @@ describe('moveset fields', () => {
   });
 });
 
+describe('nickname fields (NICK-01)', () => {
+  async function ownProfile() {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+    await repos.roster.players.update(player.playerId, { userId: 'user-sub-1' });
+    return player;
+  }
+
+  function selfSave(body: Record<string, unknown>) {
+    return updateMyProfile(withAuth(makeEvent({ body: JSON.stringify(body) }), 'Wrestler'), ctx, cb);
+  }
+
+  function adminSave(playerId: string, body: Record<string, unknown>) {
+    return updatePlayer(
+      withAuth(makeEvent({ pathParameters: { playerId }, body: JSON.stringify(body) }), 'Admin'),
+      ctx,
+      cb,
+    );
+  }
+
+  it('updateMyProfile sets both nicknames', async () => {
+    const player = await ownProfile();
+
+    const result = await selfSave({ nickname: 'The Great One', alternateNickname: 'The Brahma Bull' });
+
+    expect(result!.statusCode).toBe(200);
+    expect(JSON.parse(result!.body)).toMatchObject({
+      nickname: 'The Great One',
+      alternateNickname: 'The Brahma Bull',
+    });
+    expect(await repos.roster.players.findById(player.playerId)).toMatchObject({
+      nickname: 'The Great One',
+      alternateNickname: 'The Brahma Bull',
+    });
+  });
+
+  it('updateMyProfile trims the nickname', async () => {
+    const player = await ownProfile();
+
+    await selfSave({ nickname: '   The Great One  ' });
+
+    expect((await repos.roster.players.findById(player.playerId))?.nickname).toBe('The Great One');
+  });
+
+  it.each([
+    ['straight double', '"The Great One"'],
+    ['straight single', "'The Great One'"],
+    ['curly', '“The Great One”'],
+    ['spaced', '  " The Great One "  '],
+  ])('updateMyProfile strips %s quotes around the nickname', async (_label, typed) => {
+    const player = await ownProfile();
+
+    await selfSave({ nickname: typed });
+
+    expect((await repos.roster.players.findById(player.playerId))?.nickname).toBe('The Great One');
+  });
+
+  it('updateMyProfile keeps quotes inside the nickname', async () => {
+    const player = await ownProfile();
+
+    await selfSave({ nickname: 'The "Real" Deal' });
+
+    expect((await repos.roster.players.findById(player.playerId))?.nickname).toBe('The "Real" Deal');
+  });
+
+  it('updateMyProfile accepts exactly 40 characters', async () => {
+    const player = await ownProfile();
+
+    const result = await selfSave({ nickname: 'n'.repeat(40) });
+
+    expect(result!.statusCode).toBe(200);
+    expect((await repos.roster.players.findById(player.playerId))?.nickname).toBe('n'.repeat(40));
+  });
+
+  it.each(['nickname', 'alternateNickname'])('updateMyProfile rejects a %s over 40 characters', async (field) => {
+    const player = await ownProfile();
+
+    const result = await selfSave({ [field]: 'n'.repeat(41) });
+
+    expect(result!.statusCode).toBe(400);
+    expect(JSON.parse(result!.body).message).toBe(`Field ${field} must be 40 characters or less`);
+    expect((await repos.roster.players.findById(player.playerId))?.[field as 'nickname']).toBeUndefined();
+  });
+
+  it('updateMyProfile rejects a non-string nickname', async () => {
+    await ownProfile();
+
+    const result = await selfSave({ nickname: 7 });
+
+    expect(result!.statusCode).toBe(400);
+  });
+
+  it.each([['an empty string', ''], ['only spaces', '   '], ['only quotes', '""']])(
+    'updateMyProfile removes the nickname when sent %s',
+    async (_label, cleared) => {
+      const player = await ownProfile();
+      await repos.roster.players.update(player.playerId, { nickname: 'Old', alternateNickname: 'Older' });
+
+      const result = await selfSave({ nickname: cleared });
+
+      expect(result!.statusCode).toBe(200);
+      const stored = await repos.roster.players.findById(player.playerId);
+      expect(stored).not.toHaveProperty('nickname');
+      expect(stored?.alternateNickname).toBe('Older');
+    },
+  );
+
+  it('updateMyProfile keeps the nickname when the primary wrestler name changes', async () => {
+    const player = await ownProfile();
+    await repos.roster.players.update(player.playerId, { nickname: 'The Great One' });
+
+    await selfSave({ currentWrestler: 'Stone Cold' });
+
+    expect(await repos.roster.players.findById(player.playerId)).toMatchObject({
+      currentWrestler: 'Stone Cold',
+      nickname: 'The Great One',
+    });
+  });
+
+  it('updateMyProfile clears the alternate nickname when the alternate wrestler is removed', async () => {
+    const player = await ownProfile();
+    await repos.roster.players.update(player.playerId, {
+      alternateWrestler: 'Mankind',
+      nickname: 'The Great One',
+      alternateNickname: 'Mrs. Foley\'s Baby Boy',
+    });
+
+    const result = await selfSave({ alternateWrestler: '', alternateNickname: 'Ignored' });
+
+    expect(result!.statusCode).toBe(200);
+    const stored = await repos.roster.players.findById(player.playerId);
+    expect(stored).not.toHaveProperty('alternateWrestler');
+    expect(stored).not.toHaveProperty('alternateNickname');
+    expect(stored?.nickname).toBe('The Great One');
+  });
+
+  it('updatePlayer (staff) sets, trims and strips quotes the same way', async () => {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+
+    const result = await adminSave(player.playerId, {
+      nickname: '  "The Great One"  ',
+      alternateNickname: 'The Brahma Bull',
+    });
+
+    expect(result!.statusCode).toBe(200);
+    expect(await repos.roster.players.findById(player.playerId)).toMatchObject({
+      nickname: 'The Great One',
+      alternateNickname: 'The Brahma Bull',
+    });
+  });
+
+  it('updatePlayer (staff) rejects a nickname over 40 characters', async () => {
+    const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+
+    const result = await adminSave(player.playerId, { alternateNickname: 'n'.repeat(41) });
+
+    expect(result!.statusCode).toBe(400);
+    expect(JSON.parse(result!.body).message).toBe('Field alternateNickname must be 40 characters or less');
+  });
+
+  it.each([['an empty string', ''], ['null', null]])(
+    'updatePlayer (staff) removes the nickname when sent %s',
+    async (_label, cleared) => {
+      const player = await repos.roster.players.create({ name: 'John', currentWrestler: 'Rock' });
+      await repos.roster.players.update(player.playerId, { nickname: 'Old' });
+
+      const result = await adminSave(player.playerId, { nickname: cleared });
+
+      expect(result!.statusCode).toBe(200);
+      expect(await repos.roster.players.findById(player.playerId)).not.toHaveProperty('nickname');
+    },
+  );
+
+  it('updatePlayer (staff) clears the alternate nickname on an explicit alternate clear', async () => {
+    const player = await repos.roster.players.create({
+      name: 'John',
+      currentWrestler: 'Rock',
+      alternateWrestler: 'Mankind',
+    });
+    await repos.roster.players.update(player.playerId, { nickname: 'The Great One', alternateNickname: 'Dude Love' });
+
+    const result = await adminSave(player.playerId, { clearAlternateWrestler: true });
+
+    expect(result!.statusCode).toBe(200);
+    const stored = await repos.roster.players.findById(player.playerId);
+    expect(stored).not.toHaveProperty('alternateNickname');
+    expect(stored?.nickname).toBe('The Great One');
+  });
+});
+
 describe('updateMyProfile', () => {
   it('returns 403 if not Wrestler role', async () => {
     const event = withAuth(makeEvent({ body: JSON.stringify({ name: 'X' }) }), '');

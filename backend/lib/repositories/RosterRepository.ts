@@ -68,6 +68,10 @@ export interface PlayerPatch {
   signatures?: WrestlerMove[];
   finishers?: WrestlerMove[];
 
+  // NICK-01: undefined removes the attribute (staged write only).
+  nickname?: string;
+  alternateNickname?: string;
+
   // BLD-03: the whole build is replaced on save.
   build?: WrestlerBuild;
 }
