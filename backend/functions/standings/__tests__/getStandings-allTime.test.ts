@@ -279,6 +279,33 @@ describe('getStandings — all-time (no seasonId)', () => {
     expect(alice.currentStreak).toEqual({ type: 'W', count: 1 });
   });
 
+  it('keeps sim results out of points, form and streak, and returns the sim record (SREC-02)', async () => {
+    const manual = { ...win('m1', 'p1', 'p2', '2026-01-01T00:00:00.000Z'), resultSource: 'manual' };
+    const simulated = { ...win('m2', 'p1', 'p2', '2026-01-02T00:00:00.000Z'), resultSource: 'simulation' };
+    mockOverallsListAll.mockResolvedValue([]);
+    mockMatchesListCompleted.mockResolvedValue([manual, simulated]);
+    mockPlayersList.mockResolvedValue([
+      { playerId: 'p1', name: 'Alice', currentWrestler: 'W1', wins: 1, losses: 0, draws: 0, simWins: 1 },
+      { playerId: 'p2', name: 'Bob', currentWrestler: 'W2', wins: 0, losses: 1, draws: 0, simLosses: 1 },
+    ]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const result = await getStandings(makeEvent(), ctx, cb);
+
+    expect(result!.statusCode).toBe(200);
+    const [alice, bob] = JSON.parse(result!.body).players;
+    expect(alice).toMatchObject({
+      name: 'Alice', wins: 1, losses: 0, draws: 0, simWins: 1, simLosses: 0, simDraws: 0,
+      points: 3, recentForm: ['W'], currentStreak: { type: 'W', count: 1 },
+    });
+    expect(alice.divisionRecord).toMatchObject({ wins: 1, losses: 0, draws: 0, recentForm: ['W'] });
+    expect(alice.divisionRecord).not.toHaveProperty('simWins');
+    expect(bob).toMatchObject({ wins: 0, losses: 1, simWins: 0, simLosses: 1, recentForm: ['L'] });
+    // Stored official W-L-D matches the official replay, so no drift warning.
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('returns empty recentForm and zero streak when no completed matches', async () => {
     mockOverallsListAll.mockResolvedValue([]);
     mockMatchesListCompleted.mockResolvedValue([]);
