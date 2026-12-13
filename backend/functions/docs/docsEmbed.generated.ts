@@ -1659,6 +1659,7 @@ components:
         boost: { type: number }
         purchasedAt: { type: string, format: date-time }
         purchaseKey: { type: string }
+        itemId: { type: string, description: 'SHOP-03: the inventory item used for this boost. If the match is never simulated the item goes back to unused instead of a money refund' }
     ShopPurchaseInput:
       type: object
       required: [item]
@@ -1712,6 +1713,37 @@ components:
                     properties:
                       matchId: { type: string }
                       matchDate: { type: string, format: date-time }
+
+    # SHOP-03
+    PurchaseOutcome:
+      type: object
+      description: >-
+        What using an item did, keyed by \`item\`. rehab: previousReturnsAt,
+        returnsAt, healed. staminaTopUp: previousStamina, stamina.
+        injuryShield: matchesLeft, reduction. simInterference: matchId,
+        ratingBoost.
+      required: [item]
+      properties:
+        item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
+        previousReturnsAt: { type: string, format: date-time }
+        returnsAt: { type: string, format: date-time }
+        healed: { type: boolean }
+        previousStamina: { type: number }
+        stamina: { type: number }
+        matchesLeft: { type: integer }
+        reduction: { type: number }
+        matchId: { type: string }
+        ratingBoost: { type: number }
+    ApplyInventoryItemInput:
+      type: object
+      properties:
+        target: { type: string, description: 'The matchId to use sim interference on. Required for sim interference, refused for every other item' }
+    ApplyInventoryItemResult:
+      type: object
+      required: [item, outcome]
+      properties:
+        item: { $ref: '#/components/schemas/InventoryItem' }
+        outcome: { $ref: '#/components/schemas/PurchaseOutcome' }
 
     # ECO-09
     GmInterferenceInput:
@@ -2593,6 +2625,44 @@ paths:
               schema: { $ref: '#/components/schemas/MyInventory' }
         '403': { description: 'Not a Wrestler', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'No player profile for the caller', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  # SHOP-03
+  /inventory/{itemId}/apply:
+    post:
+      tags: [Site Config]
+      summary: Use one of my inventory items
+      description: >-
+        Wrestler (the caller's own player). Needs the economy feature. Uses an
+        \`unused\` item now: writes its effect and marks the item \`applied\` with
+        \`appliedAt\`, \`appliedTarget\` (sim interference) and \`outcome\` in one
+        transaction. Rehab moves the active injury's return earlier, stamina
+        top-up adds stamina up to the maximum, the injury shield starts
+        counting down from the next match, and sim interference adds a boost
+        to \`target\`, one of the player's own scheduled matches. The numbers
+        come from the shop settings at the time of use. If a boosted match is
+        recorded by hand or deleted, the item goes back to \`unused\`. Refusals
+        leave the item unused and are 409 with a \`code\`: NO_ACTIVE_INJURY,
+        INJURY_TOO_SHORT, STAMINA_FULL, SHIELD_ACTIVE, MATCH_NOT_SCHEDULED,
+        NOT_IN_MATCH, BOOST_ALREADY_BOUGHT, ITEM_ALREADY_USED (already used or
+        refunded).
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyInventoryItemInput' }
+      responses:
+        '200':
+          description: Used
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplyInventoryItemResult' }
+        '400': { description: 'Sim interference without a target, or a target on any other item', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Not a Wrestler, or the economy feature is off', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: "No player profile for the caller, no such item among the caller's own, or the target match was not found", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Refused (see \`code\`), or something changed while using it', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ECO-09
   /shop/gm-interference:
