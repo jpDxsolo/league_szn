@@ -72,6 +72,22 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--before', 'soon'])).toThrow('--before');
     expect(() => parseArgs(['--force'])).toThrow('Unknown argument');
   });
+
+  it('refuses --apply without --before', () => {
+    expect(() => parseArgs(['--apply'])).toThrow('--apply needs --before');
+    expect(() => parseArgs(['--apply', '--before'])).toThrow('--apply needs --before');
+  });
+
+  it('takes --apply with --before in either order and form', () => {
+    expect(parseArgs(['--before', '2026-12-13T20:00:00Z', '--apply'])).toEqual({ apply: true, before: '2026-12-13T20:00:00Z' });
+    expect(parseArgs(['--apply', '--before=2026-12-13T20:00:00Z'])).toEqual({ apply: true, before: '2026-12-13T20:00:00Z' });
+  });
+
+  it('still allows a dry run without --before', () => {
+    expect(parseArgs([])).toEqual({ apply: false });
+    expect(parseArgs(['--dry-run'])).toEqual({ apply: false });
+    expect(parseArgs(['--apply', '--dry-run'])).toEqual({ apply: false });
+  });
 });
 
 describe('configureEnvironment', () => {

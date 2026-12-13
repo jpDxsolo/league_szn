@@ -21,7 +21,8 @@
  *     steps only gets step 2 on the next run.
  *   - Sim results recorded after SREC-01 was deployed are already on the sim
  *     record. Pass `--before <ISO time of the SREC-01 deploy>` so they are
- *     left alone.
+ *     left alone. `--apply` refuses to run without `--before`, so they can't
+ *     be counted twice; a dry run without it is allowed and prints a warning.
  *   - Negative sim counters (an old sim match deleted after SREC-01 but
  *     before this backfill) are reported, not fixed.
  *
@@ -150,6 +151,10 @@ export function parseArgs(args: string[]): ScriptOptions {
 
   if (before !== undefined && Number.isNaN(Date.parse(before))) {
     throw new Error('--before needs an ISO time, e.g. 2026-12-13T20:00:00Z');
+  }
+  // Without a cutoff, sim results already on the sim record would be counted twice.
+  if (apply && before === undefined) {
+    throw new Error('--apply needs --before <ISO time of the SREC-01 deploy>');
   }
   return before === undefined ? { apply } : { apply, before };
 }
