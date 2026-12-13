@@ -1,5 +1,6 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
-import { FORMER_MEMBER, resolveBilledName } from '../../lib/needsWrestler';
+import { FORMER_MEMBER } from '../../lib/needsWrestler';
+import { billedDisplayName } from '../../lib/billedDisplayName';
 import { getRepositories } from '../../lib/repositories';
 import type { MatchSlot, Player } from '../../lib/repositories/types';
 import { success, badRequest, notFound, serverError } from '../../lib/response';
@@ -142,7 +143,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
             return {
               playerId,
               playerName: player?.name || FORMER_MEMBER,
-              wrestlerName: resolveBilledName(snapshot, player, FORMER_MEMBER),
+              wrestlerName: billedDisplayName(snapshot, player, FORMER_MEMBER),
               psnId: bookablePsnId(player),
             };
           });

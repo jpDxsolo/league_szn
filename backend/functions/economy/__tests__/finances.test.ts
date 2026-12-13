@@ -114,13 +114,23 @@ describe('GET /admin/economy/ledger', () => {
     const { statusCode, body } = await getFeed();
     expect(statusCode).toBe(200);
     expect(body.items.map((entry) => [entry.playerName, entry.kind, entry.amount])).toEqual([
-      ['Rock', 'bonus', 300],
-      ['Austin', 'fine', -100],
-      ['Rock', 'winBonus', 75],
-      ['Austin', 'perMatchPay', 150],
-      ['Rock', 'perMatchPay', 150],
+      ['The Rock', 'bonus', 300],
+      ['Stone Cold', 'fine', -100],
+      ['The Rock', 'winBonus', 75],
+      ['Stone Cold', 'perMatchPay', 150],
+      ['The Rock', 'perMatchPay', 150],
     ]);
     expect(body.nextCursor).toBeUndefined();
+  });
+
+  it('names players with their nickname, and a player without a wrestler by their own name (NICK-04)', async () => {
+    await repos.roster.players.update(rock, { nickname: 'The Great One' });
+    const rookie = (await repos.roster.players.create({ name: 'Rookie Ron', currentWrestler: 'Needs Wrestler' })).playerId;
+    await post(rookie, 'bonus', 50, '2026-12-01T10:00:00.000Z');
+
+    const { body } = await getFeed({ kind: 'bonus' });
+
+    expect(body.items.map((entry) => entry.playerName)).toEqual(['Rookie Ron', '"The Great One" The Rock']);
   });
 
   it('filters by kind and player', async () => {

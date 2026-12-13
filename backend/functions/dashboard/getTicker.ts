@@ -3,7 +3,8 @@ import { getRepositories } from '../../lib/repositories';
 import { DEFAULT_FEATURES, DEFAULT_TICKER_SETTINGS } from '../../lib/repositories';
 import type { Championship, ChampionshipHistoryEntry, LeagueEvent, Player, TickerMessage } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
-import { FORMER_MEMBER, isNeedsWrestler, isPlayerVisible } from '../../lib/needsWrestler';
+import { isPlayerVisible } from '../../lib/needsWrestler';
+import { resultDisplayName } from '../../lib/playerDisplayName';
 import { listActiveConsiderations, type ActiveConsideration } from '../../lib/progression/considerations';
 import {
   assembleTickerSegments,
@@ -50,12 +51,6 @@ function cachedResponse(body: TickerResponse) {
     ...response,
     headers: { ...response.headers, 'Cache-Control': `public, max-age=${TICKER_CACHE_SECONDS}` },
   };
-}
-
-/** A player without a real wrestler name is shown by their own name. */
-function displayName(player: Player | undefined): string {
-  if (!player) return FORMER_MEMBER;
-  return isNeedsWrestler(player.currentWrestler) ? player.name : player.currentWrestler;
 }
 
 function championIds(champion: string | string[] | undefined): string[] {
@@ -135,7 +130,7 @@ export const handler: APIGatewayProxyHandler = async () => {
 
     const playerById = new Map<string, Player>();
     for (const player of settled(playerResult, 'players', [])) playerById.set(player.playerId, player);
-    const nameOf = (playerId: string): string => displayName(playerById.get(playerId));
+    const nameOf = (playerId: string): string => resultDisplayName(playerById.get(playerId));
     const isPublic = (playerId: string): boolean => {
       const player = playerById.get(playerId);
       return Boolean(player && !player.deletedAt && isPlayerVisible(player));

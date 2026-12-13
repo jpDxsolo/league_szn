@@ -285,6 +285,46 @@ describe('getDashboard', () => {
     expect(body.currentChampions[0].championshipImageUrl).toBe('https://img/belt.png');
   });
 
+  describe('display names (NICK-04)', () => {
+    const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+    beforeEach(() => {
+      mockPlayersList.mockResolvedValue([
+        { playerId: 'p1', name: 'Dwayne', currentWrestler: 'The Rock', nickname: 'The Great One', wins: 7, hasWrestlerRole: true },
+        { playerId: 'p2', name: 'Rookie Ron', currentWrestler: 'Needs Wrestler', nickname: 'The Kid' },
+      ]);
+    });
+
+    it('puts the nickname on the champion, results and most-wins names', async () => {
+      mockChampionshipsList.mockResolvedValue([
+        { championshipId: 'c1', name: 'World Title', isActive: true, currentChampion: 'p1' },
+      ]);
+      mockMatchesList.mockResolvedValue([
+        { matchId: 'm1', date: recent, status: 'completed', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'], matchFormat: 'singles' },
+      ]);
+
+      const body = JSON.parse((await getDashboard({} as never, ctx, cb))!.body);
+
+      expect(body.currentChampions[0].championName).toBe('"The Great One" The Rock');
+      expect(body.recentResults[0].winnerName).toBe('"The Great One" The Rock');
+      expect(body.quickStats.mostWinsPlayer).toMatchObject({ name: '"The Great One" The Rock', wins: 7 });
+    });
+
+    it('shows a Needs Wrestler player by their own name, without a nickname', async () => {
+      mockChampionshipsList.mockResolvedValue([
+        { championshipId: 'c1', name: 'World Title', isActive: true, currentChampion: 'p2' },
+      ]);
+      mockMatchesList.mockResolvedValue([
+        { matchId: 'm1', date: recent, status: 'completed', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'], matchFormat: 'singles' },
+      ]);
+
+      const body = JSON.parse((await getDashboard({} as never, ctx, cb))!.body);
+
+      expect(body.currentChampions[0].championName).toBe('Rookie Ron');
+      expect(body.recentResults[0].loserName).toBe('Rookie Ron');
+    });
+  });
+
   it('reads champion wonDate from ChampionshipHistory (open reign), not from Championships.updatedAt', async () => {
     const realWonDate = '2025-11-01T12:00:00Z';
     const bogusUpdatedAt = '2026-04-10T09:00:00Z';

@@ -1,6 +1,7 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { requireRole } from '../../lib/auth';
 import { lastMatchDates } from '../../lib/lastMatchDates';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { getRepositories } from '../../lib/repositories';
 import {
   clampLedgerPageSize,
@@ -30,7 +31,10 @@ export interface BalancesResult {
 }
 
 export interface LedgerFeedEntry extends LedgerEntry {
-  /** Name at read time; deleted players keep theirs. */
+  /**
+   * Display name at read time, with the nickname (NICK-04); a player without a
+   * wrestler shows their own name. Deleted players keep theirs.
+   */
   playerName: string;
 }
 
@@ -146,7 +150,7 @@ export const getLedgerFeedHandler: APIGatewayProxyHandler = async (event) => {
 
     const names = new Map<string, string>();
     if (page.items.length > 0) {
-      for (const player of await players.listWithDeleted()) names.set(player.playerId, player.name);
+      for (const player of await players.listWithDeleted()) names.set(player.playerId, wrestlerDisplayName(player));
     }
     const result: LedgerFeedResult = {
       items: page.items.map((entry) => ({ ...entry, playerName: names.get(entry.playerId) ?? 'Unknown player' })),

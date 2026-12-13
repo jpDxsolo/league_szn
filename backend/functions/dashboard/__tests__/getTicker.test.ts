@@ -127,6 +127,37 @@ describe('getTicker', () => {
     expect(byKey.latestResults.items.map((item: { text: string }) => item.text)).toEqual(['Mania', 'Cena def. Rock']);
   });
 
+  it('names champions and results with their nickname, and a Needs Wrestler player by their own name (NICK-04)', async () => {
+    mocks.playersList.mockResolvedValue([
+      { playerId: 'p1', name: 'Dwayne', currentWrestler: 'The Rock', nickname: 'The Great One' },
+      { playerId: 'p2', name: 'Rookie Ron', currentWrestler: 'Needs Wrestler', nickname: 'The Kid' },
+    ]);
+    mocks.championshipsList.mockResolvedValue([
+      { championshipId: 'c1', name: 'World', type: 'singles', currentChampion: 'p1' },
+      { championshipId: 'c2', name: 'Rookie', type: 'singles', currentChampion: 'p2' },
+    ]);
+    mocks.eventsListByStatus.mockImplementation(async (status: string) => (status === 'completed'
+      ? [{
+          eventId: 'e0', name: 'Mania', eventType: 'ppv', date: '2026-11-10', status: 'completed',
+          matchCards: [{ position: 1, matchId: 'm1', designation: 'main-event' }],
+        }]
+      : []));
+    mocks.matchesFindById.mockResolvedValue({
+      matchId: 'm1', status: 'completed', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'],
+    });
+
+    const body = JSON.parse((await callTicker()).body);
+    const byKey = Object.fromEntries(body.segments.map((segment: { key: string }) => [segment.key, segment]));
+
+    expect(byKey.champions.items.map((item: { text: string }) => item.text)).toEqual([
+      '"The Great One" The Rock · World',
+      'Rookie Ron · Rookie',
+    ]);
+    expect(byKey.latestResults.items.map((item: { text: string }) => item.text)).toEqual([
+      'Mania', '"The Great One" The Rock def. Rookie Ron',
+    ]);
+  });
+
   it('fills promotion watch from active promotion marks and never reads relegation marks', async () => {
     mocks.playersList.mockResolvedValue([
       { playerId: 'p1', name: 'Pat', currentWrestler: 'Cena' },

@@ -351,6 +351,79 @@ describe('getEvent', () => {
     expect(body.enrichedMatches[0].matchData.participants[0].wrestlerName).toBe('Stone Cold');
   });
 
+  // NICK-04: match cards carry the display name.
+  describe('display names (NICK-04)', () => {
+    async function eventWith(match: Parameters<typeof repos.competition.matches.create>[0]) {
+      const created = await repos.competition.matches.create(match);
+      const eventItem = await repos.leagueOps.events.create({ name: 'Raw', eventType: 'weekly', date: '2024-01-01' });
+      await repos.leagueOps.events.update(eventItem.eventId, {
+        matchCards: [{ position: 1, matchId: created.matchId, designation: 'midcard' as const }],
+      });
+      const result = await getEvent(makeEvent({ pathParameters: { eventId: eventItem.eventId } }), ctx, cb);
+      return JSON.parse(result!.body).enrichedMatches[0].matchData;
+    }
+
+    it('puts the nickname in front of the wrestler, and keeps playerName as the person', async () => {
+      const rock = await repos.roster.players.create({ name: 'Dwayne', currentWrestler: 'The Rock' });
+      await repos.roster.players.update(rock.playerId, { nickname: 'The Great One' });
+
+      const md = await eventWith({
+        matchId: 'm-nick', date: '2024-01-01', matchFormat: 'singles',
+        participants: [rock.playerId], isChampionship: false, status: 'scheduled',
+        createdAt: new Date().toISOString(),
+      });
+
+      expect(md.participants[0].wrestlerName).toBe('"The Great One" The Rock');
+      expect(md.participants[0].playerName).toBe('Dwayne');
+    });
+
+    it('uses the alternate nickname when the slot was claimed with the alternate', async () => {
+      const player = await repos.roster.players.create({
+        name: 'JPAdmin', currentWrestler: 'Raquel Rodriguez', alternateWrestler: 'Diamond Dallas Page',
+      });
+      await repos.roster.players.update(player.playerId, { nickname: 'Big Mami Cool', alternateNickname: 'DDP' });
+
+      const md = await eventWith({
+        matchId: 'm-alt-nick', date: '2024-01-01', matchFormat: 'singles',
+        participants: [player.playerId],
+        slots: [{ slotId: 's1', position: 1, playerId: player.playerId, wrestlerChoice: 'alternate', wrestlerNameSnapshot: 'Diamond Dallas Page' }],
+        slotsRequired: 2, isChampionship: false, status: 'open-signups',
+        createdAt: new Date().toISOString(),
+      });
+
+      expect(md.participants[0].wrestlerName).toBe('"DDP" Diamond Dallas Page');
+      expect(md.slots[0].wrestlerName).toBe('"DDP" Diamond Dallas Page');
+    });
+
+    it('shows a snapshot of a wrestler the player no longer has as stored, without today\'s nickname', async () => {
+      const player = await repos.roster.players.create({ name: 'JPAdmin', currentWrestler: 'Stone Cold' });
+      await repos.roster.players.update(player.playerId, { nickname: 'Texas Rattlesnake' });
+
+      const md = await eventWith({
+        matchId: 'm-old-snap', date: '2024-01-01', matchFormat: 'singles',
+        participants: [player.playerId],
+        slots: [{ slotId: 's1', position: 1, playerId: player.playerId, wrestlerNameSnapshot: 'Mankind' }],
+        slotsRequired: 2, isChampionship: false, status: 'completed',
+        createdAt: new Date().toISOString(),
+      });
+
+      expect(md.participants[0].wrestlerName).toBe('Mankind');
+    });
+
+    it('shows a Needs Wrestler player by their own name, without a nickname', async () => {
+      const rookie = await repos.roster.players.create({ name: 'Rookie Ron', currentWrestler: 'Needs Wrestler' });
+      await repos.roster.players.update(rookie.playerId, { nickname: 'The Kid' });
+
+      const md = await eventWith({
+        matchId: 'm-rookie', date: '2024-01-01', matchFormat: 'singles',
+        participants: [rookie.playerId], isChampionship: false, status: 'scheduled',
+        createdAt: new Date().toISOString(),
+      });
+
+      expect(md.participants[0].wrestlerName).toBe('Rookie Ron');
+    });
+  });
+
   // RIV-24: every matchData carries userHasRated + userRating.
   describe('RIV-24 user rating decoration', () => {
     async function setupEventWithFiveMatches(): Promise<{ eventId: string }> {
