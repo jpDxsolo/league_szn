@@ -3,6 +3,7 @@ import { getRepositories } from '../../lib/repositories';
 import type { Match, Player } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
 import { isPlayerVisible } from '../../lib/needsWrestler';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { matchWinners } from '../../lib/matchResult';
 
 const MIN_MATCHES_FOR_RIVALRY = 3;
@@ -117,8 +118,8 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         return {
           player1Id: r.player1Id,
           player2Id: r.player2Id,
-          player1: p1 ? { playerId: p1.playerId, name: p1.name, wrestlerName: p1.currentWrestler, imageUrl: p1.imageUrl } : undefined,
-          player2: p2 ? { playerId: p2.playerId, name: p2.name, wrestlerName: p2.currentWrestler, imageUrl: p2.imageUrl } : undefined,
+          player1: p1 ? { playerId: p1.playerId, name: p1.name, wrestlerName: wrestlerDisplayName(p1), imageUrl: p1.imageUrl } : undefined,
+          player2: p2 ? { playerId: p2.playerId, name: p2.name, wrestlerName: wrestlerDisplayName(p2), imageUrl: p2.imageUrl } : undefined,
           player1Wins: r.player1Wins,
           player2Wins: r.player2Wins,
           draws: r.draws,

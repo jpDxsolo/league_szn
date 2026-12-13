@@ -350,6 +350,31 @@ describe('calculateRankingsForChampionship', () => {
     }
   });
 
+  it('ignores sim matches entirely (SREC-02)', async () => {
+    const params = {
+      championshipId: 'champ-1',
+      championshipType: 'singles' as const,
+      currentChampion: undefined,
+      seasonId: 'season-1',
+      minimumMatches: 1,
+      maxContenders: 10,
+    };
+    const official = [
+      makeMatch({ matchId: 'm1', date: daysAgo(3), winners: ['p1'], losers: ['p2'] }),
+      makeMatch({ matchId: 'm2', date: daysAgo(2), winners: ['p2'], losers: ['p1'] }),
+    ];
+    const simWin = makeMatch({ matchId: 'm3', date: daysAgo(1), winners: ['p1'], losers: ['p2'], resultSource: 'simulation' });
+
+    mockTables(official);
+    const without = await calculateRankingsForChampionship(params);
+    mockTables([...official, simWin]);
+    const withSim = await calculateRankingsForChampionship(params);
+
+    expect(withSim).toEqual(without);
+    const p1 = withSim.find((row) => row.playerId === 'p1');
+    expect(p1).toMatchObject({ matchesInPeriod: 2, winsInPeriod: 1 });
+  });
+
   describe('alwaysIncludePlayerIds', () => {
     const params = {
       championshipId: 'champ-1',

@@ -203,4 +203,26 @@ describe('getStatistics - match-types section', () => {
     expect(body.leaderboard[0].wins).toBe(1);
     expect(body.leaderboard[1].wins).toBe(0);
   });
+
+  it('names leaderboard players with their nicknames (NICK-04)', async () => {
+    setupDefaultMocks(
+      [{ ...makePlayer('p1', 'Alpha', 'A'), nickname: 'The Ace' }, makePlayer('p2', 'Beta', 'B')],
+      [makeMatch({ participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'] })],
+    );
+
+    const body = JSON.parse((await handler(makeEvent({ queryStringParameters: { section: 'match-types' } }), ctx, cb))!.body);
+
+    expect(body.leaderboard.map((r: { wrestlerName: string }) => r.wrestlerName)).toEqual(['"The Ace" A', 'B']);
+  });
+
+  it('leaves a player with no wrestler yet off the leaderboard (NICK-04)', async () => {
+    setupDefaultMocks(
+      [makePlayer('p1', 'Alpha', 'A'), { ...makePlayer('p2', 'Beta', 'Needs Wrestler'), nickname: 'Unused' }],
+      [makeMatch({ participants: ['p1', 'p2'], winners: ['p2'], losers: ['p1'] })],
+    );
+
+    const body = JSON.parse((await handler(makeEvent({ queryStringParameters: { section: 'match-types' } }), ctx, cb))!.body);
+
+    expect(body.leaderboard.map((r: { playerId: string }) => r.playerId)).toEqual(['p1']);
+  });
 });

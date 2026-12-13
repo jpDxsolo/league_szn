@@ -453,6 +453,22 @@ describe('contender overrides through every recalculation', () => {
     expect(setBy(readable)).toBe('admin');
   });
 
+  it('getOverrides names the wrestler with their nickname, or a player with no wrestler yet by their own name (NICK-04)', async () => {
+    const nicknamed = await addPlayer('Nick', { currentWrestler: 'Sting' });
+    await repos.roster.players.update(nicknamed, { nickname: 'The Icon' });
+    const placeholder = await addPlayer('Newbie', { currentWrestler: 'Needs Wrestler' });
+    await repos.roster.players.update(placeholder, { nickname: 'Unused' });
+    await createOverride(nicknamed, 'bump_to_top');
+    await createOverride(placeholder, 'send_to_bottom');
+
+    const result = await getOverrides(apiEvent({ httpMethod: 'GET', queryStringParameters: { championshipId } }), ctx, cb);
+    const rows: Array<{ playerId: string; wrestlerName: string }> = JSON.parse((result as { body: string }).body);
+    const nameOf = (playerId: string) => rows.find((row) => row.playerId === playerId)?.wrestlerName;
+
+    expect(nameOf(nicknamed)).toBe('"The Icon" Sting');
+    expect(nameOf(placeholder)).toBe('Newbie');
+  });
+
   it('getOverrides reports the current position of each override', async () => {
     await addFullField();
     const bumped = await addPlayer('Bumped');

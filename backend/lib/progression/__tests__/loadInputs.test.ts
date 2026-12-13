@@ -6,6 +6,7 @@ import {
   type Repositories,
 } from '../../repositories';
 import type { Match, Player, Promo, Season } from '../../repositories/types';
+import { computeMetric } from '../../policies/progression';
 import {
   divisionJoinedAt,
   loadProgressionBatch,
@@ -124,6 +125,35 @@ describe('loadProgressionBatch', () => {
     expect(batch.inputs.has(carol.playerId)).toBe(false);
     expect([...batch.players.keys()].sort()).toEqual([alice.playerId, bob.playerId].sort());
     expect(batch.activeSeason).toBeNull();
+  });
+
+  it('flags a sim win so goals ignore it but it still counts as activity (SREC-02)', async () => {
+    const alice = await addPlayer('Alice');
+    const bob = await addPlayer('Bob');
+    await repos.competition.matches.create({ ...completedMatch('manual', {
+      participants: [alice.playerId, bob.playerId],
+      winners: [alice.playerId],
+      losers: [bob.playerId],
+      date: '2026-03-01T00:00:00.000Z',
+    }) });
+    await repos.competition.matches.create({ ...completedMatch('sim', {
+      participants: [alice.playerId, bob.playerId],
+      winners: [alice.playerId],
+      losers: [bob.playerId],
+      date: '2026-03-10T00:00:00.000Z',
+      resultSource: 'simulation',
+    }) });
+
+    const inputs = (await loadProgressionInputs([alice.playerId])).get(alice.playerId)!;
+    const asOfInputs = { ...inputs, asOf: '2026-03-12T00:00:00.000Z' };
+
+    expect(inputs.matches.find((m) => m.matchId === 'sim')?.isSimulated).toBe(true);
+    expect(inputs.matches.find((m) => m.matchId === 'manual')?.isSimulated).toBeUndefined();
+    expect(computeMetric('wins', asOfInputs)).toBe(1);
+    expect(computeMetric('matchesCompeted', asOfInputs)).toBe(1);
+    expect(computeMetric('currentWinStreak', asOfInputs)).toBe(1);
+    // The sim on 03-10 still keeps Alice off the inactivity clock.
+    expect(computeMetric('daysSinceLastMatch', asOfInputs)).toBe(2);
   });
 
   it('loadProgressionInputs returns just the inputs map', async () => {

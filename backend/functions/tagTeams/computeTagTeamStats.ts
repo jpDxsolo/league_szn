@@ -7,6 +7,7 @@ import { tallyResults, type WinLossDrawRecord } from '../../lib/stats/record';
 import { FORMER_MEMBER, resolveBilledName } from '../../lib/needsWrestler';
 import { isWithinLifetime } from '../../lib/stats/lifetime';
 import { compareMatchesNewestFirst } from '../../lib/recentForm';
+import { isOfficialResult } from '../../lib/matchResultSource';
 
 export type FormResult = SharedFormResult;
 
@@ -25,6 +26,7 @@ export interface MatchRecord {
   status: string;
   seasonId?: string;
   updatedAt?: string;
+  resultSource?: 'manual' | 'simulation';
 }
 
 export interface TagTeamRecord {
@@ -162,7 +164,17 @@ export async function fetchCompletedMatches(): Promise<MatchRecord[]> {
 }
 
 /**
+ * The results that count towards a team's record, form, head-to-head and
+ * match-type stats: official results only, never sim-settled ones (SREC-03).
+ * Match lists keep every result.
+ */
+export function officialTagTeamResults(matchResults: TagTeamMatchResult[]): TagTeamMatchResult[] {
+  return matchResults.filter((r) => isOfficialResult(r.match));
+}
+
+/**
  * Builds a map of tagTeamId -> TagTeamMatchResult[] for all provided tag teams.
+ * Only official results are included, since every caller uses the map for stats.
  */
 export function buildTagTeamMatchMap(
   tagTeams: TagTeamRecord[],
@@ -170,9 +182,9 @@ export function buildTagTeamMatchMap(
 ): Map<string, TagTeamMatchResult[]> {
   const map = new Map<string, TagTeamMatchResult[]>();
 
-  // Pre-filter matches that have teams
+  // Pre-filter official matches that have teams
   const teamMatches = completedMatches.filter(
-    (m) => m.teams && m.teams.length > 0
+    (m) => m.teams && m.teams.length > 0 && isOfficialResult(m)
   );
 
   for (const team of tagTeams) {

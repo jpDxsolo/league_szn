@@ -30,6 +30,15 @@
   background-color: var(--color-overlay-soft);
 }
 
+.ui-table__row--clickable {
+  cursor: pointer;
+}
+
+.ui-table__row--clickable:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
 .ui-table-wrap--dense .ui-table td {
   padding: 0.5rem 0.75rem;
   font-size: var(--text-dense);

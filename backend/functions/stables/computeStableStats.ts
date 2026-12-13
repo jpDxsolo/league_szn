@@ -2,6 +2,7 @@ import { getRepositories } from '../../lib/repositories';
 import { computeRecentFormAndStreak, type FormAndStreak } from '../../lib/stats/recentFormAndStreak';
 import { tallyResults, type WinLossDrawRecord } from '../../lib/stats/record';
 import { isWithinLifetime } from '../../lib/stats/lifetime';
+import { isOfficialResult } from '../../lib/matchResultSource';
 
 export { computeWinPercentage } from '../../lib/stats/record';
 
@@ -21,6 +22,7 @@ export interface MatchRecord {
   tournamentId?: string;
   seasonId?: string;
   stipulation?: string;
+  resultSource?: 'manual' | 'simulation';
 }
 
 /** A stable record from DynamoDB */
@@ -90,6 +92,7 @@ export async function fetchCompletedMatches(): Promise<MatchRecord[]> {
     tournamentId: item.tournamentId,
     seasonId: item.seasonId,
     stipulation: item.stipulationId,
+    ...(item.resultSource && { resultSource: item.resultSource }),
   }));
 }
 
@@ -175,6 +178,7 @@ export function isWithinFactionLifetime(matchDate: string, faction: FactionLifet
 
 /**
  * Computes match results for a single stable from all completed matches.
+ * Only official results count; sim-settled matches are skipped (SREC-03).
  * Returns results sorted by date descending.
  */
 export function computeStableMatchResults(
@@ -186,6 +190,7 @@ export function computeStableMatchResults(
   const results: StableMatchResult[] = [];
 
   for (const match of matches) {
+    if (!isOfficialResult(match)) continue;
     if (!isWithinFactionLifetime(match.date, stable)) continue;
     const outcome = determineStableOutcome(match, memberSet);
     if (outcome === null) continue;
@@ -236,8 +241,8 @@ export function tallyRecord(results: ReadonlyArray<{ outcome: MatchOutcome }>): 
 }
 
 /**
- * A faction's record from completed matches, for callers that need only the
- * totals and not the per-match results.
+ * A faction's record from completed official matches, for callers that need
+ * only the totals and not the per-match results.
  */
 export function computeStableRecord(
   matches: ReadonlyArray<MatchRecord>,
@@ -246,6 +251,7 @@ export function computeStableRecord(
   const memberSet = new Set(stable.memberIds ?? []);
   const outcomes: MatchOutcome[] = [];
   for (const match of matches) {
+    if (!isOfficialResult(match)) continue;
     if (!isWithinFactionLifetime(match.date, stable)) continue;
     const outcome = determineStableOutcome(match, memberSet);
     if (outcome !== null) outcomes.push(outcome);

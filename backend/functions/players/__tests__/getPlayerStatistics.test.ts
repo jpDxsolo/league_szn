@@ -25,7 +25,13 @@ vi.mock('../../../lib/dynamodb', () => ({
   },
 }));
 
+vi.mock('../../../lib/authenticate', async () => {
+  const { fakeAuthenticate } = await import('../../__tests__/visibilityTestHelpers');
+  return { authenticate: fakeAuthenticate };
+});
+
 import { handler } from '../getPlayerStatistics';
+import { bearer } from '../../__tests__/visibilityTestHelpers';
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -86,6 +92,29 @@ describe('getPlayerStatistics', () => {
 
     expect(result!.statusCode).toBe(404);
     expect(JSON.parse(result!.body).message).toBe('Player not found');
+  });
+
+  it('names the wrestler with their nickname (NICK-04)', async () => {
+    mockGet.mockResolvedValue({
+      Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Wrestler A', nickname: 'The Ace' },
+    });
+    mockScanAll.mockResolvedValue([]);
+
+    const result = await handler(makeEvent(), ctx, cb);
+
+    expect(JSON.parse(result!.body).wrestlerName).toBe('"The Ace" Wrestler A');
+  });
+
+  it('names a player with no wrestler yet by their own name, for staff who can see them (NICK-04)', async () => {
+    mockGet.mockResolvedValue({
+      Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Needs Wrestler', nickname: 'Unused' },
+    });
+    mockScanAll.mockResolvedValue([]);
+
+    const result = await handler(makeEvent(bearer('gm-sub', 'Moderator')), ctx, cb);
+
+    expect(result!.statusCode).toBe(200);
+    expect(JSON.parse(result!.body).wrestlerName).toBe('Player One');
   });
 
   it('returns overall and per-type stats for a player', async () => {
@@ -160,6 +189,24 @@ describe('getPlayerStatistics', () => {
     expect(body.overall.losses).toBe(0);
     expect(body.overall.matchesPlayed).toBe(2);
     expect(body.seasonId).toBe('s1');
+  });
+
+  it('counts only the manual match in the stats and puts the sim match in its own block (SREC-03)', async () => {
+    mockGet.mockResolvedValue({
+      Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Wrestler A' },
+    });
+    mockScanAll.mockResolvedValue([
+      makeMatch({ resultSource: 'manual', winners: ['p1'], losers: ['p2'] }),
+      makeMatch({ resultSource: 'simulation', winners: ['p2'], losers: ['p1'] }),
+    ]);
+
+    const result = await handler(makeEvent(), ctx, cb);
+
+    expect(result!.statusCode).toBe(200);
+    const body = JSON.parse(result!.body);
+    expect(body.overall).toMatchObject({ wins: 1, losses: 0, draws: 0, matchesPlayed: 1 });
+    expect(body.byMatchType.singles).toMatchObject({ wins: 1, losses: 0, matchesPlayed: 1 });
+    expect(body.simulated).toMatchObject({ wins: 0, losses: 1, draws: 0, matchesPlayed: 1 });
   });
 
   it('returns empty stats when player has no matches', async () => {

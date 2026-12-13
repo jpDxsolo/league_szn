@@ -29,6 +29,16 @@ describe('dynamoExportAllData', () => {
     expect(Object.keys(data).sort()).toEqual([...EXPORT_DATASET_KEYS].sort());
   });
 
+  it('exports the inventory table (SHOP-01)', async () => {
+    mockScanAll.mockImplementation(async ({ TableName }: { TableName: string }) => (
+      TableName === 'table-INVENTORY' ? [{ playerId: 'p1', itemId: 'i1' }] : []
+    ));
+
+    const data = await dynamoExportAllData();
+
+    expect(data.inventory).toEqual([{ playerId: 'p1', itemId: 'i1' }]);
+  });
+
   it('leaves out a table it cannot read and exports the rest', async () => {
     mockScanAll.mockImplementation(async ({ TableName }: { TableName: string }) => {
       if (TableName === 'table-MATCHES') throw new Error('denied');
@@ -73,6 +83,18 @@ describe('dynamoClearAllData', () => {
 
     expect(Object.keys(results).sort()).toEqual([...EXPORT_DATASET_KEYS].sort());
     expect(mockScanAll.mock.calls.every(([params]) => typeof params.TableName === 'string')).toBe(true);
+  });
+
+  it('clears the inventory table by playerId and itemId (SHOP-01)', async () => {
+    mockScanAll.mockImplementation(async ({ TableName }: { TableName: string }) => (
+      TableName === 'table-INVENTORY' ? [{ playerId: 'p1', itemId: 'i1' }] : []
+    ));
+
+    const results = await dynamoClearAllData();
+
+    expect(results.inventory).toEqual({ deleted: 1, errors: 0 });
+    const inventoryDeletes = mockDelete.mock.calls.filter(([p]) => p.TableName === 'table-INVENTORY');
+    expect(inventoryDeletes.map(([p]) => p.Key)).toEqual([{ playerId: 'p1', itemId: 'i1' }]);
   });
 
   it('escapes key names so reserved words like `date` work, and deletes the items', async () => {

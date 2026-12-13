@@ -16,6 +16,7 @@ import type {
   Division,
   Wrestler,
 } from '../../types';
+import { MAX_NICKNAME_LENGTH } from '../../types';
 import {
   buildWrestlerOptionGroups,
   type WrestlerSlotOptions,
@@ -77,6 +78,12 @@ function initialSlotValue(
   return isNeedsWrestler(wrestlerName) ? '' : NAME_ONLY_SLOT;
 }
 
+// TODO NICK-05: swap for formatWrestlerName from utils/playerName
+function formatWrestlerName(wrestler: string, nickname?: string): string {
+  const trimmed = nickname?.trim();
+  return trimmed ? `"${trimmed}" ${wrestler}` : wrestler;
+}
+
 export default function ManagePlayers() {
   const { t } = useTranslation();
   const { features } = useSiteConfig();
@@ -104,6 +111,8 @@ export default function ManagePlayers() {
     name: '',
     currentWrestlerId: '',
     alternateWrestlerId: '',
+    nickname: '',
+    alternateNickname: '',
     imageUrl: '',
     divisionId: '',
     psnId: '',
@@ -274,6 +283,8 @@ export default function ManagePlayers() {
     name: '',
     currentWrestlerId: '',
     alternateWrestlerId: '',
+    nickname: '',
+    alternateNickname: '',
     imageUrl: '',
     divisionId: '',
     psnId: '',
@@ -322,6 +333,13 @@ export default function ManagePlayers() {
           ...((imageUrl ?? '') !== (editingPlayer.imageUrl ?? '') ? { imageUrl: imageUrl ?? '' } : {}),
           divisionId: formData.divisionId || '',
           ...(formData.psnId.trim() !== (editingPlayer.psnId ?? '') ? { psnId: formData.psnId.trim() } : {}),
+          // Nicknames only go out when changed; an empty string clears one.
+          ...(formData.nickname.trim() !== (editingPlayer.nickname ?? '')
+            ? { nickname: formData.nickname.trim() }
+            : {}),
+          ...(formData.alternateNickname.trim() !== (editingPlayer.alternateNickname ?? '')
+            ? { alternateNickname: formData.alternateNickname.trim() }
+            : {}),
           alignment: formData.alignment || '',
           // Public reads leave this flag out when the session has lapsed, so the
           // form can start on a false it never read. Only a change goes out.
@@ -374,6 +392,8 @@ export default function ManagePlayers() {
       name: player.name,
       currentWrestlerId: initialSlotValue(player.currentWrestlerId, player.currentWrestler, wrestlers),
       alternateWrestlerId: initialSlotValue(player.alternateWrestlerId, player.alternateWrestler, wrestlers),
+      nickname: player.nickname || '',
+      alternateNickname: player.alternateNickname || '',
       imageUrl: player.imageUrl || '',
       divisionId: player.divisionId || '',
       psnId: player.psnId || '',
@@ -440,6 +460,51 @@ export default function ManagePlayers() {
       <option value={initialValue}>
         {t('adminRoster.players.keptWrestler', { defaultValue: '{{name}} (custom name)', name: wrestlerName })}
       </option>
+    );
+  };
+
+  /** The wrestler name a slot will show, for the nickname preview. */
+  const slotWrestlerName = (slotValue: string, storedName: string | null | undefined) => {
+    if (!slotValue) return '';
+    if (slotValue === NAME_ONLY_SLOT) return isNeedsWrestler(storedName) ? '' : storedName ?? '';
+    return wrestlers.find((wrestler) => wrestler.wrestlerId === slotValue)?.name ?? '';
+  };
+
+  const renderNicknameField = (
+    slot: 'nickname' | 'alternateNickname',
+    label: string,
+    wrestlerName: string,
+  ) => {
+    const value = formData[slot];
+    return (
+      <div className="ar-field">
+        <label className="ar-field__label" htmlFor={slot}>{label}</label>
+        <input
+          className="ar-input"
+          type="text"
+          id={slot}
+          value={value}
+          onChange={(e) => setFormData({ ...formData, [slot]: e.target.value })}
+          maxLength={MAX_NICKNAME_LENGTH}
+          placeholder={t('adminRoster.players.nicknamePlaceholder', 'e.g. The Great One')}
+          aria-describedby={`${slot}-counter`}
+        />
+        <p className="ar-hint" id={`${slot}-counter`}>
+          {t('adminRoster.players.nicknameCounter', {
+            defaultValue: '{{count}} / {{max}}',
+            count: value.length,
+            max: MAX_NICKNAME_LENGTH,
+          })}
+        </p>
+        {wrestlerName && (
+          <p className="ar-hint" aria-live="polite">
+            {t('adminRoster.players.nicknamePreview', {
+              defaultValue: 'Shown as: {{name}}',
+              name: formatWrestlerName(wrestlerName, value),
+            })}
+          </p>
+        )}
+      </div>
     );
   };
 
@@ -702,6 +767,18 @@ export default function ManagePlayers() {
                 {renderWrestlerOptions(alternateWrestlerOptions)}
               </select>
             </div>
+
+            {/* NICK-03: nicknames are set on an existing player only. */}
+            {editingPlayer && renderNicknameField(
+              'nickname',
+              t('adminRoster.players.nicknameLabel', 'Nickname'),
+              slotWrestlerName(formData.currentWrestlerId, editingPlayer.currentWrestler),
+            )}
+            {editingPlayer && renderNicknameField(
+              'alternateNickname',
+              t('adminRoster.players.alternateNicknameLabel', 'Alternate Nickname'),
+              slotWrestlerName(formData.alternateWrestlerId, editingPlayer.alternateWrestler),
+            )}
 
             <div className="ar-field">
               <label className="ar-field__label" htmlFor="division">{t('adminRoster.players.division', 'Division')}</label>

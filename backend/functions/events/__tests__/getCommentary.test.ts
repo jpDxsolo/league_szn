@@ -275,4 +275,33 @@ describe('getCommentary', () => {
     expect(body.matches).toHaveLength(1);
     expect(body.matches[0]).toMatchObject({ matchId: 'empty', participants: [], headToHead: [] });
   });
+
+  it('bills each wrestler with the nickname of the slot they were booked as (NICK-04)', async () => {
+    const a = await player('A', { nickname: 'The Viper' });
+    const b = await player('B', { alternateWrestler: 'Alt-B', alternateNickname: 'The Other' });
+    await cardMatch('m1', [a, b], {
+      slots: [
+        { slotId: 's1', position: 1, playerId: a },
+        { slotId: 's2', position: 2, playerId: b, wrestlerNameSnapshot: 'Alt-B' },
+      ],
+    });
+    const eventId = await eventWith([{ matchId: 'm1', position: 1, designation: 'opener' }]);
+
+    const { body } = await call(eventId);
+    const [pa, pb] = body.matches[0].participants;
+
+    expect(pa.wrestlerName).toBe('"The Viper" W-A');
+    expect(pb.wrestlerName).toBe('"The Other" Alt-B');
+  });
+
+  it('bills a player with no wrestler yet by their own name, with no nickname (NICK-04)', async () => {
+    const a = await player('A');
+    const b = await player('B', { currentWrestler: 'Needs Wrestler', nickname: 'Unused' });
+    await cardMatch('m1', [a, b]);
+    const eventId = await eventWith([{ matchId: 'm1', position: 1, designation: 'opener' }]);
+
+    const { body } = await call(eventId);
+
+    expect(body.matches[0].participants[1].wrestlerName).toBe('B');
+  });
 });

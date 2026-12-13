@@ -14,10 +14,16 @@ import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 import type { Player, Wrestler, WrestlerMove, WrestlerOverall } from '../../types';
-import { MAX_BIO_LENGTH } from '../../types';
+import { MAX_BIO_LENGTH, MAX_NICKNAME_LENGTH } from '../../types';
 import MovesetEditor from './MovesetEditor';
 
 type Alignment = '' | 'face' | 'heel' | 'neutral';
+
+// TODO NICK-05: swap for formatWrestlerName from utils/playerName
+function formatWrestlerName(wrestler: string, nickname?: string): string {
+  const trimmed = nickname?.trim();
+  return trimmed ? `"${trimmed}" ${wrestler}` : wrestler;
+}
 
 interface ProfileEditFormProps {
   player: Player;
@@ -49,6 +55,8 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
     alternateWrestlerId: player.alternateWrestlerId || '',
     currentWrestler: needsWrestler ? '' : player.currentWrestler,
     alternateWrestler: player.alternateWrestler || '',
+    nickname: player.nickname || '',
+    alternateNickname: player.alternateNickname || '',
     imageUrl: player.imageUrl || '',
     psnId: player.psnId || '',
     alignment: (player.alignment || '') as Alignment,
@@ -199,6 +207,12 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
         updates.alternateWrestlerId = formData.alternateWrestlerId || '';
       }
 
+      // Nicknames go only when changed; an empty string clears one server-side.
+      const nickname = formData.nickname.trim();
+      if (nickname !== (player.nickname ?? '')) updates.nickname = nickname;
+      const alternateNickname = formData.alternateNickname.trim();
+      if (alternateNickname !== (player.alternateNickname ?? '')) updates.alternateNickname = alternateNickname;
+
       if (imageUrl) updates.imageUrl = imageUrl;
       if (formData.psnId.trim()) updates.psnId = formData.psnId.trim();
       updates.alignment = formData.alignment || '';
@@ -231,6 +245,44 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
     { value: 'heel', label: t('profile.mobile.heel') },
   ];
 
+  const rosterName = (wrestlerId: string) =>
+    wrestlers.find((wrestler) => wrestler.wrestlerId === wrestlerId)?.name ?? '';
+  const currentWrestlerName = textWrestlerEntry ? formData.currentWrestler.trim() : rosterName(formData.currentWrestlerId);
+  const alternateWrestlerName = textWrestlerEntry
+    ? formData.alternateWrestler.trim()
+    : rosterName(formData.alternateWrestlerId);
+
+  const renderNicknameField = (
+    slot: 'nickname' | 'alternateNickname',
+    label: string,
+    wrestlerName: string,
+  ) => {
+    const id = slot === 'nickname' ? 'profile-nickname' : 'profile-alternate-nickname';
+    const value = formData[slot];
+    return (
+      <div className="me-field">
+        <label htmlFor={id}>{label}</label>
+        <input
+          type="text"
+          id={id}
+          value={value}
+          onChange={(e) => setFormData({ ...formData, [slot]: e.target.value })}
+          maxLength={MAX_NICKNAME_LENGTH}
+          placeholder={t('me.profile.nicknamePlaceholder')}
+          aria-describedby={`${id}-counter`}
+        />
+        <p className="me-hint" id={`${id}-counter`}>
+          {t('me.profile.nicknameCounter', { count: value.length, max: MAX_NICKNAME_LENGTH })}
+        </p>
+        {wrestlerName && (
+          <p className="me-hint" aria-live="polite">
+            {t('me.profile.nicknamePreview', { name: formatWrestlerName(wrestlerName, value) })}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   const rosterEmpty = wrestlers.length === 0;
   const busy = submitting || uploading;
   let saveLabel = t('me.profile.save');
@@ -260,6 +312,7 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
                   <p className="me-hint" id="profile-wrestler-hint">{t('me.setup.wrestlerHint')}</p>
                 )}
               </div>
+              {renderNicknameField('nickname', t('me.profile.nickname'), currentWrestlerName)}
 
               <div className="me-field">
                 <label htmlFor="profile-alternate-wrestler-name">{t('profile.alternateWrestler')}</label>
@@ -272,6 +325,7 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
                   placeholder={t('me.profile.optional')}
                 />
               </div>
+              {renderNicknameField('alternateNickname', t('me.profile.alternateNickname'), alternateWrestlerName)}
             </>
           ) : (
             <>
@@ -290,6 +344,7 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
                   {renderWrestlerOptions(currentWrestlerOptions)}
                 </select>
               </div>
+              {renderNicknameField('nickname', t('me.profile.nickname'), currentWrestlerName)}
 
               <div className="me-field">
                 <label htmlFor="profile-alternate-wrestler">{t('profile.alternateWrestler')}</label>
@@ -303,6 +358,7 @@ export default function ProfileEditForm({ player, overall, onCancel, onSaved }: 
                   {renderWrestlerOptions(alternateWrestlerOptions)}
                 </select>
               </div>
+              {renderNicknameField('alternateNickname', t('me.profile.alternateNickname'), alternateWrestlerName)}
             </>
           )}
 

@@ -12,7 +12,11 @@ export const handler: APIGatewayProxyHandler = async (event) => {
   try {
     const { sub } = getAuthContext(event);
 
-    const { roster: { players }, season: { seasons, standings: seasonStandings }, competition: { matches } } = getRepositories();
+    const {
+      roster: { players },
+      season: { seasons, standings: seasonStandings },
+      inventory,
+    } = getRepositories();
 
     const player = await players.findByUserId(sub);
 
@@ -22,10 +26,11 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     const playerId = player.playerId;
 
-    const [allSeasons, playerStandings, completedMatches] = await Promise.all([
+    const [allSeasons, playerStandings, unusedInventoryCount] = await Promise.all([
       seasons.list(),
       seasonStandings.listByPlayer(playerId),
-      matches.listByStatus('completed'),
+      // SHOP-02: for the inventory badge in the nav.
+      inventory.countUnused(playerId),
     ]);
 
     // Build a map of standings by seasonId
@@ -43,14 +48,15 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         wins: standing ? (standing.wins || 0) : 0,
         losses: standing ? (standing.losses || 0) : 0,
         draws: standing ? (standing.draws || 0) : 0,
-        breakdown: buildSeasonBreakdown(playerId, season.seasonId as string, standing, completedMatches),
+        breakdown: buildSeasonBreakdown(standing),
       };
     });
 
     return success({
       ...toOwnPlayer(player),
       seasonRecords,
-      recordBreakdown: buildRecordBreakdown(player, completedMatches),
+      recordBreakdown: buildRecordBreakdown(player),
+      unusedInventoryCount,
     });
   } catch (err) {
     console.error('Error fetching player profile:', err);

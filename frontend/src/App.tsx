@@ -82,6 +82,7 @@ const TagTeamDetail = lazy(() => import('./components/tagTeams/TagTeamDetail'));
 const MyTagTeam = lazy(() => import('./components/tagTeams/MyTagTeam'));
 // ECO-14
 const Shop = lazy(() => import('./components/economy/Shop'));
+const Inventory = lazy(() => import('./components/economy/Inventory'));
 const RivalryHub = lazy(() => import('./components/rivalries/RivalryHub'));
 const RivalryDetail = lazy(() => import('./components/rivalries/RivalryDetail'));
 const RequestRivalry = lazy(() => import('./components/rivalries/RequestRivalry'));
@@ -353,6 +354,14 @@ function AppLayout() {
               <FeatureRoute feature="economy">
                 <ProtectedRoute requiredRole="Wrestler">
                   <Shop />
+                </ProtectedRoute>
+              </FeatureRoute>
+            } />
+            {/* SHOP-05: the player's inventory - feature-gated */}
+            <Route path="/inventory" element={
+              <FeatureRoute feature="economy">
+                <ProtectedRoute requiredRole="Wrestler">
+                  <Inventory />
                 </ProtectedRoute>
               </FeatureRoute>
             } />

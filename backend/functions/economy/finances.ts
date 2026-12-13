@@ -46,13 +46,15 @@ export interface LedgerFeedResult {
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const isCalendarDate = (value: string): boolean => {
+/** True for a real UTC calendar date written YYYY-MM-DD. */
+export const isCalendarDate = (value: string): boolean => {
   if (!DATE_PATTERN.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00.000Z`);
   return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
 };
 
-const nextDay = (value: string): string => {
+/** The day after a YYYY-MM-DD date: turns an inclusive `to` into an exclusive bound. */
+export const nextDay = (value: string): string => {
   const date = new Date(`${value}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0, 10);

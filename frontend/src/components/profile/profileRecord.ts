@@ -22,8 +22,21 @@ export interface SeasonRecord extends WinLossRecord {
   breakdown?: RecordBreakdown;
 }
 
+/** SREC-01: results settled by the official sim, kept apart from the record. Missing means 0. */
+export interface SimRecordFields {
+  simWins?: number;
+  simLosses?: number;
+  simDraws?: number;
+}
+
 export function formatRecord({ wins, losses, draws }: WinLossRecord): string {
   return `${wins}-${losses}-${draws}`;
+}
+
+/** The sim W-L-D, or null when the player has no sim results to show. */
+export function getSimRecord({ simWins, simLosses, simDraws }: SimRecordFields): WinLossRecord | null {
+  const simRecord = { wins: simWins ?? 0, losses: simLosses ?? 0, draws: simDraws ?? 0 };
+  return simRecord.wins + simRecord.losses + simRecord.draws > 0 ? simRecord : null;
 }
 
 /** A dash with no matches played, the same as Standings and faction pages. */

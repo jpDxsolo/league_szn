@@ -5,6 +5,7 @@
 import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { getAuthContext } from '../../lib/auth';
 import { createNotification, createNotifications, type NotificationType } from '../../lib/notifications';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { isOfferExpired } from '../../lib/policies/contracts';
 import { getRepositories, ConcurrencyError, type Contract, type Player } from '../../lib/repositories';
 import { conflict, forbidden, notFound } from '../../lib/response';
@@ -55,8 +56,12 @@ export function contractLabel(contract: Pick<Contract, 'type'>): string {
   return `${CONTRACT_TYPE_LABELS[contract.type]} contract`;
 }
 
-export function playerLabel(player: Pick<Player, 'name' | 'currentWrestler'>): string {
-  return player.currentWrestler?.trim() || player.name;
+/**
+ * How a contract notice names the player: their wrestler with the nickname
+ * (NICK-04), or their own name while they are on the Needs Wrestler placeholder.
+ */
+export function playerLabel(player: Pick<Player, 'name' | 'currentWrestler' | 'nickname'>): string {
+  return wrestlerDisplayName(player).trim() || player.name;
 }
 
 /** One notification to the player's account. A player without an account gets none. */

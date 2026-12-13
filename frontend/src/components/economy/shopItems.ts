@@ -2,9 +2,10 @@
  * Shop rules the UI checks before a request (ECO-14). The server checks the
  * same rules again (ECO-08, ECO-09); these only grey items out with a reason.
  */
+import type { TFunction } from 'i18next';
 import type { Match } from '../../types';
-import type { ShopItemKey } from '../../services/api/economy.api';
-import type { PlayerEffect, ShopRefusalCode } from '../../services/api/shop.api';
+import type { CatalogItem, ShopItemKey } from '../../services/api/economy.api';
+import type { PlayerEffect, PurchasableItem, ShopRefusalCode } from '../../services/api/shop.api';
 
 /**
  * Items listed as "coming soon" that can't be bought yet. Empty since ECO-10
@@ -70,6 +71,65 @@ export function shopBlockReason(item: ShopItemKey, context: ShopContext): ShopBl
       return context.hasPendingRequest ? 'requestPending' : null;
     default:
       return null;
+  }
+}
+
+/** Why an inventory item can't be used right now (SHOP-05). */
+export type InventoryUseBlockReason =
+  | 'shieldActive'
+  | 'noActiveInjury'
+  | 'injuryTooShort'
+  | 'staminaFull'
+  | 'noScheduledMatch';
+
+export interface InventoryUseContext {
+  effects: readonly PlayerEffect[];
+  /** Weeks left on the active injury; null with no injury. */
+  injuryWeeksLeft: number | null;
+  stamina: number;
+  maxStamina: number;
+  /** Scheduled matches the player is in and has not boosted yet. */
+  boostableMatchCount: number;
+}
+
+/**
+ * Why the item can't be used now, or null when it can. Mirrors the "at use"
+ * checks in `backend/lib/economy/effects.ts`; the server checks them again.
+ */
+export function inventoryUseBlockReason(item: PurchasableItem, context: InventoryUseContext): InventoryUseBlockReason | null {
+  switch (item) {
+    case 'injuryShield':
+      return hasActiveShield(context.effects) ? 'shieldActive' : null;
+    case 'rehab':
+      if (context.injuryWeeksLeft === null || context.injuryWeeksLeft <= 0) return 'noActiveInjury';
+      return context.injuryWeeksLeft < REHAB_MIN_WEEKS_LEFT ? 'injuryTooShort' : null;
+    case 'staminaTopUp':
+      return context.stamina >= context.maxStamina ? 'staminaFull' : null;
+    case 'simInterference':
+      return context.boostableMatchCount === 0 ? 'noScheduledMatch' : null;
+    default:
+      return null;
+  }
+}
+
+/** The effect line for each item, with its numbers from the shop settings. */
+export function itemEffectText(item: CatalogItem, t: TFunction): string {
+  switch (item.key) {
+    case 'injuryShield':
+      return t('economyShop.items.injuryShield.effect', {
+        percent: Math.round(('chanceReduction' in item ? item.chanceReduction : 0) * 100),
+        count: 'matches' in item ? item.matches : 0,
+      });
+    case 'rehab':
+      return t('economyShop.items.rehab.effect', { count: 'weeksOff' in item ? item.weeksOff : 0 });
+    case 'staminaTopUp':
+      return t('economyShop.items.staminaTopUp.effect', { amount: 'amount' in item ? item.amount : 0 });
+    case 'simInterference':
+      return t('economyShop.items.simInterference.effect', { boost: 'ratingBoost' in item ? item.ratingBoost : 0 });
+    case 'gmInterference':
+      return t('economyShop.items.gmInterference.effect');
+    default:
+      return '';
   }
 }
 

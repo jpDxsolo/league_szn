@@ -175,6 +175,26 @@ describe('accept and decline', () => {
     ]);
   });
 
+  it('names the wrestler with their nickname in the staff notice (NICK-04)', async () => {
+    await repos.roster.players.update(playerId, { nickname: 'The Great One' });
+    const first = await makeOffer();
+
+    expect((await act('accept', first.contractId, PLAYER)).statusCode).toBe(200);
+    expect(mockCreateNotifications).toHaveBeenCalledWith(expect.arrayContaining([
+      expect.objectContaining({ message: '"The Great One" The Rock accepted a match contract offer.' }),
+    ]));
+  });
+
+  it('names a player with no wrestler yet by their own name in the staff notice (NICK-04)', async () => {
+    await repos.roster.players.update(playerId, { currentWrestler: 'Needs Wrestler', nickname: 'Unused' });
+    const first = await makeOffer();
+
+    expect((await act('decline', first.contractId, PLAYER)).statusCode).toBe(200);
+    expect(mockCreateNotifications).toHaveBeenCalledWith(expect.arrayContaining([
+      expect.objectContaining({ message: 'Rock declined a match contract offer.' }),
+    ]));
+  });
+
   it('answers 409 to a second accept while a contract is active', async () => {
     const first = await makeOffer();
     expect((await act('accept', first.contractId, PLAYER)).statusCode).toBe(200);

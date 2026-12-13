@@ -71,6 +71,8 @@ interface DashboardMatch {
   userHasRated: boolean;
   /** This user's rating for the match, or null if unrated / unauthenticated (RIV-24). */
   userRating: number | null;
+  /** How the result was settled, so the UI can badge sim results (SREC-03). Absent on legacy rows. */
+  resultSource?: 'manual' | 'simulation';
 }
 
 interface DashboardSeason {
@@ -268,6 +270,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     // Recent results: the latest completed matches by match date, however old.
     // Older rows have no updatedAt, so it only breaks ties within a date.
+    // Sim results stay in this list and carry `resultSource` for a badge.
     const completedMatches = matchList.filter(
       (m) =>
         m.status === 'completed' &&
@@ -360,6 +363,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         ...(sideTagTeams && { sideTagTeams }),
         userHasRated: userRatingForMatch !== undefined,
         userRating: userRatingForMatch ?? null,
+        ...(m.resultSource && { resultSource: m.resultSource }),
       };
     });
 
@@ -386,6 +390,8 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     const totalMatches = matchList.filter(
       (m) => m.status === 'completed'
     ).length;
+    // Most wins counts official results only (SREC-03). The stored `wins`
+    // counters already exclude sims, which go to `simWins` (SREC-01).
     let mostWinsPlayer: { name: string; wins: number } | undefined;
     if (activeSeason) {
       const standings = await seasonStandings.listBySeason(activeSeason.seasonId);

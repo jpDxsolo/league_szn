@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { LEDGER_ENTRY_KINDS, type LedgerEntryKind } from '../../services/api/contracts.api';
 import {
   financesApi,
@@ -8,6 +9,7 @@ import {
   type PlayerBalanceRow,
 } from '../../services/api/finances.api';
 import { formatInstant } from '../../utils/dateUtils';
+import { daysSinceLastMatch, isInactive } from '../../utils/playerActivity';
 import { economyErrorMessage } from '../economy/economyErrors';
 import { KIND_LABELS } from '../economy/ledgerKinds';
 import PlayerBonusModal from '../economy/PlayerBonusModal';
@@ -26,6 +28,9 @@ import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
 import AdminNotice from './AdminNotice';
+import InventoryTab from './finances/InventoryTab';
+import { ledgerNoteLabel } from './finances/ledgerNote';
+import PlayerFinanceDrawer from './finances/PlayerFinanceDrawer';
 import './adminContent.css';
 import './adminRoster.css';
 import './ManageFinances.css';
@@ -46,7 +51,7 @@ const KIND_TONES: Partial<Record<LedgerEntryKind, BadgeTone>> = {
   gmAdjust: 'warning',
 };
 
-type FinancesTab = 'balances' | 'payouts';
+type FinancesTab = 'balances' | 'payouts' | 'inventory';
 
 interface FeedFilters {
   type: string;
@@ -83,6 +88,8 @@ export default function ManageFinances() {
   const [balancesError, setBalancesError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showDeactivated, setShowDeactivated] = useState(false);
+  const [showInactive, setShowInactive] = useState(false);
+  const [balancesLoadedAt, setBalancesLoadedAt] = useState(0);
 
   // Feed
   const [filters, setFilters] = useState<FeedFilters>(EMPTY_FILTERS);
@@ -95,11 +102,26 @@ export default function ManageFinances() {
   const [bonusPlayer, setBonusPlayer] = useState<PlayerBalanceRow | null>(null);
   const [finesPlayer, setFinesPlayer] = useState<PlayerBalanceRow | null>(null);
 
+  // FINP-02: `?player=<id>` opens that player's drawer, so links can deep-link to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const drawerPlayerId = searchParams.get('player');
+  const openDrawer = (playerId: string) => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    next.set('player', playerId);
+    return next;
+  });
+  const closeDrawer = () => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    next.delete('player');
+    return next;
+  });
+
   const loadBalances = useCallback(async (signal?: AbortSignal) => {
     try {
       const result = await financesApi.getBalances(signal);
       if (signal?.aborted) return;
       setBalances(result);
+      setBalancesLoadedAt(Date.now());
       setBalancesError(null);
     } catch (err) {
       if (!signal?.aborted) setBalancesError(economyErrorMessage(err, t, t('admin.finances.balancesFailed')));
@@ -166,14 +188,27 @@ export default function ManageFinances() {
   };
 
   const players = useMemo(() => balances?.players ?? [], [balances]);
+  const now = balancesLoadedAt;
+  const hiddenInactive = useMemo(
+    () => players.filter((player) => (showDeactivated || !player.deactivated) && isInactive(player, now)).length,
+    [players, showDeactivated, now],
+  );
   const visiblePlayers = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return players
       .filter((player) => showDeactivated || !player.deactivated)
+      // A search looks through everyone, inactive or not.
+      .filter((player) => needle || showInactive || !isInactive(player, now))
       .filter((player) => !needle
         || player.name.toLowerCase().includes(needle)
         || player.currentWrestler.toLowerCase().includes(needle));
-  }, [players, search, showDeactivated]);
+  }, [players, search, showDeactivated, showInactive, now]);
+  const lastMatchLabel = (player: PlayerBalanceRow) => {
+    const days = daysSinceLastMatch(player, now);
+    if (days === null) return t('admin.finances.lastMatchNever');
+    if (days === 0) return t('admin.finances.lastMatchToday');
+    return t('admin.finances.lastMatch', { count: days });
+  };
 
   const inDebt = players.filter((player) => player.balance < 0).length;
   const feedTotals = useMemo(() => feed.reduce(
@@ -193,6 +228,7 @@ export default function ManageFinances() {
           <span className="ar-stack">
             <span className="ar-strong">{player.name}</span>
             <span className="ar-sub">{player.currentWrestler}</span>
+            <span className="ar-sub">{lastMatchLabel(player)}</span>
           </span>
           {player.deactivated && <Badge>{t('admin.finances.deactivated')}</Badge>}
         </span>
@@ -216,9 +252,9 @@ export default function ManageFinances() {
       align: 'end',
       render: (player) => (
         <div className="ar-row-actions">
-          <Button variant="secondary" size="sm" onClick={() => showHistory(player)}>{t('admin.finances.history')}</Button>
-          <Button variant="ghost" size="sm" onClick={() => setBonusPlayer(player)}>{t('economyBonus.open')}</Button>
-          <Button variant="ghost" size="sm" onClick={() => setFinesPlayer(player)}>{t('economyFines.open')}</Button>
+          <Button variant="secondary" size="sm" onClick={(event) => { event.stopPropagation(); showHistory(player); }}>{t('admin.finances.history')}</Button>
+          <Button variant="ghost" size="sm" onClick={(event) => { event.stopPropagation(); setBonusPlayer(player); }}>{t('economyBonus.open')}</Button>
+          <Button variant="ghost" size="sm" onClick={(event) => { event.stopPropagation(); setFinesPlayer(player); }}>{t('economyFines.open')}</Button>
         </div>
       ),
     },
@@ -262,7 +298,7 @@ export default function ManageFinances() {
     {
       key: 'note',
       header: t('admin.finances.columns.note'),
-      render: (entry) => <span className="finances__note">{entry.note ?? ''}</span>,
+      render: (entry) => <span className="finances__note">{ledgerNoteLabel(entry.note, t)}</span>,
       hideOnMobile: true,
     },
   ];
@@ -276,7 +312,13 @@ export default function ManageFinances() {
     { value: '', label: t('admin.finances.filters.allPlayers') },
     ...[...players]
       .sort((first, second) => first.name.localeCompare(second.name))
-      .map((player) => ({ value: player.playerId, label: player.name })),
+      .map((player) => ({ player, inactive: isInactive(player, now) }))
+      .sort((first, second) => Number(first.inactive) - Number(second.inactive))
+      .map(({ player, inactive }) => ({
+        value: player.playerId,
+        label: player.name,
+        group: inactive ? t('admin.finances.filters.inactivePlayers') : t('admin.finances.filters.activePlayers'),
+      })),
   ];
   const filtered = filters.type !== '' || filters.playerId !== '' || filters.from !== '' || filters.to !== '';
   const setFilter = (key: keyof FeedFilters) => (value: string) => setFilters((current) => ({ ...current, [key]: value }));
@@ -318,6 +360,14 @@ export default function ManageFinances() {
             />
             {t('admin.finances.showDeactivated')}
           </label>
+          <label className="ar-check">
+            <input
+              type="checkbox"
+              checked={showInactive}
+              onChange={(event) => setShowInactive(event.target.checked)}
+            />
+            {t('admin.finances.showInactive', { count: hiddenInactive })}
+          </label>
         </div>
       </div>
       <DataTable
@@ -326,6 +376,8 @@ export default function ManageFinances() {
         columns={balanceColumns}
         rows={visiblePlayers}
         rowKey={(player) => player.playerId}
+        onRowClick={(player) => openDrawer(player.playerId)}
+        rowLabel={(player) => t('admin.finances.drawer.open', { name: player.name })}
         empty={<EmptyState title={t('admin.finances.noPlayers')} />}
       />
     </div>
@@ -417,6 +469,7 @@ export default function ManageFinances() {
         items={[
           { value: 'balances', label: t('admin.finances.tabs.balances'), content: balancesContent },
           { value: 'payouts', label: t('admin.finances.tabs.payouts'), content: payoutsContent },
+          { value: 'inventory', label: t('admin.finances.tabs.inventory'), content: <InventoryTab players={players} /> },
         ]}
       />
 
@@ -429,6 +482,16 @@ export default function ManageFinances() {
         player={finesPlayer ? { playerId: finesPlayer.playerId, name: finesPlayer.name } : null}
         onClose={() => setFinesPlayer(null)}
         onChanged={refreshAll}
+      />
+      <PlayerFinanceDrawer
+        playerId={drawerPlayerId}
+        player={drawerPlayerId ? players.find((player) => player.playerId === drawerPlayerId) : undefined}
+        onClose={closeDrawer}
+        onShowHistory={(playerId) => {
+          setFilters({ ...EMPTY_FILTERS, playerId });
+          setTab('payouts');
+          closeDrawer();
+        }}
       />
     </div>
   );
