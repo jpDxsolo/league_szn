@@ -26,26 +26,22 @@ export function injuryWeeksLeft(returnsAt: string | undefined, now: Date = new D
   return Math.ceil(msLeft / WEEK_MS);
 }
 
+/**
+ * Why an item can't be bought right now. Only money, stock and a pending GM
+ * request stop a purchase (SHOP-02): items wait in the inventory, so whether
+ * one can do something yet is checked when it is used (inventoryUseBlockReason).
+ */
 export type ShopBlockReason =
   | 'comingSoon'
   | 'inDebt'
   | 'insufficientFunds'
-  | 'shieldActive'
-  | 'noActiveInjury'
-  | 'injuryTooShort'
-  | 'noScheduledMatch'
   | 'requestPending';
 
 export interface ShopContext {
   balance: number;
   price: number;
-  effects: readonly PlayerEffect[];
-  /** Scheduled matches the player is in and has not boosted yet. */
-  boostableMatchCount: number;
   /** The player already waits on a GM interference request. */
   hasPendingRequest: boolean;
-  /** Weeks left on the active injury; null with no injury. */
-  injuryWeeksLeft: number | null;
   pendingItems?: ReadonlySet<ShopItemKey>;
 }
 
@@ -59,19 +55,8 @@ export function shopBlockReason(item: ShopItemKey, context: ShopContext): ShopBl
   if (pending.has(item)) return 'comingSoon';
   if (context.balance < 0) return 'inDebt';
   if (context.price > context.balance) return 'insufficientFunds';
-  switch (item) {
-    case 'injuryShield':
-      return hasActiveShield(context.effects) ? 'shieldActive' : null;
-    case 'rehab':
-      if (context.injuryWeeksLeft === null || context.injuryWeeksLeft <= 0) return 'noActiveInjury';
-      return context.injuryWeeksLeft < REHAB_MIN_WEEKS_LEFT ? 'injuryTooShort' : null;
-    case 'simInterference':
-      return context.boostableMatchCount === 0 ? 'noScheduledMatch' : null;
-    case 'gmInterference':
-      return context.hasPendingRequest ? 'requestPending' : null;
-    default:
-      return null;
-  }
+  if (item === 'gmInterference' && context.hasPendingRequest) return 'requestPending';
+  return null;
 }
 
 /** Why an inventory item can't be used right now (SHOP-05). */

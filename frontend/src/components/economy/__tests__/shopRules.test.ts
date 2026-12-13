@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import type { Match } from '../../../types';
-import type { PlayerEffect } from '../../../services/api/shop.api';
 import { boostableMatches, formatMoney, injuryWeeksLeft, shopBlockReason, type ShopContext } from '../shopItems';
 import { activeNoShow, canMarkNoShow } from '../noShowRules';
 import { splitFines } from '../economyDisplay';
@@ -10,21 +9,9 @@ const NONE = new Set<never>();
 const context = (overrides: Partial<ShopContext> = {}): ShopContext => ({
   balance: 1000,
   price: 100,
-  effects: [],
-  boostableMatchCount: 1,
   hasPendingRequest: false,
-  injuryWeeksLeft: null,
   pendingItems: NONE,
   ...overrides,
-});
-
-const shield = (matchesLeft: number): PlayerEffect => ({
-  kind: 'injuryShield',
-  effectId: 'e1',
-  purchasedAt: '2026-11-01T00:00:00Z',
-  purchaseKey: 'k',
-  reduction: 0.5,
-  matchesLeft,
 });
 
 const match = (overrides: Partial<Match>): Match => ({
@@ -45,7 +32,7 @@ describe('shopBlockReason', () => {
     expect(shopBlockReason('injuryShield', context({ pendingItems: undefined }))).toBeNull();
     expect(shopBlockReason('staminaTopUp', context({ pendingItems: undefined }))).toBeNull();
     expect(shopBlockReason('simInterference', context({ pendingItems: undefined }))).toBeNull();
-    expect(shopBlockReason('rehab', context({ pendingItems: undefined, injuryWeeksLeft: 3 }))).toBeNull();
+    expect(shopBlockReason('rehab', context({ pendingItems: undefined }))).toBeNull();
   });
 
   it('still lists an item in the pending set as coming soon', () => {
@@ -62,17 +49,16 @@ describe('shopBlockReason', () => {
     expect(shopBlockReason('staminaTopUp', context({ balance: 100 }))).toBeNull();
   });
 
-  it('allows one active shield at a time', () => {
-    expect(shopBlockReason('injuryShield', context({ effects: [shield(2)] }))).toBe('shieldActive');
-    expect(shopBlockReason('injuryShield', context({ effects: [shield(0)] }))).toBeNull();
+  it('sells items to hold: no injury, match or free shield slot needed to buy (SHOP-02)', () => {
+    // These are checked when the item is used from the inventory instead.
+    for (const item of ['rehab', 'simInterference', 'injuryShield', 'staminaTopUp'] as const) {
+      expect(shopBlockReason(item, context())).toBeNull();
+    }
   });
 
-  it('needs an injury for rehab, a match for a boost and no open GM request', () => {
-    expect(shopBlockReason('rehab', context())).toBe('noActiveInjury');
-    expect(shopBlockReason('rehab', context({ injuryWeeksLeft: 3 }))).toBeNull();
-    expect(shopBlockReason('rehab', context({ injuryWeeksLeft: 1 }))).toBe('injuryTooShort');
-    expect(shopBlockReason('simInterference', context({ boostableMatchCount: 0 }))).toBe('noScheduledMatch');
+  it('allows one open GM interference request at a time', () => {
     expect(shopBlockReason('gmInterference', context({ hasPendingRequest: true }))).toBe('requestPending');
+    expect(shopBlockReason('gmInterference', context())).toBeNull();
   });
 });
 

@@ -4855,7 +4855,7 @@
     "confirmTitle": "Buy {{item}}?",
     "confirmBuy": "Pay {{price}}",
     "pickMatch": "Match",
-    "simRefundHint": "If the GM records this match by hand instead of simulating it, you get your money back.",
+    "simRefundHint": "You pick the match when you use it from your inventory. If the GM then records that match by hand instead of simulating it, the item goes back into your inventory.",
     "price": "Price",
     "balanceAfter": "Balance after",
     "items": {
@@ -4886,10 +4886,6 @@
       "comingSoon": "Takes effect once injuries and the match sim launch.",
       "inDebt": "In debt: the shop is locked until your balance is back to zero.",
       "insufficientFunds": "You don't have enough money for this.",
-      "shieldActive": "You already have an active injury shield.",
-      "noActiveInjury": "Needs an active injury.",
-      "injuryTooShort": "Needs at least 2 weeks left on your injury.",
-      "noScheduledMatch": "Needs a scheduled match you haven't boosted yet.",
       "requestPending": "You already have a request waiting on the GM."
     },
     "refusals": {

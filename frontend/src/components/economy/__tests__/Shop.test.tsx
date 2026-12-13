@@ -122,14 +122,14 @@ describe('Shop', () => {
     expect(within(card('Stamina top-up')).getByRole('button', { name: 'Buy Stamina top-up' })).toBeEnabled();
   });
 
-  it('shows the missing injury and the missing match as reasons', async () => {
+  it('sells rehab and a sim boost to hold, with no injury and no scheduled match', async () => {
     setup({ balance: 2000, matches: [] });
     renderShop();
 
     await screen.findByRole('list', { name: 'Shop items' });
-    expect(within(card('Rehab')).getByText('Needs an active injury.')).toBeInTheDocument();
-    expect(within(card('Rehab')).getByRole('button', { name: 'Buy Rehab' })).toBeDisabled();
-    expect(within(card('Sim interference')).getByText('Needs a scheduled match you haven\'t boosted yet.')).toBeInTheDocument();
+    expect(within(card('Rehab')).getByRole('button', { name: 'Buy Rehab' })).toBeEnabled();
+    expect(within(card('Sim interference')).getByRole('button', { name: 'Buy Sim interference' })).toBeEnabled();
+    expect(within(card('Injury shield')).getByRole('button', { name: 'Buy Injury shield' })).toBeEnabled();
   });
 
   it('locks the whole shop while the player is in debt', async () => {
@@ -211,17 +211,18 @@ describe('Shop', () => {
     expect(screen.getByRole('link', { name: 'Open inventory' })).toHaveAttribute('href', '/inventory');
   });
 
-  it('buys a sim boost for the picked scheduled match', async () => {
+  it('buys a sim boost without a match: the match is picked when it is used', async () => {
     const user = userEvent.setup();
     mockShopApi.purchase.mockResolvedValue({ item: 'simInterference', balance: 1750, alreadyApplied: false });
     renderShop();
 
     await user.click(await screen.findByRole('button', { name: 'Buy Sim interference' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buy Sim interference?' });
-    expect(within(dialog).getByRole('combobox', { name: 'Match' })).toHaveTextContent('vs Rival');
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/You pick the match when you use it from your inventory\./)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Pay $250' }));
 
-    expect(mockShopApi.purchase).toHaveBeenCalledWith({ item: 'simInterference', target: 'm1' });
+    expect(mockShopApi.purchase).toHaveBeenCalledWith({ item: 'simInterference', requestId: expect.any(String) });
   });
 
   it('shows a refusal by its code', async () => {

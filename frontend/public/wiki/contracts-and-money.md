@@ -70,9 +70,11 @@ Prices are set by the GMs, and an item only shows up if the GMs have put it in t
 | **Sim interference** | Boosts your rating in one of your scheduled matches when it's simulated. One per match. |
 | **GM interference** | Pay the GM and ask for anything you like. See below. |
 
-Every item works now. The injury shield, rehab and stamina top-up do their job while the GMs have stamina and injuries switched on; see [Stamina and Injuries](stamina-and-injuries) for how they fit in. Rehab needs an injury with at least two weeks left, and you can only have one injury shield active at a time.
+Everything except GM interference goes into your **Inventory** when you buy it, and stays there until you use it. You can stock up ahead of time: buy rehab before you're hurt, or a sim boost before you're booked. The menu shows how many unused items you have.
 
-Your purchases are private. Nobody else will see that you bought sim interference for a match. If a GM records that match by hand instead of simulating it, or the match is deleted, you get your money back.
+Open your Inventory and press **Use** when you want an item to work. It only lets you use an item that can do something right now: rehab needs an injury with at least two weeks left, a stamina top-up needs stamina below full, a new injury shield waits until your current one runs out, and sim interference needs a scheduled match you haven't boosted yet, which you pick when you use it. The injury shield, rehab and stamina top-up work while the GMs have stamina and injuries switched on; see [Stamina and Injuries](stamina-and-injuries) for how they fit in.
+
+Your purchases are private. Nobody else will see that you boosted a match. If a GM records a boosted match by hand instead of simulating it, or the match is deleted, the sim interference goes back into your inventory unused.
 
 ## GM interference: a gamble
 

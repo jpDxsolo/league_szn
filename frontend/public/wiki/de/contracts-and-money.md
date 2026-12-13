@@ -70,9 +70,11 @@ Die Preise legen die GMs fest, und ein Artikel taucht nur auf, wenn die GMs ihn 
 | **Sim-Eingriff** | Verbessert deine Wertung in einem deiner angesetzten Matches, wenn es simuliert wird. Einer pro Match. |
 | **GM-Eingriff** | Bezahl den GM und wünsch dir, was du willst. Mehr dazu unten. |
 
-Alle Artikel funktionieren jetzt. Verletzungsschutz, Reha und Ausdauer-Auffüllung wirken, solange die GMs Ausdauer und Verletzungen eingeschaltet haben; wie das zusammenspielt, steht unter [Ausdauer und Verletzungen](stamina-and-injuries). Für Reha muss deine Verletzung noch mindestens zwei Wochen dauern, und du kannst immer nur einen aktiven Verletzungsschutz haben.
+Alles außer dem GM-Eingriff landet beim Kauf in deinem **Inventar** und bleibt dort, bis du es benutzt. Du kannst dich also im Voraus eindecken: Reha kaufen, bevor du verletzt bist, oder einen Sim-Eingriff, bevor du gebucht bist. Das Menü zeigt, wie viele unbenutzte Artikel du hast.
 
-Deine Käufe sind privat. Niemand sonst sieht, dass du einen Sim-Eingriff für ein Match gekauft hast. Trägt ein GM das Ergebnis dieses Matches von Hand ein, statt es zu simulieren, oder wird das Match gelöscht, bekommst du dein Geld zurück.
+Öffne dein Inventar und drück **Benutzen**, wenn ein Artikel wirken soll. Das geht nur, wenn er gerade etwas bewirken kann: Für Reha muss deine Verletzung noch mindestens zwei Wochen dauern, eine Ausdauer-Auffüllung braucht Ausdauer unter dem Maximum, ein neuer Verletzungsschutz wartet, bis dein aktueller abgelaufen ist, und ein Sim-Eingriff braucht ein angesetztes Match, für das du noch keinen hast; das Match wählst du beim Benutzen. Verletzungsschutz, Reha und Ausdauer-Auffüllung wirken, solange die GMs Ausdauer und Verletzungen eingeschaltet haben; wie das zusammenspielt, steht unter [Ausdauer und Verletzungen](stamina-and-injuries).
+
+Deine Käufe sind privat. Niemand sonst sieht, dass du ein Match verstärkt hast. Trägt ein GM ein verstärktes Match von Hand ein, statt es zu simulieren, oder wird das Match gelöscht, kommt der Sim-Eingriff unbenutzt zurück in dein Inventar.
 
 ## GM-Eingriff: ein Glücksspiel
 
