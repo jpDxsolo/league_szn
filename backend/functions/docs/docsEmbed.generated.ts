@@ -1664,27 +1664,54 @@ components:
       required: [item]
       properties:
         item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
-        target: { type: string, description: 'simInterference only: the matchId' }
-        requestId: { type: string, maxLength: 100, description: 'Optional; resending the same id never charges twice (not used for simInterference, which allows one per match)' }
+        target: { type: string, deprecated: true, description: 'Ignored since SHOP-02 (sim interference picks its match when used); still accepted from older clients' }
+        requestId: { type: string, maxLength: 100, description: 'Optional; resending the same id never charges twice' }
     ShopPurchaseResult:
       type: object
-      required: [item, entry, balance, alreadyApplied]
+      required: [balance, item, unusedCount, entry, alreadyApplied]
       properties:
-        item: { type: string }
-        entry: { $ref: '#/components/schemas/LedgerEntry' }
         balance: { type: integer }
-        effect: { $ref: '#/components/schemas/PlayerEffect' }
-        simBoost:
-          allOf:
-            - { $ref: '#/components/schemas/SimBoost' }
-            - type: object
-              properties:
-                matchId: { type: string }
-        alreadyApplied: { type: boolean }
-        # ECO-10
-        used:
-          type: boolean
-          description: rehab and staminaTopUp only. True once the effect was applied (it is then gone from \`effects\`); false while a rehab waits for an active injury.
+        item: { $ref: '#/components/schemas/InventoryItem' }
+        unusedCount: { type: integer, description: 'Items the player now has waiting to be used' }
+        entry: { $ref: '#/components/schemas/LedgerEntry' }
+        alreadyApplied: { type: boolean, description: 'True when this requestId was already bought; nothing new was charged' }
+
+    # SHOP-02
+    InventoryItem:
+      type: object
+      required: [playerId, itemId, item, status, purchasedAt, purchaseKey, price]
+      properties:
+        playerId: { type: string }
+        itemId: { type: string }
+        item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
+        status: { type: string, enum: [unused, applied, refunded] }
+        purchasedAt: { type: string, format: date-time }
+        purchaseKey: { type: string, description: Idempotency key of the purchase ledger entry }
+        price: { type: integer, description: What was charged, at purchase time }
+        appliedAt: { type: string, format: date-time }
+        appliedTarget: { type: string, description: The match it was used on, for items used on a match }
+        outcome: { type: object, description: 'What using it did, keyed by \`item\`' }
+        refundedAt: { type: string, format: date-time }
+    MyInventory:
+      type: object
+      required: [unused, applied, activeEffects]
+      properties:
+        unused: { type: array, items: { $ref: '#/components/schemas/InventoryItem' } }
+        applied: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/InventoryItem' } }
+        activeEffects:
+          type: object
+          required: [injuryShields, simBoosts]
+          properties:
+            injuryShields: { type: array, items: { $ref: '#/components/schemas/PlayerEffect' } }
+            simBoosts:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/SimBoost' }
+                  - type: object
+                    properties:
+                      matchId: { type: string }
+                      matchDate: { type: string, format: date-time }
 
     # ECO-09
     GmInterferenceInput:
@@ -2518,20 +2545,13 @@ paths:
       summary: Buy a shop item for yourself
       description: >-
         Wrestler (the caller's own player). Needs the economy feature. Charges
-        the price as a \`purchase\` ledger entry and stores the effect in the same
-        transaction: injuryShield, rehab and staminaTopUp go on the player's
-        \`effects\`; simInterference goes on the match's \`simBoosts\` (a scheduled
-        match the buyer is in, one per player). A boost is refunded when the
-        result is recorded by hand or the scheduled match is deleted. Refusals
-        are 409 with a \`code\`: ITEM_DISABLED, IN_DEBT, INSUFFICIENT_FUNDS,
-        SHIELD_ACTIVE, NO_ACTIVE_INJURY, INJURY_TOO_SHORT, MATCH_NOT_SCHEDULED,
-        NOT_IN_MATCH, BOOST_ALREADY_BOUGHT. GM interference is not sold here.
-        Rehab and staminaTopUp apply right after the purchase: rehab moves the
-        active injury's return earlier by \`weeksOff\` league weeks (never less
-        than one week from its start) and logs a \`rehab\` change; staminaTopUp
-        adds stamina up to the maximum. The injury shield cuts the injury
-        chance of the buyer's next matches, and sim interference raises the
-        buyer's rating by \`boost\`% in the official sim, which uses it.
+        the price as a \`purchase\` ledger entry and adds an \`unused\` item to the
+        player's inventory in the same transaction (SHOP-02). Nothing is
+        applied at purchase: stamina, injury and matches do not change until
+        the player uses the item. Sim interference is bought without a match;
+        it picks one when used. Refusals cover only money and stock and are
+        409 with a \`code\`: ITEM_DISABLED, IN_DEBT, INSUFFICIENT_FUNDS. GM
+        interference is not sold here.
       security: [{ BearerAuth: [] }]
       requestBody:
         required: true
@@ -2549,10 +2569,30 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ShopPurchaseResult' }
-        '400': { description: 'Unknown item, missing or unexpected target, bad requestId', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: 'Unknown item or bad requestId', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Not a Wrestler, or the economy feature is off', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: 'No player profile for the caller, or the match does not exist', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'Refused (see \`code\`), or the balance or match changed while buying', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'No player profile for the caller', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Refused (see \`code\`), the balance changed while buying, or a resent requestId was bought before the inventory existed', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  # SHOP-02
+  /inventory/me:
+    get:
+      tags: [Site Config]
+      summary: Get my inventory
+      description: >-
+        Wrestler (the caller's own player). Unused items (newest purchase
+        first), the latest 50 applied items (newest use first), and what is
+        running now: injury shields with matches left and the player's sim
+        boosts on scheduled matches (soonest first).
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: The caller's inventory
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyInventory' }
+        '403': { description: 'Not a Wrestler', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'No player profile for the caller', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ECO-09
   /shop/gm-interference:
@@ -2660,7 +2700,7 @@ paths:
       summary: Get my profile
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: 'Player profile with \`seasonRecords\` and \`recordBreakdown\`. \`recordBreakdown\`, and \`breakdown\` on each season record, split the record into \`standard\` (the stored official record the standings use), \`simulated\` (the stored sim record: results settled by the official match sim) and \`combined\` (the two added together), each \`{ wins, losses, draws }\`' }
+        '200': { description: 'Player profile with \`seasonRecords\`, \`recordBreakdown\` and \`unusedInventoryCount\` (items waiting in the inventory, SHOP-02). \`recordBreakdown\`, and \`breakdown\` on each season record, split the record into \`standard\` (the stored official record the standings use), \`simulated\` (the stored sim record: results settled by the official match sim) and \`combined\` (the two added together), each \`{ wins, losses, draws }\`' }
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     put:
       tags: [Profile]
