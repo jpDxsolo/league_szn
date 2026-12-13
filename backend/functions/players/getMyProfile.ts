@@ -12,7 +12,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
   try {
     const { sub } = getAuthContext(event);
 
-    const { roster: { players }, season: { seasons, standings: seasonStandings }, competition: { matches } } = getRepositories();
+    const {
+      roster: { players },
+      season: { seasons, standings: seasonStandings },
+      competition: { matches },
+      inventory,
+    } = getRepositories();
 
     const player = await players.findByUserId(sub);
 
@@ -22,10 +27,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     const playerId = player.playerId;
 
-    const [allSeasons, playerStandings, completedMatches] = await Promise.all([
+    const [allSeasons, playerStandings, completedMatches, unusedInventoryCount] = await Promise.all([
       seasons.list(),
       seasonStandings.listByPlayer(playerId),
       matches.listByStatus('completed'),
+      // SHOP-02: for the inventory badge in the nav.
+      inventory.countUnused(playerId),
     ]);
 
     // Build a map of standings by seasonId
@@ -51,6 +58,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       ...toOwnPlayer(player),
       seasonRecords,
       recordBreakdown: buildRecordBreakdown(player, completedMatches),
+      unusedInventoryCount,
     });
   } catch (err) {
     console.error('Error fetching player profile:', err);
