@@ -12,7 +12,7 @@ Die [Tabelle](standings) wird nach **Ligapunkten** sortiert. Jedes Ergebnis brin
 
 Das gilt für jede Art von Match. Ein Sieg im Fatal 4-Way bringt 3 Punkte, genau wie ein Sieg im Einzel. In einem Tag-Team-Match bekommt jeder auf der siegreichen Seite 3 Punkte. Bei einem Unentschieden bekommt jeder im Match 1 Punkt.
 
-**Simulierte Matches zählen nicht.** Entscheiden die GMs ein Match mit der Match-Simulation, landet das Ergebnis in deiner separaten Sim-Bilanz, nicht in deiner offiziellen. Es bringt keine Ligapunkte, ändert weder Form noch Serie und zählt nicht für die Herausforderer-Ranglisten. Deine Sim-Bilanz steht auf deinem Profil und in der Tabelle unter deiner offiziellen Bilanz, als „Sim S-N-U“. Ein simuliertes Match kostet trotzdem Ausdauer, wird trotzdem bezahlt und entscheidet trotzdem über Titel und Turnierbäume.
+**Simulierte Matches zählen nicht.** Entscheiden die GMs ein Match mit der Match-Simulation, landet das Ergebnis in deiner separaten Sim-Bilanz, nicht in deiner offiziellen. Es bringt keine Ligapunkte, ändert weder Form noch Serie und zählt nicht für die Herausforderer-Ranglisten. Deine Sim-Bilanz steht auf deinem Profil und in der Tabelle unter deiner offiziellen Bilanz, als „Sim S-N-U“. Ein simuliertes Match kostet trotzdem Ausdauer, wird trotzdem bezahlt und bringt Turnierbäume trotzdem voran. Titelmatches werden immer gespielt, nie simuliert.
 
 ## Bonuspunkte
 

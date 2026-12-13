@@ -12,7 +12,7 @@ The [Standings](standings) table is ranked by **league points**. Every result ea
 
 It's the same in every kind of match. Winning a Fatal 4-Way is worth 3 points, just like a singles win. In a tag team match, everyone on the winning side gets 3 points. On a draw, everyone in the match gets 1.
 
-**Simulated matches don't count.** When the GMs settle a match with the match sim, the result goes on your separate sim record, not your official one. It earns no league points, doesn't touch your form or streak, and doesn't count toward contender rankings. Your sim record shows under your official record on your profile and in the standings as "Sim W-L-D". A simulated match still costs stamina, still pays you, and still decides titles and tournament brackets.
+**Simulated matches don't count.** When the GMs settle a match with the match sim, the result goes on your separate sim record, not your official one. It earns no league points, doesn't touch your form or streak, and doesn't count toward contender rankings. Your sim record shows under your official record on your profile and in the standings as "Sim W-L-D". A simulated match still costs stamina, still pays you, and still moves tournament brackets on. Title matches are always played, never simulated.
 
 ## Bonus points
 
