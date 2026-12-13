@@ -296,6 +296,10 @@
     "profile": "Mein Profil",
     "myVideos": "Meine Videos",
     "shop": "Shop",
+    "inventory": "Inventar",
+    "badges": {
+      "unusedInventory": "{{count}} unbenutzt"
+    },
     "groups": {
       "core": "Liga",
       "league": "Liga",
@@ -4734,7 +4738,13 @@
     "comingSoon": "Bald verfügbar",
     "buy": "Kaufen",
     "buyItem": "{{item}} kaufen",
-    "bought": "{{item}} gekauft. Dein Kontostand ist jetzt {{balance}}.",
+    "boughtTitle": "{{item}} gekauft",
+    "boughtBody": "{{item}} liegt jetzt in deinem Inventar. Benutze es, wann immer du bereit bist.",
+    "newBalance": "Neuer Kontostand",
+    "goToInventory": "Zum Inventar",
+    "keepShopping": "Weiter einkaufen",
+    "inventoryHint": "Gekaufte Artikel landen in deinem Inventar.",
+    "inventoryLink": "Inventar öffnen",
     "buyFailed": "Der Kauf hat nicht geklappt. Versuch es noch einmal.",
     "matchOption": "{{date}} gegen {{opponents}}",
     "confirmTitle": "{{item}} kaufen?",

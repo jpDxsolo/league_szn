@@ -1,0 +1,17 @@
+/* SHOP-06: the notification bell's pill, sitting inline after a nav label. */
+.nav-count-badge {
+  display: inline-block;
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: normal;
+  text-align: center;
+  color: var(--color-on-accent);
+  background-color: var(--color-pink);
+  border-radius: var(--radius-pill);
+}

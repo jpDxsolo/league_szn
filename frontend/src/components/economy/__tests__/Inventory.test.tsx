@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from '../../../i18n';
 import type { EconomyCatalog } from '../../../services/api/economy.api';
@@ -34,7 +34,11 @@ vi.mock('../../../services/api', async () => {
   };
 });
 
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ profile: null }) }));
+
 import Inventory from '../Inventory';
+import NavCountBadge from '../../shell/NavCountBadge';
+import { setInventoryCount } from '../../../hooks/useInventoryCount';
 import { ApiError } from '../../../services/api/apiClient';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -116,6 +120,7 @@ describe('Inventory', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
     vi.clearAllMocks();
+    setInventoryCount(0);
     mockEconomyApi.getCatalog.mockResolvedValue(catalog);
     mockMatchesApi.getAll.mockResolvedValue([scheduled]);
     mockPlayersApi.getDirectory.mockResolvedValue([
@@ -288,6 +293,23 @@ describe('Inventory', () => {
     const active = screen.getByRole('list', { name: 'Active now' });
     expect(within(active).getByText('3 matches left, 50% lower injury chance')).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Nothing waiting to be used.' })).toBeInTheDocument();
+  });
+
+  it('brings the nav badge down after a use, and hides it at 0', async () => {
+    const user = userEvent.setup();
+    const outcome: PurchaseOutcome = { item: 'injuryShield', matchesLeft: 3, reduction: 0.5 };
+    mockProfileApi.getMyProfile.mockResolvedValue({ playerId: 'me', name: 'Me', effects: [], stamina: 55, unusedInventoryCount: 1 });
+    mockInventoryApi.getMine.mockResolvedValue(inventory({ unused: [unusedItem('injuryShield')] }));
+    mockInventoryApi.apply.mockResolvedValue({ item: appliedItem('injuryShield', outcome), outcome });
+    render(<><Inventory /><NavCountBadge badgeKey="unusedInventory" /></>);
+
+    expect(await screen.findByTestId('nav-count-badge')).toHaveTextContent('1');
+    await user.click(screen.getByRole('button', { name: 'Use Injury shield' }));
+    mockProfileApi.getMyProfile.mockResolvedValue({ playerId: 'me', name: 'Me', effects: [], stamina: 55, unusedInventoryCount: 0 });
+    await user.click(within(await screen.findByRole('dialog', { name: 'Use Injury shield?' })).getByRole('button', { name: 'Use it' }));
+
+    await screen.findByRole('dialog', { name: 'Injury shield used' });
+    await waitFor(() => expect(screen.queryByTestId('nav-count-badge')).not.toBeInTheDocument());
   });
 
   it('shows sim boosts on upcoming matches under Active now', async () => {

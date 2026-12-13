@@ -21,6 +21,7 @@ import PageHeader from '../ui/PageHeader';
 import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
 import { activeInjury } from '../injuries/injuryDisplay';
+import { setInventoryCount } from '../../hooks/useInventoryCount';
 import ApplyResultModal from './ApplyResultModal';
 import { economyErrorMessage } from './economyErrors';
 import InventoryItemCard from './InventoryItemCard';
@@ -73,6 +74,8 @@ export default function Inventory() {
       ]);
       if (signal?.aborted) return;
       const own = profile as typeof profile & OwnEconomyFields;
+      // SHOP-06: this load also runs after a use, so the nav badge comes down with it.
+      setInventoryCount(own.unusedInventoryCount);
       const maxStamina = condition?.maxStamina ?? DEFAULT_MAX_STAMINA;
       setData({
         inventory,
