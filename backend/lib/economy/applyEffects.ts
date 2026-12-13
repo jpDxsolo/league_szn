@@ -233,7 +233,10 @@ type UsePlan =
   | { matchNotFound: true }
   | { stage: (tx: UnitOfWork) => void; outcome: PurchaseOutcome; appliedTarget?: string };
 
-const ITEM_ALREADY_USED: ApplyRefusal = { code: 'ITEM_ALREADY_USED', message: 'This item was already used' };
+const ITEM_ALREADY_USED: ApplyRefusal = {
+  code: 'ITEM_ALREADY_USED',
+  message: 'This item was already used or refunded',
+};
 
 /**
  * Uses one of the player's inventory items now (`POST /inventory/{itemId}/apply`):
