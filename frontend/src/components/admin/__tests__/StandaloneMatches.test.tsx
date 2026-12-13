@@ -32,6 +32,12 @@ vi.mock('../../../services/api', () => ({
 }));
 vi.mock('../../events/MatchResultForm', () => ({ default: () => <div>result form</div> }));
 vi.mock('../../events/MatchEditForm', () => ({ default: () => <div>edit form</div> }));
+// NICK-05: shows the billed names the page passes to the sim panel.
+vi.mock('../../sim/SimMatchActions', () => ({
+  default: ({ match: simMatch, nameOf }: { match: { participants: string[] }; nameOf: (playerId: string) => string }) => (
+    <div data-testid="sim-names">{simMatch.participants.map(nameOf).join(' | ')}</div>
+  ),
+}));
 
 import StandaloneMatches from '../StandaloneMatches';
 
@@ -114,6 +120,42 @@ describe('StandaloneMatches', () => {
     await user.click(await screen.findByRole('button', { name: 'Record Result' }));
 
     expect(screen.getByText('result form')).toBeInTheDocument();
+  });
+
+  describe('billed names (NICK-05)', () => {
+    const openSim = async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'sim.actions.simulate' }));
+      return screen.getByTestId('sim-names');
+    };
+
+    it('bills a player with a nickname by it', async () => {
+      mocks.getPlayers.mockResolvedValue([{ ...players[0], nickname: 'Main Event' }, players[1]]);
+
+      expect(await openSim()).toHaveTextContent('"Main Event" Jey Uso |');
+    });
+
+    it('bills the alternate wrestler with its nickname when the slot chose it', async () => {
+      mocks.getMatches.mockResolvedValue([{
+        ...match,
+        slots: [{ slotId: 's1', position: 0, playerId: 'p1', wrestlerChoice: 'alternate' }],
+      }]);
+      mocks.getPlayers.mockResolvedValue([
+        { ...players[0], nickname: 'Main Event', alternateWrestler: 'Jimmy Uso', alternateNickname: 'Usos' },
+        players[1],
+      ]);
+
+      expect(await openSim()).toHaveTextContent('"Usos" Jimmy Uso |');
+    });
+
+    it('bills a player with no wrestler by their own name', async () => {
+      mocks.getPlayers.mockResolvedValue([players[0], { ...players[1], nickname: 'Rookie' }]);
+
+      const names = await openSim();
+      expect(names).toHaveTextContent('Jey Uso | Newbie');
+      expect(names).not.toHaveTextContent('Rookie');
+    });
   });
 
   it('warns about championship matches before deleting', async () => {

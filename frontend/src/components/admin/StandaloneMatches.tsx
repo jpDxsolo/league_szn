@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { matchesApi, playersApi, eventsApi, tagTeamsApi, stipulationsApi } from '../../services/api';
 import { formatCalendarDate } from '../../utils/dateUtils';
 import { describeSide, sideLabel } from '../../utils/matchDisplay';
+import { matchWrestlerSlot, wrestlerDisplayName } from '../../utils/playerName';
 import type { Match, Player, Stipulation } from '../../types';
 import type { LeagueEvent } from '../../types/event';
 import type { TagTeam } from '../../types/tagTeam';
@@ -104,10 +105,11 @@ export default function StandaloneMatches() {
     return player ? player.name : t('common.unknown');
   };
 
-  const getBilledName = (playerId: string): string => {
+  // NICK-05: the billed name, with the nickname of the wrestler the player brought.
+  const billedNameFor = (match: Match) => (playerId: string): string => {
     const player = players.find(p => p.playerId === playerId);
     if (!player) return t('common.unknown');
-    return player.currentWrestler || player.name;
+    return wrestlerDisplayName(player, matchWrestlerSlot(match, playerId));
   };
 
   const formatMatchPreview = (match: Match): string => {
@@ -211,7 +213,7 @@ export default function StandaloneMatches() {
                       {match.tournamentId && <Badge tone="violet">{t('adminRoster.standalone.tournament', 'Tournament')}</Badge>}
                     </span>
                     {features.injuries && (
-                      <InjuredParticipantsBanner injuredParticipants={match.injuredParticipants} nameOf={getBilledName} />
+                      <InjuredParticipantsBanner injuredParticipants={match.injuredParticipants} nameOf={billedNameFor(match)} />
                     )}
                   </div>
                   <div className="ar-row-actions">
@@ -281,7 +283,7 @@ export default function StandaloneMatches() {
                 )}
                 {simulatingMatchId === match.matchId && (
                   <div className="standalone-match__form">
-                    <SimMatchActions match={match} nameOf={getBilledName} onRecorded={handleRefresh} />
+                    <SimMatchActions match={match} nameOf={billedNameFor(match)}onRecorded={handleRefresh} />
                   </div>
                 )}
                 {editingMatchId === match.matchId && (

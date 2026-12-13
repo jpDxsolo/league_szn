@@ -11,9 +11,11 @@ const {
   mockGetAllChampionships,
   mockGetAllStipulations,
   mockGetAllMatchTypes,
+  mockGetPlayerList,
 } = vi.hoisted(() => ({
   mockGetAllMatches: vi.fn(),
   mockGetAllPlayers: vi.fn(),
+  mockGetPlayerList: vi.fn(),
   mockGetAllSeasons: vi.fn(),
   mockGetAllChampionships: vi.fn(),
   mockGetAllStipulations: vi.fn(),
@@ -22,7 +24,7 @@ const {
 
 vi.mock('../../services/api', () => ({
   matchesApi: { getAll: mockGetAllMatches },
-  playersApi: { getDirectory: mockGetAllPlayers },
+  playersApi: { getDirectory: mockGetAllPlayers, getAll: mockGetPlayerList },
   seasonsApi: { getAll: mockGetAllSeasons },
   championshipsApi: { getAll: mockGetAllChampionships },
   stipulationsApi: { getAll: mockGetAllStipulations },
@@ -177,6 +179,53 @@ describe('MatchSearch', () => {
     mockGetAllStipulations.mockResolvedValue(mockStipulations);
     mockGetAllMatchTypes.mockResolvedValue(mockMatchTypes);
     mockGetAllMatches.mockResolvedValue(mockMatches);
+    mockGetPlayerList.mockResolvedValue([]);
+  });
+
+  describe('names (NICK-05)', () => {
+    it('shows a player with a nickname by it', async () => {
+      mockGetPlayerList.mockResolvedValue([{ ...mockPlayers[0], nickname: 'The Champ' }]);
+      renderWithRouter();
+
+      const [nickname] = await screen.findAllByText('"The Champ"');
+      expect(nickname!.closest('.wrestler-name')).toHaveTextContent('"The Champ" John Cena');
+      expect(screen.getAllByRole('button', { name: 'Details: "The Champ" John Cena, The Rock' })).not.toHaveLength(0);
+    });
+
+    it('shows the alternate wrestler with its nickname when the slot chose it', async () => {
+      mockGetPlayerList.mockResolvedValue([
+        { ...mockPlayers[0], nickname: 'The Champ', alternateWrestler: 'Prototype', alternateNickname: 'OVW' },
+      ]);
+      mockGetAllMatches.mockResolvedValue([{
+        ...mockMatches[0],
+        slots: [{ slotId: 's1', position: 0, playerId: 'p1', wrestlerChoice: 'alternate' }],
+      }]);
+      renderWithRouter();
+
+      const nickname = await screen.findByText('"OVW"');
+      expect(nickname.closest('.wrestler-name')).toHaveTextContent('"OVW" Prototype');
+      expect(nickname.closest('.wrestler-name')).toHaveClass('match-winner');
+      expect(screen.queryByText('"The Champ"')).not.toBeInTheDocument();
+    });
+
+    it('shows a player with no wrestler by their own name', async () => {
+      mockGetAllPlayers.mockResolvedValue([
+        mockPlayers[0],
+        { playerId: 'p2', name: 'Dwayne', currentWrestler: null },
+      ]);
+      renderWithRouter();
+
+      expect((await screen.findAllByText('Dwayne')).length).toBeGreaterThan(0);
+      expect(screen.queryByText('The Rock')).not.toBeInTheDocument();
+    });
+
+    it('keeps the directory names when the player list fails', async () => {
+      mockGetPlayerList.mockRejectedValue(new Error('down'));
+      renderWithRouter();
+
+      expect((await screen.findAllByText('John Cena')).length).toBeGreaterThan(0);
+      expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+    });
   });
 
   it('renders loading state initially', () => {

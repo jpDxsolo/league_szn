@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Check, Trophy } from 'lucide-react';
 import { tournamentsApi, playersApi } from '../services/api';
 import type { PlayerDirectoryEntry } from '../services/api/players.api';
-import type { Tournament } from '../types';
+import type { Player, Tournament } from '../types';
+import { nameSourcesById } from '../utils/playerName';
 import Badge from './ui/Badge';
 import type { BadgeTone } from './ui/Badge';
 import Button from './ui/Button';
@@ -13,6 +14,7 @@ import EmptyState from './ui/EmptyState';
 import Modal from './ui/Modal';
 import PageHeader from './ui/PageHeader';
 import Skeleton from './ui/Skeleton';
+import WrestlerName from './ui/WrestlerName';
 import './Tournaments.css';
 
 const STATUS_TONES: Record<Tournament['status'], BadgeTone> = {
@@ -34,6 +36,7 @@ export default function Tournaments() {
   const { t } = useTranslation();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [players, setPlayers] = useState<PlayerDirectoryEntry[]>([]);
+  const [nicknamePlayers, setNicknamePlayers] = useState<Player[]>([]);
   const [selectedTournament, setSelectedTournament] = useState<Tournament | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,13 +49,16 @@ export default function Tournaments() {
       try {
         setLoading(true);
         setError(null);
-        const [tournamentData, playerData] = await Promise.all([
+        const [tournamentData, playerData, nicknameData] = await Promise.all([
           tournamentsApi.getAll(abortController.signal),
           playersApi.getDirectory(abortController.signal),
+          // Only adds nicknames, so the page still loads without it.
+          playersApi.getAll(abortController.signal).catch((): Player[] => []),
         ]);
         if (!abortController.signal.aborted) {
           setTournaments(tournamentData);
           setPlayers(playerData);
+          setNicknamePlayers(nicknameData);
         }
       } catch (err) {
         if (err instanceof Error && err.name !== 'AbortError') {
@@ -69,12 +75,13 @@ export default function Tournaments() {
     return () => abortController.abort();
   }, [reloadKey]);
 
-  const playerNames = useMemo(
-    () => new Map(players.map((player) => [player.playerId, player.name])),
-    [players],
-  );
+  // NICK-05: the directory covers past entrants; the player list adds nicknames.
+  const nameSources = useMemo(() => nameSourcesById(players, nicknamePlayers), [players, nicknamePlayers]);
 
-  const getPlayerName = (playerId: string) => playerNames.get(playerId) ?? t('common.formerMember');
+  const renderPlayerName = (playerId: string) => {
+    const source = nameSources.get(playerId);
+    return source ? <WrestlerName player={source} /> : t('common.formerMember');
+  };
 
   const typeLabel = (tournament: Tournament) =>
     tournament.type === 'single-elimination' ? t('tournaments.singleElimination') : t('tournaments.roundRobin');
@@ -108,7 +115,7 @@ export default function Tournaments() {
           <dl className="tournament-summary">
             <div>
               <dt>{t('tournaments.summaryLeader')}</dt>
-              <dd>{getPlayerName(leader.playerId)}</dd>
+              <dd>{renderPlayerName(leader.playerId)}</dd>
             </div>
             <div>
               <dt>{t('tournaments.summaryPoints')}</dt>
@@ -127,7 +134,7 @@ export default function Tournaments() {
           rowKey={(row) => row.playerId}
           columns={[
             { key: 'rank', header: t('tournaments.table.rank'), render: (row) => row.rank },
-            { key: 'player', header: t('tournaments.table.player'), render: (row) => getPlayerName(row.playerId) },
+            { key: 'player', header: t('tournaments.table.player'), render: (row) => renderPlayerName(row.playerId) },
             { key: 'wins', header: t('tournaments.table.w'), align: 'center', render: (row) => row.wins },
             { key: 'losses', header: t('tournaments.table.l'), align: 'center', render: (row) => row.losses },
             { key: 'draws', header: t('tournaments.table.d'), align: 'center', render: (row) => row.draws },
@@ -145,7 +152,7 @@ export default function Tournaments() {
 
   const renderBracketParticipant = (participant: string | undefined, winner: string | undefined) => (
     <div className={`bracket-participant${participant && winner === participant ? ' bracket-participant--winner' : ''}`}>
-      <span>{participant ? getPlayerName(participant) : t('common.tbd')}</span>
+      <span>{participant ? renderPlayerName(participant) : t('common.tbd')}</span>
       {participant && winner === participant && (
         <Check aria-label={t('tournaments.winner')} size={16} />
       )}
@@ -227,7 +234,7 @@ export default function Tournaments() {
               <p className="tournament-card__winner">
                 <Trophy aria-hidden="true" size={16} />
                 <span className="sr-only">{t('tournaments.winner')}: </span>
-                <span>{getPlayerName(tournament.winner)}</span>
+                <span>{renderPlayerName(tournament.winner)}</span>
               </p>
             )}
             <Button variant="secondary" size="sm" onClick={() => setSelectedTournament(tournament)}>
@@ -258,7 +265,7 @@ export default function Tournaments() {
               <h3>{t('tournaments.participants')}</h3>
               <ul className="tournament-participants">
                 {selectedTournament.participants.map((playerId) => (
-                  <li key={playerId}>{getPlayerName(playerId)}</li>
+                  <li key={playerId}>{renderPlayerName(playerId)}</li>
                 ))}
               </ul>
             </section>

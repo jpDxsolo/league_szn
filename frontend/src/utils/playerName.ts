@@ -63,6 +63,34 @@ export function wrestlerDisplayName(player: WrestlerNameSource, variant: Wrestle
   return formatWrestlerName(name, nickname);
 }
 
+/** A name source that knows which player it belongs to. */
+export interface PlayerNameSource extends WrestlerNameSource {
+  playerId: string;
+}
+
+/**
+ * NICK-05: the public directory covers every player, deleted ones included,
+ * but carries no nicknames; the player list does. Each id gets the full player
+ * when there is one, and the directory entry otherwise.
+ */
+export function nameSourcesById(
+  directory: readonly PlayerNameSource[],
+  players: readonly PlayerNameSource[] = [],
+): Map<string, WrestlerNameSource> {
+  const sources = new Map<string, WrestlerNameSource>(directory.map((entry) => [entry.playerId, entry]));
+  for (const player of players) sources.set(player.playerId, player);
+  return sources;
+}
+
+/** NICK-05: which wrestler a player brought to a match, from their slot's choice. */
+export function matchWrestlerSlot(
+  match: { slots?: readonly { playerId?: string; wrestlerChoice?: 'main' | 'alternate' }[] },
+  playerId: string,
+): WrestlerSlot {
+  const choice = match.slots?.find((slot) => slot.playerId === playerId)?.wrestlerChoice;
+  return choice === 'alternate' ? 'alternate' : 'primary';
+}
+
 function withNickname(wrestler: string, nickname: string | null | undefined): WrestlerNameParts {
   const nick = nickname?.trim();
   return nick ? { nickname: nick, name: wrestler.trim() } : { name: wrestler.trim() };

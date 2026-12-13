@@ -5,6 +5,7 @@ import { championshipsApi, divisionsApi, playersApi } from '../services/api';
 import type { PlayerDirectoryEntry } from '../services/api';
 import { formatMatchDate } from '../utils/dateUtils';
 import { logger } from '../utils/logger';
+import { nameSourcesById, wrestlerDisplayName } from '../utils/playerName';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { type Division, type Championship, type ChampionshipReign, type Player } from '../types';
 import DivisionFilter from './DivisionFilter';
@@ -115,11 +116,14 @@ export default function Championships() {
     return [...result].sort((first, second) => Number(second.isActive !== false) - Number(first.isActive !== false));
   }, [championships, selectedDivision]);
 
-  // Wrestler first, the same name the champion goes by on the home page.
-  const playerNames = useMemo(
-    () => new Map(directory.map((entry) => [entry.playerId, entry.currentWrestler || entry.name])),
-    [directory],
-  );
+  // NICK-05: the shared name rule, with the nickname from the player list.
+  const playerNames = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const [playerId, source] of nameSourcesById(directory, players)) {
+      names.set(playerId, wrestlerDisplayName(source));
+    }
+    return names;
+  }, [directory, players]);
   const playerImages = useMemo(() => new Map(players.map((player) => [player.playerId, player.imageUrl])), [players]);
 
   const getHolderName = (holder: string | string[]) =>

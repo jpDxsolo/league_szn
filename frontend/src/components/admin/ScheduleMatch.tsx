@@ -20,7 +20,7 @@ import { formatCalendarDate } from '../../utils/dateUtils';
 import { isNeedsWrestler } from '../../utils/needsWrestler';
 import { pickablePlayers, tagTeamPickerOptions } from '../../utils/pickablePlayers';
 import { findTagTeamForSide } from '../../utils/tagTeamSides';
-import { nameOrUnnamed } from '../../utils/playerName';
+import { nameOrUnnamed, wrestlerDisplayName } from '../../utils/playerName';
 import SearchableSelect from './SearchableSelect';
 import Button from '../ui/Button';
 import PageHeader from '../ui/PageHeader';
@@ -1009,7 +1009,7 @@ export default function ScheduleMatch() {
                                   <span className="sr-only"> ({statusLabel(status)})</span>
                                 </span>
                                 {!isNeedsWrestler(player.currentWrestler) && (
-                                  <span className="participant-wrestler">{player.currentWrestler}</span>
+                                  <span className="participant-wrestler">{wrestlerDisplayName(player)}</span>
                                 )}
                                 <BookingDisciplineBadge discipline={player.discipline} />
                                 <InjuryPickerTags condition={bookingCondition} playerId={player.playerId} />
@@ -1115,7 +1115,7 @@ export default function ScheduleMatch() {
                           aria-hidden="true"
                         />
                         <span className="selected-participant-text">
-                          {player && !hidden && `${player.currentWrestler} (${displayName(player)})`}
+                          {player && !hidden && `${wrestlerDisplayName(player)} (${displayName(player)})`}
                           {player && hidden && displayName(player)}
                           {!player && playerId}
                         </span>
