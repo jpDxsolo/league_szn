@@ -9,6 +9,7 @@ import { parseBody } from '../../lib/parseBody';
 import { createNotifications, type CreateNotificationParams } from '../../lib/notifications';
 import { firstBookingRefusal } from '../../lib/disciplineGates';
 import { realWrestlerName } from '../../lib/needsWrestler';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { findActiveNameClash, tagTeamNameTaken } from './tagTeamNameConflict';
 
 /** Reason stored on pending requests closed by a GM-created team. */
@@ -61,9 +62,12 @@ function validateBody(body: AdminCreateTagTeamBody): ValidatedBody | string {
   };
 }
 
-/** The name a GM recognises: the wrestler persona, then the player's own name. */
+/**
+ * The name a GM recognises: the wrestler persona with its nickname (NICK-04),
+ * then the player's own name.
+ */
 function displayName(player: Player): string {
-  return realWrestlerName(player.currentWrestler) ?? (player.name?.trim() || player.playerId);
+  return wrestlerDisplayName(player).trim() || player.playerId;
 }
 
 function teamSummary(team: TagTeam): { tagTeamId: string; name: string } {

@@ -146,6 +146,30 @@ describe('getContenders — singles', () => {
 
     expect(result.body).toMatchSnapshot();
   });
+
+  it('names the champion and contenders with their nicknames (NICK-04)', async () => {
+    mockChampionshipsRepo.findById.mockResolvedValue(champ('world', { currentChampion: 'p-champ' }));
+    mockContendersRepo.listByChampionshipRanked.mockResolvedValue([row('world', 'p1', 1)]);
+    servePlayers([
+      player('p-champ', 'Champ Player', 'Roman Reigns', { nickname: 'The Tribal Chief' }),
+      player('p1', 'One', 'Seth Rollins', { nickname: 'The Visionary' }),
+    ]);
+
+    const body = JSON.parse((await call('world')).body);
+
+    expect(body.currentChampion.wrestlerName).toBe('"The Tribal Chief" Roman Reigns');
+    expect(body.contenders[0].wrestlerName).toBe('"The Visionary" Seth Rollins');
+  });
+
+  it('names a champion with no wrestler yet by their own name (NICK-04)', async () => {
+    mockChampionshipsRepo.findById.mockResolvedValue(champ('world', { currentChampion: 'p-champ' }));
+    mockContendersRepo.listByChampionshipRanked.mockResolvedValue([]);
+    servePlayers([player('p-champ', 'Champ Player', 'Needs Wrestler', { nickname: 'Unused' })]);
+
+    const body = JSON.parse((await call('world')).body);
+
+    expect(body.currentChampion.wrestlerName).toBe('Champ Player');
+  });
 });
 
 // ─── Tag titles ─────────────────────────────────────────────────────

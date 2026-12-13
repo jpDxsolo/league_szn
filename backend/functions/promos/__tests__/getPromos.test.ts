@@ -104,6 +104,37 @@ describe('getPromos', () => {
     expect(data[0].playerImageUrl).toBe('img.jpg');
   });
 
+  it('names the author and target wrestlers with their nicknames (NICK-04)', async () => {
+    mockScanAll.mockResolvedValue([
+      { promoId: 'p1', playerId: 'pl1', targetPlayerId: 'pl2', promoType: 'call-out', isHidden: false, createdAt: '2024-01-02T00:00:00Z' },
+    ]);
+    mockGet.mockImplementation(async (params: any) => ({
+      Item: params.Key.playerId === 'pl1'
+        ? { playerId: 'pl1', name: 'John', currentWrestler: 'The Rock', nickname: 'The Great One' }
+        : { playerId: 'pl2', name: 'Steve', currentWrestler: 'Stone Cold', nickname: 'The Rattlesnake' },
+    }));
+
+    const [row] = body(await getPromos(makeEvent(), ctx, cb));
+
+    expect(row.wrestlerName).toBe('"The Great One" The Rock');
+    expect(row.targetWrestlerName).toBe('"The Rattlesnake" Stone Cold');
+  });
+
+  it('names a target with no wrestler yet by their own name, with no nickname (NICK-04)', async () => {
+    mockScanAll.mockResolvedValue([
+      { promoId: 'p1', playerId: 'pl1', targetPlayerId: 'pl2', promoType: 'call-out', isHidden: false, createdAt: '2024-01-02T00:00:00Z' },
+    ]);
+    mockGet.mockImplementation(async (params: any) => ({
+      Item: params.Key.playerId === 'pl1'
+        ? { playerId: 'pl1', name: 'John', currentWrestler: 'The Rock' }
+        : { playerId: 'pl2', name: 'Steve', currentWrestler: 'Needs Wrestler', nickname: 'Unused' },
+    }));
+
+    const [row] = body(await getPromos(makeEvent(), ctx, cb));
+
+    expect(row.targetWrestlerName).toBe('Steve');
+  });
+
   it('filters by playerId when playerId query param is provided', async () => {
     mockQueryAll.mockResolvedValue([
       { promoId: 'p1', playerId: 'pl1', isHidden: false, createdAt: '2024-01-01T00:00:00Z' },

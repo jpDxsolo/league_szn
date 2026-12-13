@@ -1,7 +1,8 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
-import type { TagTeam } from '../../lib/repositories/types';
+import type { Player, TagTeam } from '../../lib/repositories/types';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { createReviewerNameLookup, UNKNOWN_REVIEWER } from '../../lib/reviewerName';
 
 export const handler: APIGatewayProxyHandler = async (event) => {
@@ -32,7 +33,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     }
 
     // Fetch player details
-    const playersMap = new Map<string, { name: string; currentWrestler: string; imageUrl?: string }>();
+    const playersMap = new Map<string, Player>();
     for (const playerId of playerIds) {
       const player = await players.findById(playerId);
       if (player) {
@@ -86,7 +87,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         return {
           ...shared,
           playerName: player?.name || 'Unknown',
-          wrestlerName: player?.currentWrestler || 'Unknown',
+          wrestlerName: (player && wrestlerDisplayName(player)) || 'Unknown',
           playerImageUrl: player?.imageUrl || null,
         };
       })

@@ -136,6 +136,29 @@ describe('getChallenges', () => {
     });
   });
 
+  it('names each wrestler with their nickname (NICK-04)', async () => {
+    mockScanAll.mockResolvedValue([mockChallenge1]);
+    mockGet.mockImplementation(({ Key }: any) => Promise.resolve({
+      Item: Key.playerId === 'p1' ? { ...p1, nickname: 'The Champ' } : p2,
+    }));
+
+    const body = JSON.parse((await getChallenges(makeEvent(), ctx, cb))!.body);
+
+    expect(body[0].challenger.wrestlerName).toBe('"The Champ" Cena');
+    expect(body[0].challenged.wrestlerName).toBe('Rock');
+  });
+
+  it('names a player with no wrestler yet by their own name (NICK-04)', async () => {
+    mockScanAll.mockResolvedValue([mockChallenge1]);
+    mockGet.mockImplementation(({ Key }: any) => Promise.resolve({
+      Item: Key.playerId === 'p1' ? { ...p1, currentWrestler: 'Needs Wrestler', nickname: 'Unused' } : p2,
+    }));
+
+    const body = JSON.parse((await getChallenges(makeEvent(), ctx, cb))!.body);
+
+    expect(body[0].challenger.wrestlerName).toBe('John Cena');
+  });
+
   it('uses Unknown fallback when player is not found during enrichment', async () => {
     mockScanAll.mockResolvedValue([mockChallenge1]);
     mockGet.mockResolvedValue({ Item: undefined });
@@ -232,6 +255,19 @@ describe('getChallenge', () => {
     expect(body.challengeId).toBe('ch1');
     expect(body.challenger.playerName).toBe('John Cena');
     expect(body.challenged.playerName).toBe('The Rock');
+  });
+
+  it('names each wrestler with their nickname, or a player with no wrestler yet by their own name (NICK-04)', async () => {
+    mockGet.mockImplementation(({ TableName, Key }: any) => {
+      if (TableName === 'Challenges') return Promise.resolve({ Item: mockChallenge1 });
+      if (Key.playerId === 'p1') return Promise.resolve({ Item: { ...p1, nickname: 'The Champ' } });
+      return Promise.resolve({ Item: { ...p2, currentWrestler: 'Needs Wrestler', nickname: 'Unused' } });
+    });
+
+    const body = JSON.parse((await getChallenge(makeEvent({ pathParameters: { challengeId: 'ch1' } }), ctx, cb))!.body);
+
+    expect(body.challenger.wrestlerName).toBe('"The Champ" Cena');
+    expect(body.challenged.wrestlerName).toBe('The Rock');
   });
 
   it('returns 400 when challengeId is missing from path', async () => {

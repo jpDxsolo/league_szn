@@ -7,14 +7,14 @@
  * {title}]". Nothing is cancelled; the notice only points GMs at what to
  * rebook. Best effort: it never throws, so it cannot fail its caller.
  */
-import { isNeedsWrestler } from '../needsWrestler';
 import { createNotification } from '../notifications';
+import { wrestlerDisplayName } from '../playerDisplayName';
 import { getRepositories } from '../repositories';
 import type { Championship, Match, Player } from '../repositories/types';
 import { listStaffUserIds } from '../staffUsers';
 
 export interface StaffInjuryNotice {
-  player: Pick<Player, 'playerId' | 'name' | 'currentWrestler'>;
+  player: Pick<Player, 'playerId' | 'name' | 'currentWrestler' | 'nickname'>;
   returnsAt: string;
 }
 
@@ -52,9 +52,6 @@ export function injuryImpact(
       .map((championship) => championship.name),
   };
 }
-
-const displayName = (player: StaffInjuryNotice['player']): string =>
-  isNeedsWrestler(player.currentWrestler) ? player.name : player.currentWrestler;
 
 function formatLeagueDay(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' })
@@ -103,7 +100,7 @@ export async function notifyStaffOfInjuries(
 
     const sends = notices.flatMap(({ player, returnsAt }) => {
       const impact = injuryImpact(player.playerId, returnsAt, scheduled, championships);
-      const message = staffInjuryMessage(displayName(player), returnsAt, impact, timeZone);
+      const message = staffInjuryMessage(wrestlerDisplayName(player), returnsAt, impact, timeZone);
       return staffIds.map((userId) => createNotification({
         userId,
         type: 'injury_staff_notice',

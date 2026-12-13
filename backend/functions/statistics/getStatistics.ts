@@ -6,6 +6,12 @@ import { isOfficialResult } from '../../lib/matchResultSource';
 import type { Match, Player, Championship, ChampionshipHistoryEntry } from '../../lib/repositories';
 import { success, badRequest, serverError } from '../../lib/response';
 import { isPlayerVisible } from '../../lib/needsWrestler';
+import { wrestlerDisplayName } from '../../lib/playerDisplayName';
+
+/** An active-threats holder: "Player (wrestler with nickname)". */
+function holderLabel(player: Player): string {
+  return `${player.name} (${wrestlerDisplayName(player)})`;
+}
 
 function normalizeMatchType(value?: string): string {
   const normalized = (value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -186,7 +192,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         const playerList = players.map((p) => ({
           playerId: p.playerId,
           name: p.name,
-          wrestlerName: p.currentWrestler,
+          wrestlerName: wrestlerDisplayName(p),
         }));
 
         if (!playerId) {
@@ -285,7 +291,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         const playerList = players.map((p) => ({
           playerId: p.playerId,
           name: p.name,
-          wrestlerName: p.currentWrestler,
+          wrestlerName: wrestlerDisplayName(p),
         }));
 
         if (!player1Id || !player2Id) {
@@ -345,7 +351,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         const playerList = players.map((p) => ({
           playerId: p.playerId,
           name: p.name,
-          wrestlerName: p.currentWrestler,
+          wrestlerName: wrestlerDisplayName(p),
         }));
 
         // Compute overall stats for all players
@@ -363,7 +369,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           .map((p, i) => ({
             playerId: p.playerId,
             playerName: p.name,
-            wrestlerName: p.currentWrestler,
+            wrestlerName: wrestlerDisplayName(p),
             value: p.wins,
             rank: i + 1,
           }));
@@ -375,7 +381,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           .map((p, i) => ({
             playerId: p.playerId,
             playerName: p.name,
-            wrestlerName: p.currentWrestler,
+            wrestlerName: wrestlerDisplayName(p),
             value: p.winPercentage,
             rank: i + 1,
           }));
@@ -386,7 +392,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           .map((p, i) => ({
             playerId: p.playerId,
             playerName: p.name,
-            wrestlerName: p.currentWrestler,
+            wrestlerName: wrestlerDisplayName(p),
             value: p.longestWinStreak,
             rank: i + 1,
           }));
@@ -397,13 +403,13 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           .map((p, i) => ({
             playerId: p.playerId,
             playerName: p.name,
-            wrestlerName: p.currentWrestler,
+            wrestlerName: wrestlerDisplayName(p),
             value: p.championshipWins,
             rank: i + 1,
           }));
 
         // Longest reign
-        const playerLongestReign: { playerId: string; name: string; currentWrestler: string; longestReign: number }[] = players.map((p) => {
+        const playerLongestReign: { playerId: string; name: string; wrestlerName: string; longestReign: number }[] = players.map((p) => {
           const reigns = champHistory.filter((h) => {
             const champ = h.champion;
             if (Array.isArray(champ)) return champ.includes(p.playerId);
@@ -421,7 +427,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           return {
             playerId: p.playerId,
             name: p.name,
-            currentWrestler: p.currentWrestler,
+            wrestlerName: wrestlerDisplayName(p),
             longestReign: reignDays.length > 0 ? Math.max(...reignDays) : 0,
           };
         });
@@ -431,7 +437,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           .map((p, i) => ({
             playerId: p.playerId,
             playerName: p.name,
-            wrestlerName: p.currentWrestler,
+            wrestlerName: p.wrestlerName,
             value: p.longestReign,
             rank: i + 1,
           }));
@@ -528,7 +534,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           return {
             recordName: name,
             holderName: player?.name || 'N/A',
-            wrestlerName: player?.currentWrestler || 'N/A',
+            wrestlerName: player ? wrestlerDisplayName(player) : 'N/A',
             value,
             date: new Date().toISOString().split('T')[0],
             description: desc,
@@ -569,9 +575,9 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         if (sortedByWins.length >= 2) {
           activeThreats.push({
             recordName: 'Most Career Wins',
-            currentHolder: `${sortedByWins[0].name} (${sortedByWins[0].currentWrestler})`,
+            currentHolder: holderLabel(sortedByWins[0]),
             currentValue: sortedByWins[0].wins,
-            threatPlayer: `${sortedByWins[1].name} (${sortedByWins[1].currentWrestler})`,
+            threatPlayer: holderLabel(sortedByWins[1]),
             threatValue: sortedByWins[1].wins,
             gapDescription: `${sortedByWins[0].wins - sortedByWins[1].wins} wins behind`,
           });
@@ -580,9 +586,9 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         if (longestActiveStreakPlayer && longestActiveStreakPlayer.currentWinStreak > 0) {
           activeThreats.push({
             recordName: 'Longest Win Streak',
-            currentHolder: `${longestWinStreakPlayer.name} (${longestWinStreakPlayer.currentWrestler})`,
+            currentHolder: holderLabel(longestWinStreakPlayer),
             currentValue: longestWinStreakPlayer.longestWinStreak,
-            threatPlayer: `${longestActiveStreakPlayer.name} (${longestActiveStreakPlayer.currentWrestler})`,
+            threatPlayer: holderLabel(longestActiveStreakPlayer),
             threatValue: `${longestActiveStreakPlayer.currentWinStreak} active`,
             gapDescription: `Currently on a ${longestActiveStreakPlayer.currentWinStreak}-match streak`,
           });
@@ -592,9 +598,9 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         if (sortedByChampWins.length >= 2 && sortedByChampWins[0].champWins > 0) {
           activeThreats.push({
             recordName: 'Most Championship Wins',
-            currentHolder: `${sortedByChampWins[0].name} (${sortedByChampWins[0].currentWrestler})`,
+            currentHolder: holderLabel(sortedByChampWins[0]),
             currentValue: sortedByChampWins[0].champWins,
-            threatPlayer: `${sortedByChampWins[1].name} (${sortedByChampWins[1].currentWrestler})`,
+            threatPlayer: holderLabel(sortedByChampWins[1]),
             threatValue: sortedByChampWins[1].champWins,
             gapDescription: `${sortedByChampWins[0].champWins - sortedByChampWins[1].champWins} title win(s) behind`,
           });
@@ -609,7 +615,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         const playerList = players.map((p) => ({
           playerId: p.playerId,
           name: p.name,
-          wrestlerName: p.currentWrestler,
+          wrestlerName: wrestlerDisplayName(p),
         }));
 
         if (!playerId) {
@@ -773,7 +779,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
             return {
               playerId: p.playerId,
               playerName: p.name,
-              wrestlerName: p.currentWrestler,
+              wrestlerName: wrestlerDisplayName(p),
               wins: stats.wins,
               losses: stats.losses,
               draws: stats.draws,
