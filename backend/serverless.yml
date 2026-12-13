@@ -71,6 +71,9 @@ provider:
     # INJ-03
     INJURIES_TABLE: ${self:service}-injuries-${self:provider.stage}
 
+    # SHOP-01
+    INVENTORY_TABLE: ${self:service}-inventory-items-${self:provider.stage}
+
     DYNAMODB_ENDPOINT: ${env:DYNAMODB_ENDPOINT, 'http://localhost:8000'}
     DB_DRIVER: ${env:DB_DRIVER, 'dynamo'}
     COGNITO_USER_POOL_ID: !Ref LeagueUserPool
@@ -185,6 +188,10 @@ provider:
 
             # INJ-03
             - arn:aws:dynamodb:${self:provider.region}:*:table/${self:provider.environment.INJURIES_TABLE}
+
+            # SHOP-01
+            - arn:aws:dynamodb:${self:provider.region}:*:table/${self:provider.environment.INVENTORY_TABLE}
+            - arn:aws:dynamodb:${self:provider.region}:*:table/${self:provider.environment.INVENTORY_TABLE}/index/*
 
         - Effect: Allow
           Action:
@@ -2017,6 +2024,51 @@ resources:
           - AttributeName: startedAt
             KeyType: RANGE
     # ── end Injuries (INJ-03) ──
+
+    # ── Inventory (SHOP-01) ── routed to the Overflow stack by stacks-map.js
+    # (AWS::DynamoDB::Table). One row per bought item, unused until the player
+    # uses it, then kept as its history. StatusIndex is the admin list across
+    # players, newest first; ItemIdIndex finds a row by item id alone.
+    InventoryItemsTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: ${self:provider.environment.INVENTORY_TABLE}
+        BillingMode: PAY_PER_REQUEST
+        DeletionProtectionEnabled: true
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: true
+        AttributeDefinitions:
+          - AttributeName: playerId
+            AttributeType: S
+          - AttributeName: itemId
+            AttributeType: S
+          - AttributeName: status
+            AttributeType: S
+          - AttributeName: purchasedAt
+            AttributeType: S
+        KeySchema:
+          - AttributeName: playerId
+            KeyType: HASH
+          - AttributeName: itemId
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: StatusIndex
+            KeySchema:
+              - AttributeName: status
+                KeyType: HASH
+              - AttributeName: purchasedAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          - IndexName: ItemIdIndex
+            KeySchema:
+              - AttributeName: itemId
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+    # ── end Inventory (SHOP-01) ──
 
     ImagesBucket:
       Type: AWS::S3::Bucket

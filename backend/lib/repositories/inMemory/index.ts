@@ -20,6 +20,7 @@ import { InMemoryLedgerRepository } from './InMemoryLedgerRepository';
 import { InMemoryGmInterferenceRepository } from './InMemoryGmInterferenceRepository'; // ECO-09
 import { InMemoryInjuriesRepository } from './InMemoryInjuriesRepository'; // INJ-03
 import { InMemoryContractsRepository } from './InMemoryContractsRepository';
+import { InMemoryInventoryRepository } from './InMemoryInventoryRepository'; // SHOP-01
 import { InMemoryUnitOfWork } from './InMemoryUnitOfWork';
 
 export function buildInMemoryRepositories(): Repositories {
@@ -45,6 +46,9 @@ export function buildInMemoryRepositories(): Repositories {
   const injuries = new InMemoryInjuriesRepository();
 
   const contracts = new InMemoryContractsRepository();
+
+  // SHOP-01
+  const inventory = new InMemoryInventoryRepository();
 
   const runInTransaction: Repositories['runInTransaction'] = async <T>(fn: (tx: import('../unitOfWork').UnitOfWork) => Promise<T>): Promise<T> => {
     const uow = new InMemoryUnitOfWork({
@@ -75,6 +79,9 @@ export function buildInMemoryRepositories(): Repositories {
       injuries: injuries.store,
 
       contracts: contracts.store,
+
+      // SHOP-01
+      inventory: inventory.store,
     });
     try {
       const result = await fn(uow);
@@ -109,6 +116,10 @@ export function buildInMemoryRepositories(): Repositories {
     injuries,
 
     contracts,
+
+    // SHOP-01
+    inventory,
+
     runInTransaction,
     clearAllData: async () => {
       const counts: Record<string, { deleted: number; errors: number }> = {};
@@ -186,3 +197,4 @@ export { InMemoryGmInterferenceRepository } from './InMemoryGmInterferenceReposi
 export { InMemoryInjuriesRepository } from './InMemoryInjuriesRepository'; // INJ-03
 export { InMemoryUnitOfWork } from './InMemoryUnitOfWork';
 export { InMemoryContractsRepository } from './InMemoryContractsRepository';
+export { InMemoryInventoryRepository } from './InMemoryInventoryRepository'; // SHOP-01
