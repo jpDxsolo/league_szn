@@ -72,6 +72,9 @@ const TABLE_DEFINITIONS: Record<ExportDatasetKey, Omit<TableConfig, 'key'>> = {
 
   // Contracts (ECO-03): offers and contracts, one row per contractId.
   contracts: { tableName: TableNames.CONTRACTS, partitionKey: 'contractId' },
+
+  // SHOP-01: InventoryItemsTable, one row per bought item.
+  inventory: { tableName: TableNames.INVENTORY, partitionKey: 'playerId', sortKey: 'itemId' },
 };
 
 const ALL_TABLES: TableConfig[] = Object.entries(TABLE_DEFINITIONS).map(
