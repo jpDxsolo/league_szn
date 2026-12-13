@@ -12,10 +12,15 @@ const { mockGetAllPlayers, mockCreateTournament } = vi.hoisted(() => ({
 vi.mock('../../../services/api', () => ({
   playersApi: {
     getAllIncludingHidden: mockGetAllPlayers,
+    getBookingSummary: vi.fn().mockResolvedValue({}),
   },
   tournamentsApi: {
     create: mockCreateTournament,
   },
+}));
+
+vi.mock('../../../contexts/SiteConfigContext', () => ({
+  useSiteConfig: () => ({ features: { injuries: false } }),
 }));
 
 // Suppress CSS import
@@ -31,6 +36,15 @@ const mockPlayers = [
   { playerId: 'p4', name: 'Triple H', currentWrestler: 'The Game', wins: 12, losses: 4, draws: 1, createdAt: '2024-01-01', updatedAt: '2024-01-01' },
   { playerId: 'p5', name: 'Stone Cold', currentWrestler: 'The Rattlesnake', wins: 20, losses: 5, draws: 0, createdAt: '2024-01-01', updatedAt: '2024-01-01' },
 ];
+
+/** Opens the participants picker and ticks each named player. */
+async function pickParticipants(...names: string[]) {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: /Add participants…|selected/ }));
+  for (const name of names) {
+    await user.click(screen.getByRole('option', { name: new RegExp(name) }));
+  }
+}
 
 function renderCreateTournament() {
   return render(
@@ -70,23 +84,17 @@ describe('CreateTournament', () => {
     // Participants header with count
     expect(screen.getByText('Participants (Selected: 0)')).toBeInTheDocument();
 
-    // All player cards rendered (name appears in participant-name div)
-    expect(screen.getByText('John Cena')).toBeInTheDocument();
-    expect(screen.getByText('The Rock')).toBeInTheDocument();
-    expect(screen.getByText('Undertaker')).toBeInTheDocument();
-    expect(screen.getByText('Triple H')).toBeInTheDocument();
-    expect(screen.getByText('Stone Cold')).toBeInTheDocument();
-
-    // Player records displayed as compound text within participant-record divs
-    const recordDivs = document.querySelectorAll('.participant-record');
-    expect(recordDivs.length).toBe(5);
+    // Every player with a wrestler is offered in the participants picker
+    await pickParticipants();
+    for (const player of mockPlayers) {
+      expect(screen.getByRole('option', { name: new RegExp(player.name) })).toBeInTheDocument();
+    }
 
     // Submit button
     expect(screen.getByRole('button', { name: 'Create Tournament' })).toBeInTheDocument();
   });
 
-  it('uses real toggle buttons and leaves out players with no wrestler', async () => {
-    const user = userEvent.setup();
+  it('picks participants with the booking picker and leaves out players with no wrestler', async () => {
     mockGetAllPlayers.mockResolvedValue([
       ...mockPlayers,
       {
@@ -95,15 +103,23 @@ describe('CreateTournament', () => {
       },
     ]);
     render(<CreateTournament />);
+    await screen.findByRole('heading', { name: 'Create Tournament' });
 
-    const button = await screen.findByRole('button', { name: new RegExp(mockPlayers[0]!.name) });
-    expect(screen.queryByRole('button', { name: /Newbie/ })).not.toBeInTheDocument();
-    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await pickParticipants(mockPlayers[0]!.name);
 
-    button.focus();
-    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('option', { name: /Newbie/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: new RegExp(mockPlayers[0]!.name) })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('Participants (Selected: 1)')).toBeInTheDocument();
+  });
 
-    expect(button).toHaveAttribute('aria-pressed', 'true');
+  it('removes a participant from the selected list', async () => {
+    mockGetAllPlayers.mockResolvedValue(mockPlayers);
+    render(<CreateTournament />);
+    await screen.findByRole('heading', { name: 'Create Tournament' });
+
+    await pickParticipants('John Cena', 'The Rock');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove John Cena' }));
+
     expect(screen.getByText('Participants (Selected: 1)')).toBeInTheDocument();
   });
 
@@ -122,8 +138,7 @@ describe('CreateTournament', () => {
     });
 
     // Select only 2 participants (single-elimination requires 4)
-    fireEvent.click(screen.getByText('John Cena'));
-    fireEvent.click(screen.getByText('The Rock'));
+    await pickParticipants('John Cena', 'The Rock');
 
     expect(screen.getByText('Participants (Selected: 2)')).toBeInTheDocument();
     expect(screen.queryByText('Seed / Matchup Order')).not.toBeInTheDocument();
@@ -161,10 +176,7 @@ describe('CreateTournament', () => {
     });
 
     // Select 4 participants for single elimination
-    fireEvent.click(screen.getByText('John Cena'));
-    fireEvent.click(screen.getByText('The Rock'));
-    fireEvent.click(screen.getByText('Undertaker'));
-    fireEvent.click(screen.getByText('Triple H'));
+    await pickParticipants('John Cena', 'The Rock', 'Undertaker', 'Triple H');
 
     expect(screen.getByText('Participants (Selected: 4)')).toBeInTheDocument();
     expect(screen.getByText('Seed / Matchup Order')).toBeInTheDocument();
@@ -205,11 +217,7 @@ describe('CreateTournament', () => {
     });
 
     // Pick 5 participants: valid minimum but invalid for power-of-two rule
-    fireEvent.click(screen.getByText('John Cena'));
-    fireEvent.click(screen.getByText('The Rock'));
-    fireEvent.click(screen.getByText('Undertaker'));
-    fireEvent.click(screen.getByText('Triple H'));
-    fireEvent.click(screen.getByText('Stone Cold'));
+    await pickParticipants('John Cena', 'The Rock', 'Undertaker', 'Triple H', 'Stone Cold');
 
     expect(screen.queryByText('Seed / Matchup Order')).not.toBeInTheDocument();
 

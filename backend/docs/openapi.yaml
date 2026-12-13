@@ -2833,6 +2833,10 @@ paths:
           in: query
           description: 'When "directory", returns only playerId, name and currentWrestler (null if unset) for all players.'
           schema: { type: string, enum: [directory] }
+        - name: withActivity
+          in: query
+          description: 'When "true", each player carries lastMatchDate (latest completed match), omitted when they have none. Honoured for an authenticated Admin or Moderator; ignored otherwise.'
+          schema: { type: string, enum: ['true'] }
       responses:
         '200': { description: List of players }
     post:

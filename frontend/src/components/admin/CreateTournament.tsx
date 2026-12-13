@@ -1,15 +1,20 @@
 import { useState, useEffect, useMemo, FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { tournamentsApi, playersApi } from '../../services/api';
 import { sanitizeName } from '../../utils/sanitize';
-import type { Player } from '../../types';
+import type { Player, PlayerBookingInfo } from '../../types';
 import { pickablePlayers } from '../../utils/pickablePlayers';
+import { buildBookingCondition } from '../../utils/injuryBooking';
+import { useSiteConfig } from '../../contexts/SiteConfigContext';
+import PlayerBookingPicker from '../events/PlayerBookingPicker';
+import InjuryPickerTags from '../injuries/InjuryPickerTags';
 import Button from '../ui/Button';
 import PageHeader from '../ui/PageHeader';
 import Skeleton from '../ui/Skeleton';
 import AdminNotice from './AdminNotice';
 import './adminRoster.css';
+import './ScheduleMatch.css';
 import './CreateTournament.css';
 
 function isPowerOfTwo(value: number): boolean {
@@ -27,7 +32,8 @@ export default function CreateTournament() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [bookingInfo, setBookingInfo] = useState<Map<string, PlayerBookingInfo> | undefined>(undefined);
+  const { features } = useSiteConfig();
 
   const [formData, setFormData] = useState({
     name: '',
@@ -50,6 +56,21 @@ export default function CreateTournament() {
       setLoading(false);
     }
   };
+
+  // Last-booked dates and streaks for the picker, same as Schedule Match. Optional: a failure only drops the detail.
+  useEffect(() => {
+    const controller = new AbortController();
+    const loadBookingInfo = async () => {
+      try {
+        const summary = await playersApi.getBookingSummary({}, controller.signal);
+        if (!controller.signal.aborted) setBookingInfo(new Map(Object.entries(summary)));
+      } catch {
+        // Keep the picker without the booking detail.
+      }
+    };
+    void loadBookingInfo();
+    return () => controller.abort();
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -133,12 +154,12 @@ export default function CreateTournament() {
     .map((playerId) => players.find((player) => player.playerId === playerId))
     .filter((player): player is Player => !!player);
 
-  const visiblePlayers = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return players;
-    return players.filter((player) =>
-      `${player.name} ${player.currentWrestler ?? ''}`.toLowerCase().includes(term));
-  }, [players, search]);
+  const selectedIds = useMemo(() => new Set(formData.participants), [formData.participants]);
+  // Injured players are tagged but stay pickable: a tournament runs over weeks.
+  const condition = useMemo(
+    () => buildBookingCondition(players, features.injuries, true),
+    [players, features.injuries],
+  );
 
   if (loading) {
     return <Skeleton variant="block" count={4} />;
@@ -190,32 +211,39 @@ export default function CreateTournament() {
           <legend className="ar-field__label">
             {t('adminRoster.tournament.participants', 'Participants')} ({t('adminRoster.tournament.selected', 'Selected')}: {formData.participants.length})
           </legend>
-          <input
-            className="ar-input"
-            type="search"
-            aria-label={t('adminRoster.players.search', 'Search players')}
-            placeholder={t('adminRoster.players.search', 'Search players')}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+          <PlayerBookingPicker
+            id="tournament-participants"
+            mode="multi"
+            players={players}
+            selectedPlayerIds={selectedIds}
+            onToggle={handleParticipantToggle}
+            bookingInfoByPlayerId={bookingInfo}
+            condition={condition}
+            placeholder={t('matches.slots.picker.addParticipants', { defaultValue: 'Add participants…' })}
           />
-          <ul className="ar-pick-grid">
-            {visiblePlayers.map((player) => (
-              <li key={player.playerId}>
-                <button
-                  type="button"
-                  className="ar-pick"
-                  aria-pressed={formData.participants.includes(player.playerId)}
-                  onClick={() => handleParticipantToggle(player.playerId)}
-                >
-                  <span className="ar-strong">{player.name}</span>
-                  <span className="ar-sub">{player.currentWrestler}</span>
+          {selectedPlayers.length > 0 && (
+            <ul className="selected-participants">
+              {selectedPlayers.map((player) => (
+                <li key={player.playerId} className="selected-participant">
+                  <span className="selected-participant-text">
+                    {player.currentWrestler} ({player.name})
+                  </span>
                   <span className="ar-sub participant-record">
                     {player.wins}W-{player.losses}L-{player.draws}D
                   </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                  <InjuryPickerTags condition={condition} playerId={player.playerId} />
+                  <button
+                    type="button"
+                    className="selected-participant-remove"
+                    onClick={() => handleParticipantToggle(player.playerId)}
+                    aria-label={t('scheduleMatch.removeParticipant', { name: player.name, defaultValue: `Remove ${player.name}` })}
+                  >
+                    <X aria-hidden="true" size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </fieldset>
 
         {formData.type === 'single-elimination' &&

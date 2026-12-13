@@ -4508,6 +4508,7 @@
       "side": "Side {{number}}",
       "memberLabel": "Side {{side}}, wrestler {{member}}",
       "pickWrestler": "Pick a wrestler",
+      "showInactive": "Show inactive ({{count}})",
       "removeMember": "Remove wrestler {{member}} from side {{side}}",
       "addPartner": "Add partner",
       "removeSide": "Remove side",
@@ -4622,6 +4623,7 @@
     "noInjuries": "Nobody is injured right now.",
     "rosterTitle": "Roster stamina",
     "rosterHint": "Stamina below {{threshold}} is highlighted.",
+    "showInactive": "Show inactive ({{count}})",
     "columns": {
       "player": "Player",
       "severity": "Severity",

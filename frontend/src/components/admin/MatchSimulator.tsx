@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, X } from 'lucide-react';
 import { matchesApi, matchTypesApi, playersApi, stipulationsApi } from '../../services/api';
+import { isInactive } from '../../utils/playerActivity';
 import type { MatchType, Player, SimulatePreviewResponse, Stipulation } from '../../types';
 import Button from '../ui/Button';
 import PageHeader from '../ui/PageHeader';
@@ -21,7 +22,7 @@ export const SIMULATOR_MAX_SIDES = 4;
 export const SIMULATOR_MAX_MEMBERS = 4;
 
 const SIMULATOR_SOURCES = {
-  players: () => playersApi.getAll(),
+  players: () => playersApi.getAllWithActivity(),
   stipulations: () => stipulationsApi.getAll(),
   matchTypes: () => matchTypesApi.getAll(),
 };
@@ -49,11 +50,14 @@ export default function MatchSimulator() {
   const [result, setResult] = useState<SimulatePreviewResponse | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
+  const [loadedAt, setLoadedAt] = useState(0);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     const { values, failed } = await settleSources(SIMULATOR_SOURCES);
     if (values.players) setPlayers([...values.players].sort((a, b) => a.name.localeCompare(b.name)));
+    setLoadedAt(Date.now());
     if (values.stipulations) setStipulations(values.stipulations);
     if (values.matchTypes) setMatchTypes(values.matchTypes);
     setFailedSources(failed);
@@ -75,6 +79,18 @@ export default function MatchSimulator() {
   );
 
   const picked = sides.flat().filter(Boolean);
+
+  // Inactive = no completed match in INACTIVE_DAYS. Someone already picked stays in the list.
+  const hiddenInactive = useMemo(
+    () => players.filter((player) => isInactive(player, loadedAt)).length,
+    [players, loadedAt],
+  );
+  const pickable = useMemo(
+    () => (showInactive
+      ? players
+      : players.filter((player) => !isInactive(player, loadedAt) || picked.includes(player.playerId))),
+    [players, showInactive, loadedAt, picked],
+  );
   const ready = picked.length === sides.flat().length && new Set(picked).size === picked.length;
 
   const updateSides = (next: string[][]) => {
@@ -134,6 +150,14 @@ export default function MatchSimulator() {
         <Skeleton variant="block" count={3} />
       ) : (
         <form className="ar-form match-simulator__form" onSubmit={handleSubmit}>
+          <label className="ar-check">
+            <input
+              type="checkbox"
+              checked={showInactive}
+              onChange={(event) => setShowInactive(event.target.checked)}
+            />
+            {t('sim.simulator.showInactive', { count: hiddenInactive })}
+          </label>
           <div className="match-simulator__sides">
             {sides.map((side, sideIndex) => (
               <fieldset key={sideIndex} className="match-simulator__side">
@@ -152,7 +176,7 @@ export default function MatchSimulator() {
                         onChange={(event) => setMember(sideIndex, memberIndex, event.target.value)}
                       >
                         <option value="">{t('sim.simulator.pickWrestler')}</option>
-                        {players.map((player) => (
+                        {pickable.map((player) => (
                           <option
                             key={player.playerId}
                             value={player.playerId}
