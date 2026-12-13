@@ -298,6 +298,10 @@
     "profile": "My Profile",
     "myVideos": "My Videos",
     "shop": "Shop",
+    "inventory": "Inventory",
+    "badges": {
+      "unusedInventory": "{{count}} unused"
+    },
     "groups": {
       "core": "League",
       "league": "League",
@@ -4747,7 +4751,13 @@
     "comingSoon": "Coming soon",
     "buy": "Buy",
     "buyItem": "Buy {{item}}",
-    "bought": "Bought {{item}}. Your balance is now {{balance}}.",
+    "boughtTitle": "Bought {{item}}",
+    "boughtBody": "{{item}} is in your inventory. Use it whenever you're ready.",
+    "newBalance": "New balance",
+    "goToInventory": "Go to inventory",
+    "keepShopping": "Keep shopping",
+    "inventoryHint": "Bought items go to your inventory.",
+    "inventoryLink": "Open inventory",
     "buyFailed": "The purchase did not go through. Try again.",
     "matchOption": "{{date}} vs {{opponents}}",
     "confirmTitle": "Buy {{item}}?",

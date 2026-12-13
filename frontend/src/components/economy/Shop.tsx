@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ShoppingBag, Wallet } from 'lucide-react';
+import { Package, ShoppingBag, Wallet } from 'lucide-react';
 import {
   economyApi,
   type CatalogItem,
@@ -25,7 +26,7 @@ import Modal from '../ui/Modal';
 import PageHeader from '../ui/PageHeader';
 import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
-import { useToast } from '../ui/toastContext';
+import { setInventoryCount } from '../../hooks/useInventoryCount';
 import { economyErrorMessage } from './economyErrors';
 import GmInterferenceSection from './GmInterferenceSection';
 import {
@@ -54,7 +55,7 @@ interface ShopData {
 /** The player shop (ECO-14): buy items, sim interference and GM interference. */
 export default function Shop() {
   const { t, i18n } = useTranslation();
-  const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [data, setData] = useState<ShopData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,6 +65,7 @@ export default function Shop() {
   const [requestId, setRequestId] = useState('');
   const [busy, setBusy] = useState(false);
   const [buyError, setBuyError] = useState<string | null>(null);
+  const [bought, setBought] = useState<{ item: PurchasableItem; balance: number } | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -78,6 +80,7 @@ export default function Shop() {
       ]);
       if (signal?.aborted) return;
       const own = profile as typeof profile & OwnEconomyFields & { currentInjury?: { returnsAt?: string } };
+      setInventoryCount(own.unusedInventoryCount);
       setData({
         catalog,
         playerId: profile.playerId,
@@ -141,8 +144,9 @@ export default function Shop() {
       const result = await shopApi.purchase(
         item === 'simInterference' ? { item, target: boostMatchId } : { item, requestId },
       );
-      showToast(t('economyShop.bought', { item: t(`economyShop.items.${item}.name`), balance: money(result.balance) }), 'success');
       setBuying(null);
+      setBought({ item, balance: result.balance });
+      // Re-reads the profile, which also brings the new inventory count for the nav badge.
       await load();
     } catch (err) {
       setBuyError(economyErrorMessage(err, t, t('economyShop.buyFailed')));
@@ -210,6 +214,13 @@ export default function Shop() {
       {balance < 0 && (
         <p className="shop-page__notice shop-page__notice--debt" role="alert">{t('economyShop.debtLocked')}</p>
       )}
+      <p className="shop-page__inventory-hint">
+        <Package aria-hidden="true" size={18} />
+        <span>
+          {t('economyShop.inventoryHint')}{' '}
+          <Link to="/inventory">{t('economyShop.inventoryLink')}</Link>
+        </span>
+      </p>
 
       {catalog.items.length === 0 ? (
         <EmptyState icon={<ShoppingBag aria-hidden="true" size={32} />} title={t('economyShop.empty')} />
@@ -295,6 +306,31 @@ export default function Shop() {
               <div>
                 <dt>{t('economyShop.balanceAfter')}</dt>
                 <dd>{money(balance - buying.price)}</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={bought !== null}
+        onClose={() => setBought(null)}
+        size="sm"
+        title={bought ? t('economyShop.boughtTitle', { item: t(`economyShop.items.${bought.item}.name`) }) : ''}
+        footer={(
+          <>
+            <Button variant="ghost" onClick={() => setBought(null)}>{t('economyShop.keepShopping')}</Button>
+            <Button onClick={() => navigate('/inventory')}>{t('economyShop.goToInventory')}</Button>
+          </>
+        )}
+      >
+        {bought && (
+          <div className="shop-confirm">
+            <p>{t('economyShop.boughtBody', { item: t(`economyShop.items.${bought.item}.name`) })}</p>
+            <dl className="shop-confirm__sums">
+              <div>
+                <dt>{t('economyShop.newBalance')}</dt>
+                <dd>{money(bought.balance)}</dd>
               </div>
             </dl>
           </div>

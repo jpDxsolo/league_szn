@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import i18n from '../../../i18n';
 import type { EconomyCatalog } from '../../../services/api/economy.api';
 import type { Match } from '../../../types';
@@ -31,8 +32,27 @@ vi.mock('../shopItems', async () => {
   return { ...actual, PENDING_EFFECT_ITEMS: pendingItems };
 });
 
+vi.mock('../../../contexts/AuthContext', () => ({ useAuth: () => ({ profile: null }) }));
+
 import Shop from '../Shop';
+import NavCountBadge from '../../shell/NavCountBadge';
+import { setInventoryCount } from '../../../hooks/useInventoryCount';
 import { ApiError } from '../../../services/api/apiClient';
+
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>;
+}
+
+/** The shop with the nav badge beside it, as in the app shell. */
+function renderShop() {
+  return render(
+    <MemoryRouter initialEntries={['/shop']}>
+      <Shop />
+      <NavCountBadge badgeKey="unusedInventory" />
+      <Where />
+    </MemoryRouter>,
+  );
+}
 
 const catalog: EconomyCatalog = {
   currencyName: 'League Dollars',
@@ -59,8 +79,8 @@ const scheduled: Match = {
   userRating: null,
 };
 
-function setup({ balance = 2000, matches = [scheduled] }: { balance?: number; matches?: Match[] } = {}) {
-  mockProfileApi.getMyProfile.mockResolvedValue({ playerId: 'me', name: 'Me', balance, effects: [] });
+function setup({ balance = 2000, matches = [scheduled], unusedInventoryCount = 0 }: { balance?: number; matches?: Match[]; unusedInventoryCount?: number } = {}) {
+  mockProfileApi.getMyProfile.mockResolvedValue({ playerId: 'me', name: 'Me', balance, effects: [], unusedInventoryCount });
   mockMatchesApi.getAll.mockResolvedValue(matches);
 }
 
@@ -71,6 +91,7 @@ describe('Shop', () => {
     await i18n.changeLanguage('en');
     vi.clearAllMocks();
     pendingItems.clear();
+    setInventoryCount(0);
     mockEconomyApi.getCatalog.mockResolvedValue(catalog);
     mockShopApi.listMyGmInterference.mockResolvedValue({ requests: [] });
     mockPlayersApi.getDirectory.mockResolvedValue([
@@ -82,7 +103,7 @@ describe('Shop', () => {
 
   it('lists items waiting on injuries and the sim as coming soon, with buying off', async () => {
     pendingItems.add('injuryShield').add('simInterference');
-    render(<Shop />);
+    renderShop();
 
     const shieldCard = within(await screen.findByRole('list', { name: 'Shop items' })).getByRole('heading', { name: 'Injury shield' }).closest('li') as HTMLElement;
     expect(within(shieldCard).getByText('Coming soon')).toBeInTheDocument();
@@ -93,7 +114,7 @@ describe('Shop', () => {
 
   it('greys out what the player can\'t afford', async () => {
     setup({ balance: 200 });
-    render(<Shop />);
+    renderShop();
 
     await screen.findByRole('list', { name: 'Shop items' });
     expect(within(card('Rehab')).getByText('You don\'t have enough money for this.')).toBeInTheDocument();
@@ -103,7 +124,7 @@ describe('Shop', () => {
 
   it('shows the missing injury and the missing match as reasons', async () => {
     setup({ balance: 2000, matches: [] });
-    render(<Shop />);
+    renderShop();
 
     await screen.findByRole('list', { name: 'Shop items' });
     expect(within(card('Rehab')).getByText('Needs an active injury.')).toBeInTheDocument();
@@ -113,7 +134,7 @@ describe('Shop', () => {
 
   it('locks the whole shop while the player is in debt', async () => {
     setup({ balance: -40 });
-    render(<Shop />);
+    renderShop();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('You are in debt');
     expect(screen.getByText('Balance: -$40')).toBeInTheDocument();
@@ -126,7 +147,7 @@ describe('Shop', () => {
   it('confirms a purchase, then shows the new balance', async () => {
     const user = userEvent.setup();
     mockShopApi.purchase.mockResolvedValue({ item: 'staminaTopUp', balance: 1850, alreadyApplied: false });
-    render(<Shop />);
+    renderShop();
 
     await user.click(await screen.findByRole('button', { name: 'Buy Stamina top-up' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buy Stamina top-up?' });
@@ -138,10 +159,62 @@ describe('Shop', () => {
     expect(await screen.findByText('Balance: $1,850')).toBeInTheDocument();
   });
 
+  it('says where the item went, with the new balance, and goes to the inventory', async () => {
+    const user = userEvent.setup();
+    mockShopApi.purchase.mockResolvedValue({ item: 'staminaTopUp', balance: 1850, alreadyApplied: false });
+    renderShop();
+
+    await user.click(await screen.findByRole('button', { name: 'Buy Stamina top-up' }));
+    setup({ balance: 1850, unusedInventoryCount: 1 });
+    await user.click(within(await screen.findByRole('dialog', { name: 'Buy Stamina top-up?' })).getByRole('button', { name: 'Pay $150' }));
+
+    const done = await screen.findByRole('dialog', { name: 'Bought Stamina top-up' });
+    expect(within(done).getByText('Stamina top-up is in your inventory. Use it whenever you\'re ready.')).toBeInTheDocument();
+    expect(within(done).getByText('New balance')).toBeInTheDocument();
+    expect(within(done).getByText('$1,850')).toBeInTheDocument();
+    await user.click(within(done).getByRole('button', { name: 'Go to inventory' }));
+
+    expect(screen.getByTestId('where')).toHaveTextContent('/inventory');
+  });
+
+  it('closes the bought dialog on Keep shopping and stays in the shop', async () => {
+    const user = userEvent.setup();
+    mockShopApi.purchase.mockResolvedValue({ item: 'staminaTopUp', balance: 1850, alreadyApplied: false });
+    renderShop();
+
+    await user.click(await screen.findByRole('button', { name: 'Buy Stamina top-up' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Buy Stamina top-up?' })).getByRole('button', { name: 'Pay $150' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Bought Stamina top-up' })).getByRole('button', { name: 'Keep shopping' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Bought Stamina top-up' })).not.toBeInTheDocument());
+    expect(screen.getByTestId('where')).toHaveTextContent('/shop');
+  });
+
+  it('bumps the inventory badge after a purchase', async () => {
+    const user = userEvent.setup();
+    setup({ unusedInventoryCount: 2 });
+    mockShopApi.purchase.mockResolvedValue({ item: 'staminaTopUp', balance: 1850, alreadyApplied: false });
+    renderShop();
+
+    expect(await screen.findByTestId('nav-count-badge')).toHaveTextContent('2');
+    await user.click(screen.getByRole('button', { name: 'Buy Stamina top-up' }));
+    setup({ balance: 1850, unusedInventoryCount: 3 });
+    await user.click(within(await screen.findByRole('dialog', { name: 'Buy Stamina top-up?' })).getByRole('button', { name: 'Pay $150' }));
+
+    await waitFor(() => expect(screen.getByTestId('nav-count-badge')).toHaveTextContent('3'));
+  });
+
+  it('points to the inventory from the shop page', async () => {
+    renderShop();
+
+    expect(await screen.findByText(/Bought items go to your inventory\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open inventory' })).toHaveAttribute('href', '/inventory');
+  });
+
   it('buys a sim boost for the picked scheduled match', async () => {
     const user = userEvent.setup();
     mockShopApi.purchase.mockResolvedValue({ item: 'simInterference', balance: 1750, alreadyApplied: false });
-    render(<Shop />);
+    renderShop();
 
     await user.click(await screen.findByRole('button', { name: 'Buy Sim interference' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buy Sim interference?' });
@@ -154,7 +227,7 @@ describe('Shop', () => {
   it('shows a refusal by its code', async () => {
     const user = userEvent.setup();
     mockShopApi.purchase.mockRejectedValue(new ApiError('server text', 409, { code: 'SHIELD_ACTIVE' }));
-    render(<Shop />);
+    renderShop();
 
     await user.click(await screen.findByRole('button', { name: 'Buy Injury shield' }));
     const dialog = await screen.findByRole('dialog', { name: 'Buy Injury shield?' });
@@ -167,7 +240,7 @@ describe('Shop', () => {
     it('warns, needs the request and the acknowledgement, then pays', async () => {
       const user = userEvent.setup();
       mockShopApi.requestGmInterference.mockResolvedValue({ request: {}, entry: {}, balance: 1000 });
-      render(<Shop />);
+      renderShop();
 
       await user.click(await screen.findByRole('button', { name: 'Make a request' }));
       const dialog = await screen.findByRole('dialog', { name: 'Ask the GM' });
@@ -191,7 +264,7 @@ describe('Shop', () => {
           { requestId: 'r1', request: 'Screw my rival', status: 'taken', price: 1000, createdAt: '2026-11-10T00:00:00Z', publicNote: 'Nice try' },
         ],
       });
-      render(<Shop />);
+      renderShop();
 
       expect(await screen.findByText('The GM took your money. Better luck next time.')).toBeInTheDocument();
       expect(screen.getByText('GM\'s note: Nice try')).toBeInTheDocument();
