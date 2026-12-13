@@ -23,6 +23,14 @@ export const REHAB_MIN_WEEKS_LEFT = 2;
 export const PURCHASABLE_ITEMS = ['injuryShield', 'rehab', 'staminaTopUp', 'simInterference'] as const;
 export type PurchasableItem = typeof PURCHASABLE_ITEMS[number];
 
+/** English item names for staff notifications (SHOP-04); match the shop's en.json names. */
+export const PURCHASABLE_ITEM_LABELS: Record<PurchasableItem, string> = {
+  injuryShield: 'Injury shield',
+  rehab: 'Rehab',
+  staminaTopUp: 'Stamina top-up',
+  simInterference: 'Sim interference',
+};
+
 export function isPurchasableItem(value: unknown): value is PurchasableItem {
   return typeof value === 'string' && (PURCHASABLE_ITEMS as readonly string[]).includes(value);
 }
