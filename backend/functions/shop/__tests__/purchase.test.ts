@@ -9,6 +9,11 @@ vi.mock('../../../lib/authenticate', async () => {
   const { fakeAuthenticate } = await import('../../__tests__/visibilityTestHelpers');
   return { authenticate: fakeAuthenticate };
 });
+vi.mock('../../../lib/notifications', () => ({
+  createNotification: vi.fn(),
+  createNotifications: vi.fn(),
+}));
+vi.mock('../../../lib/staffUsers', () => ({ listStaffUserIds: vi.fn() }));
 
 import { buildInMemoryRepositories } from '../../../lib/repositories/inMemory';
 import {
@@ -19,6 +24,8 @@ import {
 import { DEFAULT_ECONOMY_SETTINGS, toEconomySettingsInput } from '../../../lib/policies/economyDefaults';
 import { toCurrentInjury } from '../../../lib/repositories/injuries';
 import type { PlayerEffect } from '../../../lib/repositories/types';
+import { createNotifications } from '../../../lib/notifications';
+import { listStaffUserIds } from '../../../lib/staffUsers';
 import { handler as adminRouter } from '../../admin/handler';
 import { bearer, call, makeEvent } from '../../__tests__/visibilityTestHelpers';
 import type { PurchaseResult } from '../purchase';
@@ -98,6 +105,8 @@ beforeEach(async () => {
   playerId = (await repos.roster.players.create({ name: 'Buyer', currentWrestler: 'The Rock' })).playerId;
   await repos.roster.players.update(playerId, { userId: BUYER_SUB });
   rivalId = (await repos.roster.players.create({ name: 'Rival', currentWrestler: 'Mankind' })).playerId;
+  vi.mocked(createNotifications).mockReset().mockResolvedValue(undefined);
+  vi.mocked(listStaffUserIds).mockReset().mockResolvedValue(['admin-sub', 'mod-sub']);
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -270,6 +279,82 @@ describe('POST /shop/purchase (SHOP-02: into the inventory)', () => {
       await fund(playerId, 1000);
       expect((await buy({ item: 'simInterference' })).statusCode).toBe(201);
       expect((await buy({ item: 'simInterference' })).body.unusedCount).toBe(2);
+    });
+  });
+
+  describe('staff notifications (SHOP-04)', () => {
+    const sentNotifications = () => vi.mocked(createNotifications).mock.calls.flatMap(([batch]) => batch);
+
+    it('sends each staff member one shop_purchase notification about the new item', async () => {
+      await fund(playerId, 1000);
+      const { statusCode, body } = await buy({ item: 'injuryShield' });
+      expect(statusCode).toBe(201);
+      expect(createNotifications).toHaveBeenCalledTimes(1);
+      const sent = sentNotifications();
+      expect(sent.map((notification) => notification.userId).sort()).toEqual(['admin-sub', 'mod-sub']);
+      const price = shop.injuryShield.price.toLocaleString('en-US');
+      for (const notification of sent) {
+        expect(notification).toEqual({
+          userId: notification.userId,
+          type: 'shop_purchase',
+          message: `The Rock bought Injury shield for ${DEFAULT_ECONOMY_SETTINGS.currencySymbol}${price}`,
+          sourceId: body.item.itemId,
+          sourceType: 'economy',
+        });
+      }
+    });
+
+    it('skips the buyer even when the buyer is staff', async () => {
+      vi.mocked(listStaffUserIds).mockResolvedValue(['admin-sub', BUYER_SUB, 'mod-sub']);
+      await fund(playerId, 1000);
+      expect((await buy({ item: 'staminaTopUp' })).statusCode).toBe(201);
+      const recipients = sentNotifications().map((notification) => notification.userId);
+      expect(recipients.sort()).toEqual(['admin-sub', 'mod-sub']);
+      expect(recipients).not.toContain(BUYER_SUB);
+    });
+
+    it('still returns the purchase when createNotifications throws', async () => {
+      vi.mocked(createNotifications).mockRejectedValue(new Error('notifications down'));
+      await fund(playerId, 1000);
+      const { statusCode, body } = await buy({ item: 'rehab' });
+      expect(statusCode).toBe(201);
+      expect(body.balance).toBe(1000 - shop.rehab.price);
+      expect(body.item).toMatchObject({ item: 'rehab', status: 'unused' });
+      expect(body.unusedCount).toBe(1);
+      expect(body.alreadyApplied).toBe(false);
+      expect(await inventoryOf(playerId)).toHaveLength(1);
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it('still returns the purchase when listing staff throws', async () => {
+      vi.mocked(listStaffUserIds).mockRejectedValue(new Error('cognito down'));
+      await fund(playerId, 1000);
+      const { statusCode, body } = await buy({ item: 'staminaTopUp' });
+      expect(statusCode).toBe(201);
+      expect(body.item).toMatchObject({ item: 'staminaTopUp', status: 'unused' });
+      expect(createNotifications).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the purchase is refused', async () => {
+      await fund(playerId, shop.injuryShield.price - 1);
+      expect((await buy({ item: 'injuryShield' })).statusCode).toBe(409);
+      expect((await buy({ item: 'goldBelt' })).statusCode).toBe(400);
+      expect(listStaffUserIds).not.toHaveBeenCalled();
+      expect(createNotifications).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the purchase transaction fails', async () => {
+      await fund(playerId, 1000);
+      vi.spyOn(repos, 'runInTransaction').mockRejectedValue(new Error('dynamo down'));
+      expect((await buy({ item: 'staminaTopUp' })).statusCode).toBe(500);
+      expect(createNotifications).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing again when a requestId is replayed', async () => {
+      await fund(playerId, 1000);
+      expect((await buy({ item: 'staminaTopUp', requestId: 'req-n' })).statusCode).toBe(201);
+      expect((await buy({ item: 'staminaTopUp', requestId: 'req-n' })).statusCode).toBe(200);
+      expect(createNotifications).toHaveBeenCalledTimes(1);
     });
   });
 
