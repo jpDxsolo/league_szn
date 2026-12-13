@@ -42,6 +42,9 @@ export const EXPORT_DATASET_KEYS = [
 
   // ECO-03
   'contracts',
+
+  // SHOP-01
+  'inventory',
 ] as const;
 
 export type ExportDatasetKey = (typeof EXPORT_DATASET_KEYS)[number];
