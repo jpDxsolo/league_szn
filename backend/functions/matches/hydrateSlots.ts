@@ -1,4 +1,5 @@
-import { FORMER_MEMBER, realWrestlerName, resolveBilledName } from '../../lib/needsWrestler';
+import { FORMER_MEMBER, realWrestlerName } from '../../lib/needsWrestler';
+import { billedDisplayName } from '../../lib/billedDisplayName';
 import { bookablePsnId } from '../../lib/disciplineGates';
 import type { MatchSlot, Player } from '../../lib/repositories/types';
 
@@ -10,7 +11,9 @@ export interface HydratedMatchSlot extends MatchSlot {
    * `wrestlerNameSnapshot` (pinned at claim time, immune to later renames);
    * falls back to the player's `currentWrestler` for legacy slots that
    * predate MSL-03's snapshot field, then to the player's name. Placeholder
-   * values are skipped at each step. Only set when the slot is filled.
+   * values are skipped at each step. When the wrestler is still the player's
+   * primary or alternate, that slot's nickname goes in front (NICK-04). Only
+   * set when the slot is filled.
    */
   wrestlerName?: string;
   /**
@@ -38,7 +41,8 @@ export function hydrateMatchSlots(
     const player = playerLookup.get(slot.playerId);
     // Snapshot wins over the live currentWrestler so a player renaming their
     // gimmick doesn't retroactively rewrite what was billed for past matches.
-    const wrestlerName = resolveBilledName(slot.wrestlerNameSnapshot, player, FORMER_MEMBER);
+    // NICK-04: the nickname of the claimed wrestler goes in front.
+    const wrestlerName = billedDisplayName(slot.wrestlerNameSnapshot, player, FORMER_MEMBER);
     // A placeholder stored by an older booking is not a name worth returning.
     const { wrestlerNameSnapshot, ...filledSlot } = slot;
     return {

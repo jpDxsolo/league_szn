@@ -3,7 +3,8 @@ import { getRepositories } from '../../lib/repositories';
 import type { Player, Championship, ChampionshipHistoryEntry } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
 import { hasWrestlerRole } from '../../lib/wrestlerRole';
-import { FORMER_MEMBER, isNeedsWrestler, isPlayerVisible } from '../../lib/needsWrestler';
+import { isPlayerVisible } from '../../lib/needsWrestler';
+import { resultDisplayName, wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { authenticate } from '../../lib/authenticate';
 import { getAuthContext } from '../../lib/auth';
 import { matchWinners } from '../../lib/matchResult';
@@ -96,12 +97,6 @@ interface DashboardResponse {
   seasonInfo: DashboardSeason | null;
   quickStats: DashboardQuickStats;
   activeChallengesCount: number;
-}
-
-/** A player without a real wrestler name is shown by their own name. */
-function resultDisplayName(player: Player | undefined): string {
-  if (!player) return FORMER_MEMBER;
-  return isNeedsWrestler(player.currentWrestler) ? player.name : player.currentWrestler;
 }
 
 export const handler: APIGatewayProxyHandler = async (event) => {
@@ -404,7 +399,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
           if (!p || !hasWrestlerRole(p) || !isPlayerVisible(p)) continue;
           maxWins = w;
           mostWinsPlayer = {
-            name: p.currentWrestler || p.name || '\u2014',
+            name: wrestlerDisplayName(p) || '\u2014',
             wins: w,
           };
         }
@@ -416,7 +411,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         if (w > maxWins) {
           maxWins = w;
           mostWinsPlayer = {
-            name: p.currentWrestler || p.name || '\u2014',
+            name: wrestlerDisplayName(p) || '\u2014',
             wins: w,
           };
         }
