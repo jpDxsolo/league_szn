@@ -14,7 +14,8 @@
  * only what is active right now (a running shield).
  *
  * Writes go through the unit of work (`tx.addInventoryItem`,
- * `tx.markInventoryItemApplied`); the repository below only reads.
+ * `tx.markInventoryItemApplied`, and SHOP-03's `tx.returnInventoryItem` and
+ * `tx.markInventoryItemRefunded`); the repository below only reads.
  */
 import { PURCHASABLE_ITEMS, type PurchasableItem } from '../economy/effects';
 import { RepositoryError } from './errors';
@@ -108,6 +109,21 @@ export function applyInventoryItemApplication(
     ...(application.appliedTarget !== undefined && { appliedTarget: application.appliedTarget }),
     outcome: structuredClone(application.outcome),
   };
+}
+
+// SHOP-03
+/**
+ * An applied item made usable again (its sim boost was refunded): back to
+ * `unused`, with the application fields removed.
+ */
+export function returnInventoryItemToUnused(row: InventoryItem): InventoryItem {
+  const { appliedAt: _appliedAt, appliedTarget: _appliedTarget, outcome: _outcome, ...rest } = row;
+  return { ...rest, status: 'unused' };
+}
+
+/** An item whose money went back: `refunded` at `refundedAt`. */
+export function refundInventoryItemRow(row: InventoryItem, refundedAt: string): InventoryItem {
+  return { ...row, status: 'refunded', refundedAt };
 }
 
 export const clampInventoryPageSize = (limit: number | undefined): number => {

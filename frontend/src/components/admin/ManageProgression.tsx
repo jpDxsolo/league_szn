@@ -48,7 +48,9 @@ export default function ManageProgression() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [boardReloadKey, setBoardReloadKey] = useState(0);
-  const [candidateCount, setCandidateCount] = useState<number | undefined>(undefined);
+  /** Visible (active) candidates on the selected track, and how many inactive ones the board hides. */
+  const [candidateCount, setCandidateCount] = useState<{ visible: number; hidden: number } | undefined>(undefined);
+  const handleBoardLoaded = useCallback((visible: number, hidden: number) => setCandidateCount({ visible, hidden }), []);
   const [recomputing, setRecomputing] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingTrack, setEditingTrack] = useState<ProgressionTrack | null>(null);
@@ -202,7 +204,7 @@ export default function ManageProgression() {
         track={selectedTrack}
         divisions={divisions}
         reloadKey={boardReloadKey}
-        onLoaded={setCandidateCount}
+        onLoaded={handleBoardLoaded}
       />
     </div>
   ) : null;
@@ -316,7 +318,8 @@ export default function ManageProgression() {
         open={editorOpen}
         track={editingTrack}
         divisions={divisions}
-        candidateCount={editingTrack && editingTrack.trackId === selectedTrackId ? candidateCount : undefined}
+        candidateCount={editingTrack && editingTrack.trackId === selectedTrackId ? candidateCount?.visible : undefined}
+        hiddenCandidateCount={editingTrack && editingTrack.trackId === selectedTrackId ? candidateCount?.hidden : undefined}
         onClose={() => setEditorOpen(false)}
         onSaved={handleSaved}
       />

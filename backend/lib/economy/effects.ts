@@ -1,10 +1,11 @@
 /**
  * Shop purchase rules and player effects (ECO-08). Pure: no I/O.
  *
- * A purchase stores its effect; nothing here applies it. ECO-10 reads
- * `Player.effects` (injury shield, pending rehab, pending stamina top-up) and
- * `Match.simBoosts` once injuries, stamina and the match sim exist, and
- * removes or decrements each effect as it is used.
+ * A purchase only adds an `unused` inventory item (SHOP-02). The checks below
+ * marked "at use" run when the player uses the item (SHOP-03,
+ * `POST /inventory/{itemId}/apply`): the injury shield then goes on
+ * `Player.effects`, sim interference on `Match.simBoosts`, and rehab and
+ * stamina top-up change the player straight away (see applyEffects.ts).
  */
 import type { ShopItemKey, ShopSettings } from '../policies/economyDefaults';
 import type {
@@ -23,11 +24,22 @@ export const REHAB_MIN_WEEKS_LEFT = 2;
 export const PURCHASABLE_ITEMS = ['injuryShield', 'rehab', 'staminaTopUp', 'simInterference'] as const;
 export type PurchasableItem = typeof PURCHASABLE_ITEMS[number];
 
+/** English item names for staff notifications (SHOP-04); match the shop's en.json names. */
+export const PURCHASABLE_ITEM_LABELS: Record<PurchasableItem, string> = {
+  injuryShield: 'Injury shield',
+  rehab: 'Rehab',
+  staminaTopUp: 'Stamina top-up',
+  simInterference: 'Sim interference',
+};
+
 export function isPurchasableItem(value: unknown): value is PurchasableItem {
   return typeof value === 'string' && (PURCHASABLE_ITEMS as readonly string[]).includes(value);
 }
 
-/** Machine-readable reason a purchase is refused, for the shop UI to translate. */
+/**
+ * Machine-readable reason a purchase or a use (SHOP-03) is refused, for the
+ * UI to translate.
+ */
 export type PurchaseRefusalCode =
   | 'ITEM_DISABLED'
   | 'IN_DEBT'
@@ -37,12 +49,18 @@ export type PurchaseRefusalCode =
   | 'INJURY_TOO_SHORT'
   | 'MATCH_NOT_SCHEDULED'
   | 'NOT_IN_MATCH'
-  | 'BOOST_ALREADY_BOUGHT';
+  | 'BOOST_ALREADY_BOUGHT'
+  // SHOP-03: at use
+  | 'STAMINA_FULL'
+  | 'ITEM_ALREADY_USED';
 
 export interface PurchaseRefusal {
   code: PurchaseRefusalCode;
   message: string;
 }
+
+/** SHOP-03: why using an inventory item is refused (same shape as a purchase refusal). */
+export type ApplyRefusal = PurchaseRefusal;
 
 /**
  * Whether the item can be bought at all. A price of 0 counts as not for sale:
@@ -97,7 +115,15 @@ export function checkRehab(injuryWeeksLeft: number | null): PurchaseRefusal | nu
   return null;
 }
 
-/** Sim interference: a scheduled match the buyer is in, with no boost of theirs yet. */
+/** SHOP-03, at use: a stamina top-up needs stamina below the maximum. */
+export function checkStaminaTopUp(stamina: number, maxStamina: number): PurchaseRefusal | null {
+  if (stamina >= maxStamina) {
+    return { code: 'STAMINA_FULL', message: 'Your stamina is already full' };
+  }
+  return null;
+}
+
+/** At use: sim interference needs a scheduled match the player is in, with no boost of theirs yet. */
 export function checkSimInterference(
   match: Pick<Match, 'status' | 'participants' | 'simBoosts'>,
   playerId: string,
@@ -106,10 +132,10 @@ export function checkSimInterference(
     return { code: 'MATCH_NOT_SCHEDULED', message: 'Sim interference needs a scheduled match' };
   }
   if (!(match.participants ?? []).includes(playerId)) {
-    return { code: 'NOT_IN_MATCH', message: 'You can only buy interference for a match you are in' };
+    return { code: 'NOT_IN_MATCH', message: 'You can only use interference on a match you are in' };
   }
   if ((match.simBoosts ?? []).some((boost) => boost.playerId === playerId)) {
-    return { code: 'BOOST_ALREADY_BOUGHT', message: 'You already bought interference for this match' };
+    return { code: 'BOOST_ALREADY_BOUGHT', message: 'You already have interference on this match' };
   }
   return null;
 }
@@ -121,7 +147,7 @@ export interface PurchaseMeta {
   purchaseKey: string;
 }
 
-/** The player effect a purchase adds, from the settings at purchase time. */
+/** The player effect an item adds, from the shop settings at the time it is used (SHOP-03). */
 export function buildPlayerEffect(
   item: Exclude<PurchasableItem, 'simInterference'>,
   shop: ShopSettings,
@@ -151,7 +177,7 @@ export function buildPlayerEffect(
 export function buildSimBoost(
   playerId: string,
   shop: ShopSettings,
-  meta: Omit<PurchaseMeta, 'effectId'>,
+  meta: Omit<PurchaseMeta, 'effectId'> & { itemId?: string },
 ): SimBoost {
   return { playerId, boost: shop.simInterference.ratingBoost, ...meta };
 }

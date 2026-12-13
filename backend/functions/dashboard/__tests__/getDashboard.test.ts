@@ -116,6 +116,49 @@ describe('getDashboard', () => {
     expect(body.quickStats.mostWinsPlayer).toMatchObject({ name: 'A', wins: 5 });
   });
 
+  describe('sim results (SREC-03)', () => {
+    const players = [
+      { playerId: 'p1', name: 'Alice', currentWrestler: 'A', wins: 2, hasWrestlerRole: true },
+      { playerId: 'p2', name: 'Bob', currentWrestler: 'B', wins: 1, simWins: 5, hasWrestlerRole: true },
+    ];
+
+    it('keeps sim results in recent results, tagged with resultSource', async () => {
+      const manualDate = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      const simDate = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      mockPlayersList.mockResolvedValue(players);
+      mockMatchesList.mockResolvedValue([
+        { matchId: 'manual', date: manualDate, status: 'completed', winners: ['p1'], losers: ['p2'], resultSource: 'manual' },
+        { matchId: 'sim', date: simDate, status: 'completed', winners: ['p2'], losers: ['p1'], resultSource: 'simulation' },
+      ]);
+
+      const body = JSON.parse((await getDashboard({} as never, ctx, cb))!.body);
+
+      expect(body.recentResults.map((r: { matchId: string; resultSource?: string }) => [r.matchId, r.resultSource]))
+        .toEqual([['sim', 'simulation'], ['manual', 'manual']]);
+    });
+
+    it('ranks most wins by official wins only (no active season)', async () => {
+      mockPlayersList.mockResolvedValue(players);
+
+      const body = JSON.parse((await getDashboard({} as never, ctx, cb))!.body);
+
+      expect(body.quickStats.mostWinsPlayer).toEqual({ name: 'A', wins: 2 });
+    });
+
+    it('ranks most wins by official season wins only (active season)', async () => {
+      mockPlayersList.mockResolvedValue(players);
+      mockSeasonsList.mockResolvedValue([{ seasonId: 's1', name: 'S1', status: 'active' }]);
+      mockSeasonStandingsListBySeason.mockResolvedValue([
+        { seasonId: 's1', playerId: 'p1', wins: 1, losses: 0, draws: 0 },
+        { seasonId: 's1', playerId: 'p2', wins: 0, losses: 1, draws: 0, simWins: 4 },
+      ]);
+
+      const body = JSON.parse((await getDashboard({} as never, ctx, cb))!.body);
+
+      expect(body.quickStats.mostWinsPlayer).toEqual({ name: 'A', wins: 1 });
+    });
+  });
+
   it('still resolves names of role-less players on recent results', async () => {
     const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     mockMatchesList.mockResolvedValue([

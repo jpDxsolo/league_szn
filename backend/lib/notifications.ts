@@ -59,7 +59,11 @@ export type NotificationType =
   | 'injury_staff_notice'
 
   // BLD-04: a division move left the build over a smaller budget
-  | 'build_over_budget';
+  | 'build_over_budget'
+
+  // SHOP-04: tells staff a player bought or used a shop item (sourceType 'economy')
+  | 'shop_purchase'
+  | 'shop_item_applied';
 
 /** Set of notification types scoped to a rivalry source. */
 export type RivalryNotificationType =

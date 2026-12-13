@@ -36,8 +36,10 @@ export interface TrackEditorProps {
   /** The track being edited, or null to create one. */
   track: ProgressionTrack | null;
   divisions: Division[];
-  /** Players on the track's board, for the "recomputes N players" note. */
+  /** Visible (active) players on the track's board, for the "recomputes N players" note. */
   candidateCount?: number;
+  /** Inactive players the board hides; shown beside the count. */
+  hiddenCandidateCount?: number;
   onClose: () => void;
   onSaved: (track: ProgressionTrack, created: boolean) => void;
 }
@@ -45,7 +47,9 @@ export interface TrackEditorProps {
 const NO_ERRORS: TrackDraftErrors = { goalErrors: {} };
 
 /** Create or edit a progression track: divisions, window, active flag and the goal list. */
-export default function TrackEditor({ open, track, divisions, candidateCount, onClose, onSaved }: TrackEditorProps) {
+export default function TrackEditor({
+  open, track, divisions, candidateCount, hiddenCandidateCount, onClose, onSaved,
+}: TrackEditorProps) {
   const { t } = useTranslation();
   const baseId = useId();
   const [draft, setDraft] = useState<TrackDraft>(() => (track ? trackToDraft(track) : emptyTrackDraft()));
@@ -326,7 +330,10 @@ export default function TrackEditor({ open, track, divisions, candidateCount, on
       {track && (
         <p className="ac-field__hint">
           {candidateCount !== undefined
-            ? t('progression.admin.editor.recomputeNote', { count: candidateCount, division: fromDivisionName ?? '' })
+            ? [
+              t('progression.admin.editor.recomputeNote', { count: candidateCount, division: fromDivisionName ?? '' }),
+              hiddenCandidateCount ? t('progression.admin.editor.recomputeHidden', { count: hiddenCandidateCount }) : '',
+            ].filter(Boolean).join(' ')
             : t('progression.admin.editor.recomputeNoteUnknown', { division: fromDivisionName ?? '' })}
         </p>
       )}

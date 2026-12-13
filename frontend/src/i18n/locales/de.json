@@ -227,6 +227,8 @@
     "allTimeRecord": "Gesamt-Bilanz",
     "seasonRecords": "Saison-Bilanzen",
     "record": "Bilanz",
+    "simRecord": "Sim-Bilanz: {{record}}",
+    "simRecordHint": "Simulierte Matches zählen nicht für die Tabelle",
     "winPercent": "Siegquote",
     "points": "Punkte",
     "rank": "Platz",
@@ -296,6 +298,10 @@
     "profile": "Mein Profil",
     "myVideos": "Meine Videos",
     "shop": "Shop",
+    "inventory": "Inventar",
+    "badges": {
+      "unusedInventory": "{{count}} unbenutzt"
+    },
     "groups": {
       "core": "Liga",
       "league": "Liga",
@@ -466,6 +472,7 @@
       "tagTeamRankings": "So funktionieren die Tag-Team-Ranglisten",
       "profile": "Mein Profil",
       "contractsAndMoney": "Verträge und Geld",
+      "inventory": "Inventar",
       "challenges": "Herausforderungen",
       "promos": "Promos",
       "episodes": "Episoden",
@@ -573,6 +580,8 @@
     "drawStreak": "Unentschiedenserie",
     "lastResult": "Letztes Ergebnis",
     "record": "Bilanz",
+    "simRecord": "Sim {{record}}",
+    "simRecordHint": "Simulierte Matches zählen nicht für die Tabelle",
     "emptyTitle": "Noch keine Tabelle",
     "loadFailed": "Die Tabelle konnte nicht geladen werden.",
     "noMatchesTitle": "Keine Wrestler passen zu diesen Filtern",
@@ -1278,7 +1287,8 @@
       "subtitle": "Der Kontostand jedes Spielers und jede Zahlung der Liga. Nur das Team sieht diese Seite.",
       "tabs": {
         "balances": "Kontostände",
-        "payouts": "Zahlungen"
+        "payouts": "Zahlungen",
+        "inventory": "Inventar"
       },
       "summary": {
         "total": "Gesamt bei Spielern",
@@ -1300,12 +1310,19 @@
         "earnings": "Einnahmen (Gage, Gehalt, Boni)",
         "player": "Spieler",
         "allPlayers": "Alle Spieler",
+        "activePlayers": "Aktiv",
+        "inactivePlayers": "Inaktiv",
         "from": "Von",
         "to": "Bis",
         "clear": "Filter zurücksetzen"
       },
       "search": "Spieler suchen",
       "showDeactivated": "Deaktivierte Spieler zeigen",
+      "showInactive": "Inaktive zeigen ({{count}})",
+      "lastMatch_one": "Letztes Match: vor {{count}} Tag",
+      "lastMatch_other": "Letztes Match: vor {{count}} Tagen",
+      "lastMatchToday": "Letztes Match: heute",
+      "lastMatchNever": "Letztes Match: nie",
       "deactivated": "Deaktiviert",
       "history": "Verlauf",
       "noPlayers": "Keine passenden Spieler.",
@@ -1315,7 +1332,88 @@
       "shownTotals_one": "{{count}} Eintrag angezeigt: {{paidIn}} eingezahlt, {{takenOut}} abgezogen.",
       "shownTotals_other": "{{count}} Einträge angezeigt: {{paidIn}} eingezahlt, {{takenOut}} abgezogen.",
       "balancesFailed": "Kontostände konnten nicht geladen werden.",
-      "feedFailed": "Zahlungen konnten nicht geladen werden."
+      "feedFailed": "Zahlungen konnten nicht geladen werden.",
+      "inventory": {
+        "totalSpent": "Im Shop ausgegeben",
+        "summary": {
+          "bought": "Gekauft",
+          "unused": "Unbenutzt",
+          "used": "Benutzt",
+          "refunded": "Erstattet",
+          "spent": "Ausgegeben"
+        },
+        "columns": {
+          "item": "Artikel",
+          "status": "Status",
+          "bought": "Gekauft",
+          "used": "Benutzt",
+          "outcome": "Ergebnis"
+        },
+        "status": {
+          "unused": "Unbenutzt",
+          "applied": "Benutzt",
+          "refunded": "Erstattet"
+        },
+        "filters": {
+          "status": "Status",
+          "notRefunded": "Unbenutzt + benutzt",
+          "allStatuses": "Alle Status",
+          "item": "Artikel",
+          "allItems": "Alle Artikel"
+        },
+        "outcome": {
+          "refunded": "Erstattet am {{date}}",
+          "healed": "Verletzung geheilt",
+          "rehab": "Rückkehr jetzt am {{date}}",
+          "stamina": "Ausdauer {{from}} → {{to}}",
+          "shield_one": "{{percent}} % weniger Verletzungsrisiko für {{count}} Match",
+          "shield_other": "{{percent}} % weniger Verletzungsrisiko für {{count}} Matches",
+          "simBoost": "+{{boost}} % Wertung in einem simulierten Match"
+        },
+        "empty": "Keine Artikel für diese Filter.",
+        "loadMore": "Ältere Artikel zeigen",
+        "summaryFailed": "Die Kaufübersicht konnte nicht geladen werden.",
+        "listFailed": "Das Inventar konnte nicht geladen werden."
+        },
+      "noteRefund": "Erstattung: {{item}}",
+      "drawer": {
+        "open": "Finanzen von {{name}} öffnen",
+        "title": "Finanzen des Spielers",
+        "balance": "Kontostand: {{amount}}",
+        "loadFailed": "Die Finanzen dieses Spielers konnten nicht geladen werden.",
+        "inventory": "Inventar",
+        "tabs": {
+          "unused": "Unbenutzt ({{count}})",
+          "applied": "Benutzt ({{count}})",
+          "refunded": "Erstattet ({{count}})"
+        },
+        "empty": {
+          "unused": "Keine unbenutzten Gegenstände.",
+          "applied": "Noch nichts benutzt.",
+          "refunded": "Keine erstatteten Gegenstände."
+        },
+        "bought": "Gekauft",
+        "used": "Benutzt",
+        "match": "Match",
+        "outcomeLabel": "Ergebnis",
+        "refunded": "Erstattet",
+        "outcome": {
+          "rehab": "zurück am {{date}}",
+          "rehabHealed": "geheilt",
+          "staminaTopUp": "Ausdauer {{from}} → {{to}}",
+          "injuryShield_one": "{{percent}} % weniger Verletzungsrisiko für {{count}} Match",
+          "injuryShield_other": "{{percent}} % weniger Verletzungsrisiko für {{count}} Matches",
+          "simInterference": "+{{boost}} % Wertung"
+        },
+        "activeNow": "Jetzt aktiv",
+        "nothingActive": "Gerade ist nichts aktiv.",
+        "shieldActive_one": "Verletzungsschutz: {{percent}} % weniger Risiko, noch {{count}} Match",
+        "shieldActive_other": "Verletzungsschutz: {{percent}} % weniger Risiko, noch {{count}} Matches",
+        "boostActive": "Sim-Boost: +{{boost}} % Wertung im Match am {{date}}",
+        "recentActivity": "Letzte Bewegungen",
+        "fullHistory": "Ganzer Verlauf",
+        "noActivity": "Noch kein Geld bewegt."
+      }
     }
   },
   "announcements": {
@@ -3215,7 +3313,9 @@
     "typeContract": "Vertrag",
     "typeEconomy": "Geldbörse",
     "typeInjury": "Verfassung",
-    "typeGmInterference": "GM-Eingriff"
+    "typeGmInterference": "GM-Eingriff",
+    "typeShopPurchase": "Shop-Kauf",
+    "typeShopItemApplied": "Item benutzt"
   },
   "overalls": {
     "admin": {
@@ -4733,7 +4833,13 @@
     "comingSoon": "Bald verfügbar",
     "buy": "Kaufen",
     "buyItem": "{{item}} kaufen",
-    "bought": "{{item}} gekauft. Dein Kontostand ist jetzt {{balance}}.",
+    "boughtTitle": "{{item}} gekauft",
+    "boughtBody": "{{item}} liegt jetzt in deinem Inventar. Benutze es, wann immer du bereit bist.",
+    "newBalance": "Neuer Kontostand",
+    "goToInventory": "Zum Inventar",
+    "keepShopping": "Weiter einkaufen",
+    "inventoryHint": "Gekaufte Artikel landen in deinem Inventar.",
+    "inventoryLink": "Inventar öffnen",
     "buyFailed": "Der Kauf hat nicht geklappt. Versuch es noch einmal.",
     "matchOption": "{{date}} gegen {{opponents}}",
     "confirmTitle": "{{item}} kaufen?",
@@ -4788,7 +4894,9 @@
       "BOOST_ALREADY_BOUGHT": "Für dieses Match hast du schon einen Eingriff gekauft.",
       "REQUEST_PENDING": "Du hast schon eine Anfrage, die auf den GM wartet.",
       "ALREADY_RESOLVED": "Ein anderer GM hat diese Anfrage schon entschieden.",
-      "OWN_REQUEST": "Das ist deine eigene Anfrage. Ein anderer GM muss sie entscheiden."
+      "OWN_REQUEST": "Das ist deine eigene Anfrage. Ein anderer GM muss sie entscheiden.",
+      "STAMINA_FULL": "Deine Ausdauer ist schon voll.",
+      "ITEM_ALREADY_USED": "Diesen Artikel hast du schon benutzt."
     },
     "gm": {
       "warning": "Der GM kann dein Geld behalten und nichts tun.",
@@ -4819,6 +4927,58 @@
         "taken": "Der GM hat dein Geld genommen. Mehr Glück beim nächsten Mal.",
         "refunded": "Der GM hat deine Anfrage abgelehnt und dir das Geld erstattet."
       }
+    }
+  },
+  "inventory": {
+    "title": "Inventar",
+    "subtitle": "Was du im Shop kaufst, wartet hier, bis du es benutzt.",
+    "loadFailed": "Dein Inventar konnte nicht geladen werden.",
+    "unused": "Unbenutzt",
+    "empty": "Nichts wartet darauf, benutzt zu werden.",
+    "emptyHint": "Was du im Shop kaufst, landet hier.",
+    "bought": "Gekauft am {{date}}",
+    "used": "Benutzt am {{date}}",
+    "use": "Benutzen",
+    "useItem": "{{item}} benutzen",
+    "useFailed": "Der Artikel konnte nicht benutzt werden. Versuch es noch einmal.",
+    "confirmTitle": "{{item}} benutzen?",
+    "confirmUse": "Benutzen",
+    "confirmHint": "Einmal benutzt, kann der Artikel nicht zurückgelegt werden.",
+    "pickMatch": "Match",
+    "blocked": {
+      "shieldActive": "Du hast schon einen aktiven Verletzungsschutz.",
+      "noActiveInjury": "Du bist nicht verletzt.",
+      "injuryTooShort": "Deine Verletzung muss noch mindestens 2 Wochen dauern.",
+      "staminaFull": "Deine Ausdauer ist voll.",
+      "noScheduledMatch": "Braucht ein angesetztes Match, für das du noch keinen Eingriff hast."
+    },
+    "activeNow": "Gerade aktiv",
+    "active": {
+      "shield_one": "Noch {{count}} Match, {{percent}} % weniger Verletzungsrisiko",
+      "shield_other": "Noch {{count}} Matches, {{percent}} % weniger Verletzungsrisiko",
+      "boost": "+{{boost}} % Wertung für {{match}}",
+      "injury": "Verletzung",
+      "injuredUntil": "Fällt aus bis {{date}}",
+      "notInjured": "Nicht verletzt",
+      "stamina": "Ausdauer",
+      "staminaValue": "{{stamina}} / {{max}}"
+    },
+    "history": "Verlauf",
+    "noHistory": "Du hast noch keine Artikel benutzt.",
+    "outcome": {
+      "rehab": "Zurück am {{date}}, statt am {{previous}}",
+      "rehabHealed": "Vollständig geheilt",
+      "staminaTopUp": "{{from}} → {{to}}",
+      "injuryShield_one": "Aktiv für dein nächstes Match",
+      "injuryShield_other": "Aktiv für deine nächsten {{count}} Matches",
+      "simInterference": "+{{boost}} % Wertung für {{match}}",
+      "simInterferenceNoMatch": "+{{boost}} % Wertung in deinem Match"
+    },
+    "result": {
+      "title": "{{item}} benutzt",
+      "done": "Fertig",
+      "staminaBar": "Ausdauer {{stamina}} von {{max}}",
+      "shieldDetail": "Solange er hält, ist dein Verletzungsrisiko um {{percent}} % niedriger."
     }
   },
   "economyFines": {
@@ -5142,6 +5302,8 @@
         "recomputeNote_one": "Beim Speichern wird {{count}} Spieler in {{division}} neu berechnet.",
         "recomputeNote_other": "Beim Speichern werden {{count}} Spieler in {{division}} neu berechnet.",
         "recomputeNoteUnknown": "Beim Speichern werden alle Spieler in {{division}} neu berechnet.",
+        "recomputeHidden_one": "Dazu {{count}} inaktiver Spieler, der auf dem Board ausgeblendet ist.",
+        "recomputeHidden_other": "Dazu {{count}} inaktive Spieler, die auf dem Board ausgeblendet sind.",
         "saved": "{{name}} gespeichert.",
         "created": "{{name}} angelegt.",
         "errors": {
@@ -5173,12 +5335,16 @@
           "name": "Name"
         },
         "flaggedOnly": "Nur markierte",
-        "inactiveOnly": "Seit {{days}}+ Tagen inaktiv",
+        "showInactive": "Inaktive anzeigen ({{count}})",
+        "inactiveBadge": "Inaktiv",
         "count_one": "{{count}} Kandidat",
         "count_other": "{{count}} Kandidaten",
+        "hiddenInactive_one": "(+{{count}} inaktiv ausgeblendet)",
+        "hiddenInactive_other": "(+{{count}} inaktiv ausgeblendet)",
         "empty": "In dieser Division hat noch niemand Fortschritt auf dem Track.",
         "emptyFlagged": "Keine Kandidaten markiert.",
-        "emptyInactive": "Kein Kandidat ist seit {{days}}+ Tagen inaktiv.",
+        "emptyAllInactive_one": "Der einzige Kandidat hier ist inaktiv (kein Match seit {{days}}+ Tagen). Aktiviere „Inaktive anzeigen“, um ihn zu sehen.",
+        "emptyAllInactive_other": "Alle {{count}} Kandidaten hier sind inaktiv (kein Match seit {{days}}+ Tagen). Aktiviere „Inaktive anzeigen“, um sie zu sehen.",
         "trackInactive": "Dieser Track ist inaktiv. Aktiviere ihn, um Spieler zu befördern.",
         "goalsMet": "{{met}}/{{total}} Ziele",
         "showGoals": "Ziele",
