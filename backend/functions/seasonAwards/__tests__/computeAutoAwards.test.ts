@@ -8,6 +8,21 @@ const players = [
 ];
 
 describe('computeAutoAwards', () => {
+  it('counts only the manual match, not the sim match (SREC-03)', () => {
+    const matches = [
+      { matchId: 'manual', seasonId: 's1', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'], status: 'completed', date: '2024-01-01', resultSource: 'manual' as const },
+      { matchId: 'sim1', seasonId: 's1', participants: ['p2', 'p3'], winners: ['p2'], losers: ['p3'], status: 'completed', date: '2024-01-02', resultSource: 'simulation' as const },
+      { matchId: 'sim2', seasonId: 's1', participants: ['p2', 'p3'], winners: ['p2'], losers: ['p3'], status: 'completed', date: '2024-01-03', resultSource: 'simulation' as const },
+    ];
+
+    const awards = computeAutoAwards('s1', matches, players, []);
+
+    // With the sims, p2 would have 2 wins and 3 matches and take both awards.
+    expect(awards.find(a => a.awardType === 'mvp')).toMatchObject({ playerId: 'p1', value: '1 wins' });
+    expect(awards.find(a => a.awardType === 'iron_man')).toMatchObject({ value: '1 matches' });
+    expect(awards.find(a => a.awardType === 'longest_win_streak')).toBeUndefined();
+  });
+
   it('returns MVP for the player with most wins', () => {
     const matches = [
       { matchId: 'm1', seasonId: 's1', participants: ['p1', 'p2'], winners: ['p1'], losers: ['p2'], status: 'completed', date: '2024-01-01' },
