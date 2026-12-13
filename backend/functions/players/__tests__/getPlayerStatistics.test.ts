@@ -162,6 +162,24 @@ describe('getPlayerStatistics', () => {
     expect(body.seasonId).toBe('s1');
   });
 
+  it('counts only the manual match in the stats and puts the sim match in its own block (SREC-03)', async () => {
+    mockGet.mockResolvedValue({
+      Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Wrestler A' },
+    });
+    mockScanAll.mockResolvedValue([
+      makeMatch({ resultSource: 'manual', winners: ['p1'], losers: ['p2'] }),
+      makeMatch({ resultSource: 'simulation', winners: ['p2'], losers: ['p1'] }),
+    ]);
+
+    const result = await handler(makeEvent(), ctx, cb);
+
+    expect(result!.statusCode).toBe(200);
+    const body = JSON.parse(result!.body);
+    expect(body.overall).toMatchObject({ wins: 1, losses: 0, draws: 0, matchesPlayed: 1 });
+    expect(body.byMatchType.singles).toMatchObject({ wins: 1, losses: 0, matchesPlayed: 1 });
+    expect(body.simulated).toMatchObject({ wins: 0, losses: 1, draws: 0, matchesPlayed: 1 });
+  });
+
   it('returns empty stats when player has no matches', async () => {
     mockGet.mockResolvedValue({
       Item: { playerId: 'p1', name: 'Player One', currentWrestler: 'Wrestler A' },

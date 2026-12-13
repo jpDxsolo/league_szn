@@ -2660,7 +2660,7 @@ paths:
       summary: Get my profile
       security: [{ BearerAuth: [] }]
       responses:
-        '200': { description: 'Player profile with \`seasonRecords\` and \`recordBreakdown\`. \`recordBreakdown\`, and \`breakdown\` on each season record, split the record into \`standard\` (hand-entered results), \`simulated\` (results settled by the official match sim) and \`combined\` (the stored total the standings use), each \`{ wins, losses, draws }\`' }
+        '200': { description: 'Player profile with \`seasonRecords\` and \`recordBreakdown\`. \`recordBreakdown\`, and \`breakdown\` on each season record, split the record into \`standard\` (the stored official record the standings use), \`simulated\` (the stored sim record: results settled by the official match sim) and \`combined\` (the two added together), each \`{ wins, losses, draws }\`' }
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     put:
       tags: [Profile]
@@ -2715,7 +2715,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200': { description: 'Player profile with \`seasonRecords\` and \`recordBreakdown\`. \`recordBreakdown\`, and \`breakdown\` on each season record, split the record into \`standard\` (hand-entered results), \`simulated\` (results settled by the official match sim) and \`combined\` (the stored total the standings use), each \`{ wins, losses, draws }\`' }
+        '200': { description: 'Player profile with \`seasonRecords\` and \`recordBreakdown\`. \`recordBreakdown\`, and \`breakdown\` on each season record, split the record into \`standard\` (the stored official record the standings use), \`simulated\` (the stored sim record: results settled by the official match sim) and \`combined\` (the two added together), each \`{ wins, losses, draws }\`' }
         '404': { description: 'Not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     put:
       tags: [Players]
@@ -3674,7 +3674,7 @@ paths:
       tags: [Dashboard]
       summary: Get dashboard overview
       responses:
-        '200': { description: 'Dashboard data with current champions, upcoming events (with \`injuredParticipants\`, INJ-07), recent results, season info, quick stats' }
+        '200': { description: 'Dashboard data with current champions, upcoming events (with \`injuredParticipants\`, INJ-07), recent results (sim results included, each with \`resultSource\` when stored), season info, quick stats (\`mostWinsPlayer\` counts official wins only)' }
 
   /ticker:
     get:
@@ -3873,7 +3873,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
-        '200': { description: Player stats with overall and per-match-type breakdown }
+        '200': { description: 'Player stats with \`overall\` and per-match-type (\`byMatchType\`) breakdown, counting official results only, plus a separate \`simulated\` block (\`{ wins, losses, draws, matchesPlayed, winPercentage }\`) for results settled by the official match sim' }
         '404': { description: 'Not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ── Wrestler builds (BLD-03) ─────────────────────────────────────
