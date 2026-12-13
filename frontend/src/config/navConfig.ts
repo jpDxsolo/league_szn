@@ -36,6 +36,7 @@ import {
   Megaphone,
   Mic,
   Newspaper,
+  Package,
   RefreshCw,
   Rocket,
   ScrollText,
@@ -65,6 +66,9 @@ export type NavFeature = 'challenges' | 'promos' | 'contenders' | 'statistics' |
 
 export type SectionKey = 'home' | 'events' | 'rankings' | 'storylines' | 'me';
 
+/** SHOP-06: which live count a nav item shows as a pill. */
+export type NavBadgeKey = 'unusedInventory';
+
 export interface NavTab {
   path: string;
   labelKey: string;
@@ -77,6 +81,8 @@ export interface NavTab {
   matches?: string[];
   /** Third-level tabs, rendered under the secondary tabs on this tab's pages. */
   children?: NavTab[];
+  /** A count pill next to the label, hidden at 0. */
+  badgeKey?: NavBadgeKey;
 }
 
 export interface NavSection {
@@ -184,6 +190,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/my-videos', labelKey: 'nav.myVideos', icon: Video, wrestlerOnly: true },
       // ECO-14
       { path: '/shop', labelKey: 'nav.shop', icon: ShoppingBag, feature: 'economy', wrestlerOnly: true },
+      // SHOP-06
+      { path: '/inventory', labelKey: 'nav.inventory', icon: Package, feature: 'economy', wrestlerOnly: true, badgeKey: 'unusedInventory' },
       { path: '/guide', labelKey: 'nav.help', icon: CircleHelp },
       { path: '/guide/wiki/league-rules', labelKey: 'nav.leagueRules', icon: BookOpen },
     ],

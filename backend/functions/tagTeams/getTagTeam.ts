@@ -9,6 +9,7 @@ import {
   TagTeamMatchResult,
   fetchCompletedMatches,
   findTagTeamMatches,
+  officialTagTeamResults,
   computeFormAndStreak,
   computeTagTeamRecord,
 } from './computeTagTeamStats';
@@ -234,18 +235,20 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     // Find all matches where both members competed on the same team
     const teamMatches = findTagTeamMatches(completedMatches, tagTeam);
+    // SREC-03: stats count official results only; the match list keeps sims.
+    const officialMatches = officialTagTeamResults(teamMatches);
 
     // Compute standings info
-    const record = computeTagTeamRecord(teamMatches);
+    const record = computeTagTeamRecord(officialMatches);
     const winPercentage = computeWinPercentage(record.wins, record.losses, record.draws);
-    const { recentForm, currentStreak } = computeFormAndStreak(teamMatches, 10);
+    const { recentForm, currentStreak } = computeFormAndStreak(officialMatches, 10);
     const standings: TagTeamStandingsInfo = { winPercentage, recentForm, currentStreak };
 
     // Compute head-to-head records
-    const headToHead = computeHeadToHead(teamMatches, activeTagTeamRecords, tagTeamId);
+    const headToHead = computeHeadToHead(officialMatches, activeTagTeamRecords, tagTeamId);
 
     // Compute match-type breakdown
-    const matchTypeRecords = computeMatchTypeBreakdown(teamMatches);
+    const matchTypeRecords = computeMatchTypeBreakdown(officialMatches);
 
     // Build recent matches list
     const recentMatches = buildRecentMatches(teamMatches, 10);

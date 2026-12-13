@@ -17,6 +17,7 @@
  * created it or its change log (see `toPublicInjury`).
  */
 import { RepositoryError } from './errors';
+import type { PlayerEffect } from './types';
 
 export type InjurySeverity = 'minor' | 'moderate' | 'major';
 export const INJURY_SEVERITIES: readonly InjurySeverity[] = ['minor', 'moderate', 'major'];
@@ -117,6 +118,12 @@ export interface PlayerConditionPatch {
   // ECO-10
   /** Use up (or count down) one shop effect in the same player write. */
   useEffect?: PlayerEffectUse;
+  // SHOP-03
+  /**
+   * Append one shop effect to `Player.effects` (an injury shield used from
+   * the inventory). Can't be combined with `useEffect`.
+   */
+  addEffect?: PlayerEffect;
 }
 
 // ECO-10
@@ -150,6 +157,12 @@ export const removesEffect = (use: PlayerEffectUse): boolean =>
 export interface PlayerConditionGuard {
   stamina?: number | null;
   currentInjuryId?: string | null;
+  /**
+   * SHOP-03: how many entries `Player.effects` has (0 also matches no
+   * `effects` at all). Guards an `addEffect` against an effect added or
+   * removed since the read, e.g. a second shield.
+   */
+  effectCount?: number;
 }
 
 /** Thrown at staging time (or commit) for a write the store cannot apply. */
@@ -213,8 +226,20 @@ export function validateInjury(injury: Injury): void {
 
 /** Throws for a condition patch no store should accept. */
 export function validatePlayerConditionPatch(patch: PlayerConditionPatch): void {
-  if (patch.stamina === undefined && patch.currentInjury === undefined && patch.useEffect === undefined) {
-    throw new InvalidInjuryWriteError('A condition write needs stamina, currentInjury or useEffect');
+  if (
+    patch.stamina === undefined && patch.currentInjury === undefined
+    && patch.useEffect === undefined && patch.addEffect === undefined
+  ) {
+    throw new InvalidInjuryWriteError('A condition write needs stamina, currentInjury, useEffect or addEffect');
+  }
+  // SHOP-03
+  if (patch.addEffect !== undefined) {
+    if (patch.useEffect !== undefined) {
+      throw new InvalidInjuryWriteError('addEffect and useEffect cannot share one condition write');
+    }
+    if (typeof patch.addEffect.effectId !== 'string' || patch.addEffect.effectId === '') {
+      throw new InvalidInjuryWriteError('addEffect needs an effectId');
+    }
   }
   // ECO-10
   if (patch.useEffect !== undefined) {

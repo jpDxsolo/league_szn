@@ -1104,6 +1104,13 @@ export class DynamoUnitOfWork implements UnitOfWork {
           sets.push(`${effectPath}.#condMatchesLeft = :condMatchesLeftAfter`);
         }
       }
+      // SHOP-03: append one effect (an injury shield used from the inventory).
+      if (patch.addEffect !== undefined) {
+        names['#condEffects'] = 'effects';
+        values[':condAddEffect'] = [structuredClone(patch.addEffect)];
+        values[':condNoEffects'] = [];
+        sets.push('#condEffects = list_append(if_not_exists(#condEffects, :condNoEffects), :condAddEffect)');
+      }
 
       if (guard?.stamina !== undefined) {
         names['#condStamina'] = 'stamina';
@@ -1123,6 +1130,14 @@ export class DynamoUnitOfWork implements UnitOfWork {
           values[':condExpectedInjuryId'] = guard.currentInjuryId;
           guards.push('#condInjury.#condInjuryId = :condExpectedInjuryId');
         }
+      }
+      // SHOP-03
+      if (guard?.effectCount !== undefined) {
+        names['#condEffects'] = 'effects';
+        values[':condExpectedEffectCount'] = guard.effectCount;
+        guards.push(guard.effectCount === 0
+          ? '(attribute_not_exists(#condEffects) OR size(#condEffects) = :condExpectedEffectCount)'
+          : 'size(#condEffects) = :condExpectedEffectCount');
       }
 
       if (incrementIdx !== undefined) {
@@ -1358,6 +1373,46 @@ export class DynamoUnitOfWork implements UnitOfWork {
         ConditionExpression: 'attribute_exists(#playerId) AND #status = :unused',
         ExpressionAttributeNames: names,
         ExpressionAttributeValues: values,
+      },
+    });
+    this.tagLastStaged({ kind: 'guarded', entityName: 'InventoryItem', id: key });
+  }
+
+  // SHOP-03
+  returnInventoryItem(playerId: string, itemId: string, appliedTarget: string): void {
+    const key = inventoryRowId(playerId, itemId);
+    this.claimInventoryRow(key);
+    this.staged.push({
+      Update: {
+        TableName: TableNames.INVENTORY,
+        Key: { playerId, itemId },
+        UpdateExpression: 'SET #status = :unused REMOVE #appliedAt, #appliedTarget, #outcome',
+        ConditionExpression: 'attribute_exists(#playerId) AND #status = :applied AND #appliedTarget = :appliedTarget',
+        ExpressionAttributeNames: {
+          '#playerId': 'playerId',
+          '#status': 'status',
+          '#appliedAt': 'appliedAt',
+          '#appliedTarget': 'appliedTarget',
+          '#outcome': 'outcome',
+        },
+        ExpressionAttributeValues: { ':unused': 'unused', ':applied': 'applied', ':appliedTarget': appliedTarget },
+      },
+    });
+    this.tagLastStaged({ kind: 'guarded', entityName: 'InventoryItem', id: key });
+  }
+
+  markInventoryItemRefunded(playerId: string, itemId: string, refundedAt: string): void {
+    if (!refundedAt) throw new InvalidInventoryWriteError('refundedAt is required');
+    const key = inventoryRowId(playerId, itemId);
+    this.claimInventoryRow(key);
+    this.staged.push({
+      Update: {
+        TableName: TableNames.INVENTORY,
+        Key: { playerId, itemId },
+        UpdateExpression: 'SET #status = :refunded, #refundedAt = :refundedAt',
+        ConditionExpression: 'attribute_exists(#playerId) AND #status <> :refunded',
+        ExpressionAttributeNames: { '#playerId': 'playerId', '#status': 'status', '#refundedAt': 'refundedAt' },
+        ExpressionAttributeValues: { ':refunded': 'refunded', ':refundedAt': refundedAt },
       },
     });
     this.tagLastStaged({ kind: 'guarded', entityName: 'InventoryItem', id: key });

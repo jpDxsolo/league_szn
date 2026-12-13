@@ -36,6 +36,7 @@ Shared building blocks for the Main Event Arena redesign. Design rules live in
 | `Podium` | Top three, shown 2-1-3 | `entries`, `label` |
 | `PhotoTile` | Portrait photo cards with a title rim light. No photo gives a colour wash with initials | `imageUrl`, `title`, `eyebrow`, `meta`, `accent`, `badge`, `fallbackIcon`, `to` |
 | `FormDots` | Recent results | `results` (oldest to newest) |
+| `WrestlerName` | A wrestler's name with the nickname styled in front. Plain text uses `wrestlerDisplayName` | `player`, `variant` (`primary`, `alternate`), `showPlayer` |
 | `SwipeRow` | Swipeable tile rows. Set `--swipe-row-slide` to size slides | `label`, `children` |
 | `ToastProvider`, `useToast` | Short confirmations. The provider is already mounted in `App` | `showToast(message, tone)` |
 

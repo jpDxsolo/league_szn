@@ -19,7 +19,12 @@ async function addPlayer(name: string, partial: Partial<Player> = {}): Promise<s
   return created.playerId;
 }
 
-async function addWin(winnerId: string, loserId: string, seasonId?: string): Promise<void> {
+async function addWin(
+  winnerId: string,
+  loserId: string,
+  seasonId?: string,
+  resultSource?: Match['resultSource'],
+): Promise<void> {
   matchCounter += 1;
   const date = new Date(Date.UTC(2026, 0, 1, 0, matchCounter)).toISOString();
   const match: Match = {
@@ -31,6 +36,7 @@ async function addWin(winnerId: string, loserId: string, seasonId?: string): Pro
     status: 'completed',
     createdAt: date,
     ...(seasonId ? { seasonId } : {}),
+    ...(resultSource ? { resultSource } : {}),
   };
   await repos.competition.matches.create({ ...match });
 }
@@ -76,6 +82,20 @@ describe('loadSimInputs form', () => {
     expect(killerForm).toBeLessThanOrEqual(100);
     expect(bullyForm).toBeGreaterThanOrEqual(0);
     expect(result.inputs.formWindow).toEqual({ kind: 'recent', matchLimit: 10 });
+  });
+
+  it('ignores sim results, so sims never feed their own form (SREC-02)', async () => {
+    await buildLeague();
+    const simmed = await addPlayer('Simmed');
+    const other = await addPlayer('Other');
+    await addWin(simmed, other, undefined, 'simulation');
+    await addWin(simmed, other, undefined, 'simulation');
+
+    const result = await loadSimInputs({ sides: [[simmed], [other]] });
+    expect(result.ok && result.inputs.competitors.map((competitor) => competitor.form)).toEqual([
+      NEUTRAL_FORM,
+      NEUTRAL_FORM,
+    ]);
   });
 
   it('gives a player with no matches the neutral 50', async () => {

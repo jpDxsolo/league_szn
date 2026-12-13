@@ -13,7 +13,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       return badRequest('Player ID is required');
     }
 
-    const { roster: { players }, season: { seasons, standings: seasonStandings }, competition: { matches } } = getRepositories();
+    const { roster: { players }, season: { seasons, standings: seasonStandings } } = getRepositories();
 
     // Get the player
     const player = await players.findById(playerId);
@@ -27,10 +27,9 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       return notFound('Player not found');
     }
 
-    const [allSeasons, playerStandings, completedMatches] = await Promise.all([
+    const [allSeasons, playerStandings] = await Promise.all([
       seasons.list(),
       seasonStandings.listByPlayer(playerId),
-      matches.listByStatus('completed'),
     ]);
 
     // Build a map of standings by seasonId
@@ -48,14 +47,14 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         wins: standing ? (standing.wins || 0) : 0,
         losses: standing ? (standing.losses || 0) : 0,
         draws: standing ? (standing.draws || 0) : 0,
-        breakdown: buildSeasonBreakdown(playerId, season.seasonId as string, standing, completedMatches),
+        breakdown: buildSeasonBreakdown(standing),
       };
     });
 
     return success({
       ...toPublicPlayer(player, await getVerifiedCaller(event)),
       seasonRecords,
-      recordBreakdown: buildRecordBreakdown(player, completedMatches),
+      recordBreakdown: buildRecordBreakdown(player),
     });
   } catch (err) {
     console.error('Error fetching player:', err);
