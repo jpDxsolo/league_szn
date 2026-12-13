@@ -387,6 +387,36 @@ describe('Dashboard', () => {
     expect(rows[0].querySelector('.home-table__points')).toHaveTextContent('home.points');
   });
 
+  it('shows a leader with their nickname (NICK-05)', async () => {
+    mockGetStandings.mockResolvedValue({
+      sortedByWins: true,
+      players: [{ playerId: 'p1', name: 'Ann', currentWrestler: 'Edge', nickname: 'Rated R', wins: 3, losses: 1, draws: 0 }],
+    });
+
+    renderDashboard();
+
+    const row = await screen.findByRole('link', { name: /Edge/ });
+    expect(row.querySelector('.home-table__wrestler')).toHaveTextContent('"Rated R" Edge');
+    expect(row.querySelector('.home-table__player')).toHaveTextContent('Ann');
+  });
+
+  it('names a leader with no wrestler by their own name, once, with no placeholder or nickname', async () => {
+    mockGetStandings.mockResolvedValue({
+      sortedByWins: true,
+      players: [
+        { playerId: 'p1', name: 'Ann', currentWrestler: 'Needs Wrestler', nickname: 'Unused', wins: 3, losses: 1, draws: 0 },
+      ],
+    });
+
+    renderDashboard();
+
+    const row = await screen.findByRole('link', { name: /Ann/ });
+    expect(row.querySelector('.home-table__wrestler')).toHaveTextContent(/^Ann$/);
+    expect(row.querySelector('.home-table__player')).toBeNull();
+    expect(row).not.toHaveTextContent('Needs Wrestler');
+    expect(row).not.toHaveTextContent('Unused');
+  });
+
   it('falls back to all time when no listed wrestler has a result this season', async () => {
     mockGetDashboard.mockResolvedValue({
       ...emptyDashboard,

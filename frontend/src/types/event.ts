@@ -144,6 +144,8 @@ export interface EventCheckInPlayerSummary {
   playerId: string;
   name: string;
   currentWrestler: string;
+  /** NICK-05: the primary wrestler's nickname. */
+  nickname?: string;
   imageUrl?: string;
   divisionId?: string;
 }

@@ -138,6 +138,22 @@ describe('getCheckIns', () => {
     expect(body.unavailable.map((p: { playerId: string }) => p.playerId)).toEqual(['p5']);
   });
 
+  it('passes the nickname through for the roster chips (NICK-05)', async () => {
+    mockQueryAll.mockResolvedValue([]);
+    mockScan.mockResolvedValue({
+      Items: [
+        { playerId: 'p1', name: 'Alice', currentWrestler: 'Stone Cold', nickname: 'Rattlesnake' },
+        { playerId: 'p2', name: 'Bob', currentWrestler: 'The Rock' },
+      ],
+    });
+
+    const result = await getCheckIns(withAuth(makeEvent({ pathParameters: { eventId: 'evt-1' } }), 'Admin'), ctx, cb);
+
+    const body = JSON.parse(result!.body);
+    expect(body.noResponse[0].nickname).toBe('Rattlesnake');
+    expect(body.noResponse[1]).not.toHaveProperty('nickname');
+  });
+
   it('returns 403 for a non-admin (Wrestler) caller', async () => {
     const event = withAuth(makeEvent({ pathParameters: { eventId: 'evt-1' } }), 'Wrestler');
     const result = await getCheckIns(event, ctx, cb);
