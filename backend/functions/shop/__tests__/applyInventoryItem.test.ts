@@ -9,7 +9,14 @@ vi.mock('../../../lib/authenticate', async () => {
   const { fakeAuthenticate } = await import('../../__tests__/visibilityTestHelpers');
   return { authenticate: fakeAuthenticate };
 });
+vi.mock('../../../lib/notifications', () => ({
+  createNotification: vi.fn(),
+  createNotifications: vi.fn(),
+}));
+vi.mock('../../../lib/staffUsers', () => ({ listStaffUserIds: vi.fn() }));
 
+import { createNotifications } from '../../../lib/notifications';
+import { listStaffUserIds } from '../../../lib/staffUsers';
 import { buildInMemoryRepositories } from '../../../lib/repositories/inMemory';
 import {
   resetRepositoriesForTesting,
@@ -20,6 +27,7 @@ import { DEFAULT_ECONOMY_SETTINGS } from '../../../lib/policies/economyDefaults'
 import { DEFAULT_INJURY_TUNABLES } from '../../../lib/policies/fatigueDefaults';
 import { returnDate } from '../../../lib/policies/fatigue';
 import { toCurrentInjury } from '../../../lib/repositories/injuries';
+import { ConcurrencyError } from '../../../lib/repositories/errors';
 import type { InjuryShieldEffect, InventoryItem, SimBoost } from '../../../lib/repositories/types';
 import type { PurchasableItem } from '../../../lib/economy/effects';
 import { refundSimBoosts } from '../../../lib/economy/refundSimBoosts';
@@ -120,6 +128,8 @@ beforeEach(async () => {
   await repos.roster.players.update(playerId, { userId: PLAYER_SUB });
   rivalId = (await repos.roster.players.create({ name: 'Rival', currentWrestler: 'Mankind' })).playerId;
   await repos.roster.players.update(rivalId, { userId: RIVAL_SUB });
+  vi.mocked(createNotifications).mockReset().mockResolvedValue(undefined);
+  vi.mocked(listStaffUserIds).mockReset().mockResolvedValue(['admin-sub', 'mod-sub']);
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -332,6 +342,89 @@ describe('POST /inventory/{itemId}/apply (SHOP-03)', () => {
   it('needs the Wrestler role', async () => {
     await own(playerId, 'injuryShield');
     expect((await apply('injuryShield-1', undefined, bearer(PLAYER_SUB, 'Fantasy'))).statusCode).toBe(403);
+  });
+});
+
+describe('staff notifications on apply (SHOP-04)', () => {
+  const sentNotifications = () => vi.mocked(createNotifications).mock.calls.flatMap(([batch]) => batch);
+
+  it('sends each staff member one shop_item_applied notification, and not the player', async () => {
+    vi.mocked(listStaffUserIds).mockResolvedValue(['admin-sub', PLAYER_SUB, 'mod-sub']);
+    await setStamina(playerId, 55);
+    await own(playerId, 'staminaTopUp');
+
+    const { statusCode } = await apply('staminaTopUp-1');
+
+    expect(statusCode).toBe(200);
+    expect(createNotifications).toHaveBeenCalledTimes(1);
+    const sent = sentNotifications();
+    expect(sent.map((notification) => notification.userId).sort()).toEqual(['admin-sub', 'mod-sub']);
+    for (const notification of sent) {
+      expect(notification).toEqual({
+        userId: notification.userId,
+        type: 'shop_item_applied',
+        message: `The Rock used Stamina top-up: stamina 55 → ${55 + shop.staminaTopUp.amount}`,
+        sourceId: 'staminaTopUp-1',
+        sourceType: 'economy',
+      });
+    }
+  });
+
+  it('summarises rehab, shield and sim interference outcomes', async () => {
+    await injure(playerId, 4);
+    await own(playerId, 'rehab');
+    await own(playerId, 'injuryShield');
+    const matchId = await scheduleMatch([playerId, rivalId]);
+    await own(playerId, 'simInterference');
+
+    expect((await apply('rehab-1')).statusCode).toBe(200);
+    expect((await apply('injuryShield-1')).statusCode).toBe(200);
+    expect((await apply('simInterference-1', { target: matchId })).statusCode).toBe(200);
+
+    const messages = [...new Set(sentNotifications().map((notification) => notification.message))];
+    const back = returnDate(INJURY_STARTED_AT, 3, TZ)
+      .toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    expect(messages).toEqual([
+      `The Rock used Rehab: back ${back}`,
+      `The Rock used Injury shield: shield for ${shop.injuryShield.matches} matches`,
+      'The Rock used Sim interference: boost on the singles match on Jan 1',
+    ]);
+  });
+
+  it('still applies the item and returns 200 when createNotifications throws', async () => {
+    vi.mocked(createNotifications).mockRejectedValue(new Error('notifications down'));
+    await own(playerId, 'injuryShield');
+
+    const { statusCode, body } = await apply('injuryShield-1');
+
+    expect(statusCode).toBe(200);
+    expect(body.item).toMatchObject({ status: 'applied' });
+    expect((await itemOf(playerId, 'injuryShield-1')).status).toBe('applied');
+    expect(console.error).toHaveBeenCalled();
+  });
+
+  it('still applies the item when listing staff throws', async () => {
+    vi.mocked(listStaffUserIds).mockRejectedValue(new Error('cognito down'));
+    await own(playerId, 'injuryShield');
+
+    const { statusCode } = await apply('injuryShield-1');
+
+    expect(statusCode).toBe(200);
+    expect((await itemOf(playerId, 'injuryShield-1')).status).toBe('applied');
+    expect(createNotifications).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing for a refused apply, a 404 or a conflict', async () => {
+    await own(playerId, 'staminaTopUp');
+    expect((await apply('staminaTopUp-1')).statusCode).toBe(409);
+    expect((await apply('nope')).statusCode).toBe(404);
+
+    await setStamina(playerId, 40);
+    vi.spyOn(repos, 'runInTransaction').mockRejectedValue(new ConcurrencyError('Player', playerId));
+    expect((await apply('staminaTopUp-1')).statusCode).toBe(409);
+
+    expect(listStaffUserIds).not.toHaveBeenCalled();
+    expect(createNotifications).not.toHaveBeenCalled();
   });
 });
 
