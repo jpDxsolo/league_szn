@@ -12,7 +12,8 @@
  * Form is the "strength of victories" score, see `strengthOfVictoriesForm`.
  * The window is the season (the given one, else the active one); with no
  * season it is each sim player's last FORM_RECENT_MATCH_LIMIT completed
- * matches. Completed matches are read with one `listCompleted()` call.
+ * matches. Completed matches are read with one `listCompleted()` call, and
+ * only official results count (SREC-02), so sims never feed their own form.
  *
  * Condition (INJ-09): when the `injuries` feature is on, each competitor gets
  * its stamina and injury state and a `condition` rating modifier from
@@ -45,6 +46,7 @@ import {
 } from '../policies/leaguePoints';
 import { toLeagueMatch } from '../stats/leagueStandings';
 import { matchResultTime } from '../matchTime';
+import { isOfficialResult } from '../matchResultSource';
 import { isTeamsList } from '../tagTeams/sideBilling';
 
 /** Matches per player used for form when there is no season. */
@@ -226,7 +228,7 @@ export async function loadSimInputs(request: LoadSimInputsRequest): Promise<Load
   const repos = getRepositories();
   const uniqueIds = [...new Set(request.sides.flat())];
 
-  const [players, divisions, completed, activeSeason, features] = await Promise.all([
+  const [players, divisions, allCompleted, activeSeason, features] = await Promise.all([
     Promise.all(uniqueIds.map((playerId) => repos.roster.players.findById(playerId))),
     repos.leagueOps.divisions.list(),
     repos.competition.matches.listCompleted(),
@@ -242,6 +244,9 @@ export async function loadSimInputs(request: LoadSimInputsRequest): Promise<Load
   if (missingPlayerIds.length > 0) return { ok: false, missingPlayerIds };
 
   const divisionsById = new Map<string, Division>(divisions.map((division) => [division.divisionId, division]));
+
+  // SREC-02: form reads official results only, so sims don't feed themselves.
+  const completed = allCompleted.filter(isOfficialResult);
 
   const seasonId = request.seasonId ?? activeSeason?.seasonId;
   let formWindow: FormWindow;
