@@ -1287,7 +1287,8 @@
       "subtitle": "Every player's balance and every payment in the league. Only staff can see this page.",
       "tabs": {
         "balances": "Balances",
-        "payouts": "Payouts"
+        "payouts": "Payouts",
+        "inventory": "Inventory"
       },
       "summary": {
         "total": "Total held by players",
@@ -1332,6 +1333,48 @@
       "shownTotals_other": "{{count}} entries shown: {{paidIn}} paid in, {{takenOut}} taken out.",
       "balancesFailed": "Could not load balances.",
       "feedFailed": "Could not load payouts.",
+      "inventory": {
+        "totalSpent": "Total spent in the shop",
+        "summary": {
+          "bought": "Bought",
+          "unused": "Unused",
+          "used": "Used",
+          "refunded": "Refunded",
+          "spent": "Spent"
+        },
+        "columns": {
+          "item": "Item",
+          "status": "Status",
+          "bought": "Bought",
+          "used": "Used",
+          "outcome": "Outcome"
+        },
+        "status": {
+          "unused": "Unused",
+          "applied": "Used",
+          "refunded": "Refunded"
+        },
+        "filters": {
+          "status": "Status",
+          "notRefunded": "Unused + used",
+          "allStatuses": "All statuses",
+          "item": "Item",
+          "allItems": "All items"
+        },
+        "outcome": {
+          "refunded": "Refunded {{date}}",
+          "healed": "Injury healed",
+          "rehab": "Now returns {{date}}",
+          "stamina": "Stamina {{from}} → {{to}}",
+          "shield_one": "{{percent}}% less injury chance for {{count}} match",
+          "shield_other": "{{percent}}% less injury chance for {{count}} matches",
+          "simBoost": "+{{boost}}% rating in a simulated match"
+        },
+        "empty": "No items match these filters.",
+        "loadMore": "Show older items",
+        "summaryFailed": "Could not load the purchase summary.",
+        "listFailed": "Could not load the inventory."
+        },
       "noteRefund": "{{item}} refund",
       "drawer": {
         "open": "Open {{name}}'s finances",

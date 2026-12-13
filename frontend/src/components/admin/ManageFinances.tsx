@@ -28,6 +28,7 @@ import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
 import AdminNotice from './AdminNotice';
+import InventoryTab from './finances/InventoryTab';
 import { ledgerNoteLabel } from './finances/ledgerNote';
 import PlayerFinanceDrawer from './finances/PlayerFinanceDrawer';
 import './adminContent.css';
@@ -50,7 +51,7 @@ const KIND_TONES: Partial<Record<LedgerEntryKind, BadgeTone>> = {
   gmAdjust: 'warning',
 };
 
-type FinancesTab = 'balances' | 'payouts';
+type FinancesTab = 'balances' | 'payouts' | 'inventory';
 
 interface FeedFilters {
   type: string;
@@ -468,6 +469,7 @@ export default function ManageFinances() {
         items={[
           { value: 'balances', label: t('admin.finances.tabs.balances'), content: balancesContent },
           { value: 'payouts', label: t('admin.finances.tabs.payouts'), content: payoutsContent },
+          { value: 'inventory', label: t('admin.finances.tabs.inventory'), content: <InventoryTab players={players} /> },
         ]}
       />
 
