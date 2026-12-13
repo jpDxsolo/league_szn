@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { LEDGER_ENTRY_KINDS, type LedgerEntryKind } from '../../services/api/contracts.api';
 import {
   financesApi,
@@ -27,6 +28,8 @@ import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
 import AdminNotice from './AdminNotice';
+import { ledgerNoteLabel } from './finances/ledgerNote';
+import PlayerFinanceDrawer from './finances/PlayerFinanceDrawer';
 import './adminContent.css';
 import './adminRoster.css';
 import './ManageFinances.css';
@@ -97,6 +100,20 @@ export default function ManageFinances() {
 
   const [bonusPlayer, setBonusPlayer] = useState<PlayerBalanceRow | null>(null);
   const [finesPlayer, setFinesPlayer] = useState<PlayerBalanceRow | null>(null);
+
+  // FINP-02: `?player=<id>` opens that player's drawer, so links can deep-link to it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const drawerPlayerId = searchParams.get('player');
+  const openDrawer = (playerId: string) => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    next.set('player', playerId);
+    return next;
+  });
+  const closeDrawer = () => setSearchParams((current) => {
+    const next = new URLSearchParams(current);
+    next.delete('player');
+    return next;
+  });
 
   const loadBalances = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -234,9 +251,9 @@ export default function ManageFinances() {
       align: 'end',
       render: (player) => (
         <div className="ar-row-actions">
-          <Button variant="secondary" size="sm" onClick={() => showHistory(player)}>{t('admin.finances.history')}</Button>
-          <Button variant="ghost" size="sm" onClick={() => setBonusPlayer(player)}>{t('economyBonus.open')}</Button>
-          <Button variant="ghost" size="sm" onClick={() => setFinesPlayer(player)}>{t('economyFines.open')}</Button>
+          <Button variant="secondary" size="sm" onClick={(event) => { event.stopPropagation(); showHistory(player); }}>{t('admin.finances.history')}</Button>
+          <Button variant="ghost" size="sm" onClick={(event) => { event.stopPropagation(); setBonusPlayer(player); }}>{t('economyBonus.open')}</Button>
+          <Button variant="ghost" size="sm" onClick={(event) => { event.stopPropagation(); setFinesPlayer(player); }}>{t('economyFines.open')}</Button>
         </div>
       ),
     },
@@ -280,7 +297,7 @@ export default function ManageFinances() {
     {
       key: 'note',
       header: t('admin.finances.columns.note'),
-      render: (entry) => <span className="finances__note">{entry.note ?? ''}</span>,
+      render: (entry) => <span className="finances__note">{ledgerNoteLabel(entry.note, t)}</span>,
       hideOnMobile: true,
     },
   ];
@@ -358,6 +375,8 @@ export default function ManageFinances() {
         columns={balanceColumns}
         rows={visiblePlayers}
         rowKey={(player) => player.playerId}
+        onRowClick={(player) => openDrawer(player.playerId)}
+        rowLabel={(player) => t('admin.finances.drawer.open', { name: player.name })}
         empty={<EmptyState title={t('admin.finances.noPlayers')} />}
       />
     </div>
@@ -461,6 +480,16 @@ export default function ManageFinances() {
         player={finesPlayer ? { playerId: finesPlayer.playerId, name: finesPlayer.name } : null}
         onClose={() => setFinesPlayer(null)}
         onChanged={refreshAll}
+      />
+      <PlayerFinanceDrawer
+        playerId={drawerPlayerId}
+        player={drawerPlayerId ? players.find((player) => player.playerId === drawerPlayerId) : undefined}
+        onClose={closeDrawer}
+        onShowHistory={(playerId) => {
+          setFilters({ ...EMPTY_FILTERS, playerId });
+          setTab('payouts');
+          closeDrawer();
+        }}
       />
     </div>
   );
