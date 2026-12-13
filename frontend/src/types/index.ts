@@ -201,6 +201,8 @@ export interface WrestlerMove {
 export const MAX_MOVES = 5;
 export const MAX_MOVE_NAME_LENGTH = 60;
 export const MAX_BIO_LENGTH = 500;
+/** NICK-01: per-slot nickname limit. Mirrors backend/functions/players/nicknameFields.ts. */
+export const MAX_NICKNAME_LENGTH = 40;
 
 /** GET /players/booking-summary — per-player booking recency and streak (staff only). */
 export interface PlayerBookingInfo {
