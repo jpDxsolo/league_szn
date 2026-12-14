@@ -316,6 +316,24 @@ export function getVisibleTabs(section: NavSection, context: NavContext): NavTab
   return section.tabs.filter((tab) => isTabVisible(tab, context));
 }
 
+/**
+ * BDG-09: whether a section's main-nav item gets a "something new inside" dot:
+ * any visible tab with a non-zero badge. Patch notes are counted outside the
+ * badge store, so their count is passed in. On phones Admin hangs off the Me
+ * hub, so staff queues roll up into Me for Admins and Moderators.
+ */
+export function sectionHasBadge(
+  section: NavSection,
+  context: NavContext,
+  badges: NavBadges,
+  patchNotesCount: number,
+): boolean {
+  const valueOf = (key: NavBadgeKey) => (key === 'patchNotes' ? patchNotesCount : badgeValue(key, badges));
+  const tabBadged = getVisibleTabs(section, context).some((tab) => tab.badgeKey !== undefined && valueOf(tab.badgeKey) !== 0);
+  if (tabBadged) return true;
+  return section.key === 'me' && context.isAdminOrModerator && valueOf('staffTotal') > 0;
+}
+
 /** Sections with nothing to show are dropped, such as Storylines with all three flags off. */
 export function getVisibleSections(context: NavContext): NavSection[] {
   return NAV_SECTIONS.filter((section) => section.key === 'me' || getVisibleTabs(section, context).length > 0);

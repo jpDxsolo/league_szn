@@ -79,6 +79,27 @@
   flex-shrink: 0;
 }
 
+/* BDG-09: the icon's box, so the section dot sits on the icon's top-right corner
+   and never reaches the label below or a neighbouring tab. */
+.bottom-tab-bar__icon-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.bottom-tab-bar__dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  background-color: var(--color-pink);
+  border-radius: 50%;
+  /* A ring in the bar colour keeps the dot apart from the icon's strokes. */
+  box-shadow: 0 0 0 2px var(--color-bg);
+  pointer-events: none;
+}
+
 .bottom-tab-bar__label {
   font-size: 0.9375rem;
   font-weight: 600;

@@ -16,3 +16,20 @@ The Dashboard is the first page in the Home section. It shows what's happening i
 ## Getting Around
 
 Most panels have a link to the full page, such as **All titles**, **All matches** and **Full standings**. To go anywhere else, use the sections in the main navigation. See [Getting started](getting-started) for what's in each one.
+
+## Menu badges
+
+When you're signed in, small badges in the menu point out what's new since you last looked:
+
+- **Standings** — ▲ or ▼ and the number of places you've moved in your division table.
+- **Contenders** — the number of titles where your contender rank has changed.
+- **Awards** — the number of awards you've newly taken the lead in this season.
+- **Shop** — the number of new items on sale.
+- **Inventory** — the number of items you've bought but not used yet.
+- **Patch Notes** — the number of releases you haven't read. You see this one when signed out too.
+
+Opening Standings, Contenders, Awards, Shop or Patch Notes clears that badge, on every device you use. The Inventory badge goes down as you use your items.
+
+Admins and Moderators also see badges on **Factions**, **Tag Teams** and **Admin** for requests waiting on staff. Opening those pages doesn't clear them: they only go down once the requests are dealt with.
+
+On a phone the pages sit inside the sections at the bottom of the screen, so a section with a badge inside shows a dot on its icon. Admin is reached from **Me**, so staff requests light up the Me dot.
