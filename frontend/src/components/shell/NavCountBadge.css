@@ -15,3 +15,8 @@
   background-color: var(--color-pink);
   border-radius: var(--radius-pill);
 }
+
+/* BDG-11: in the section tab row the pill follows the label instead of pushing to the far edge. */
+.section-tabs__link .nav-count-badge {
+  margin-left: 6px;
+}

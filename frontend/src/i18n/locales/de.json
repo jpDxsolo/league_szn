@@ -300,7 +300,9 @@
     "shop": "Shop",
     "inventory": "Inventar",
     "badges": {
-      "unusedInventory": "{{count}} unbenutzt"
+      "unusedInventory": "{{count}} unbenutzt",
+      "patchNotes_one": "{{count}} neues Release",
+      "patchNotes_other": "{{count}} neue Releases"
     },
     "groups": {
       "core": "Liga",

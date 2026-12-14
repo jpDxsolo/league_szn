@@ -20,6 +20,7 @@ import type { GmInterferenceRepository } from './gmInterference'; // ECO-09
 import type { InjuriesRepository } from './injuries'; // INJ-03
 import type { ContractsRepository } from './contracts';
 import type { InventoryRepository } from './inventory'; // SHOP-01
+import type { NavBadgesRepository } from './navBadges'; // BDG-01
 import type { UnitOfWorkFactory } from './unitOfWork';
 
 export interface Repositories {
@@ -48,6 +49,9 @@ export interface Repositories {
 
   // SHOP-01
   inventory: InventoryRepository;
+
+  // BDG-01
+  navBadges: NavBadgesRepository;
 
   runInTransaction: UnitOfWorkFactory;
 

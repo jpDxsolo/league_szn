@@ -67,7 +67,7 @@ export type NavFeature = 'challenges' | 'promos' | 'contenders' | 'statistics' |
 export type SectionKey = 'home' | 'events' | 'rankings' | 'storylines' | 'me';
 
 /** SHOP-06: which live count a nav item shows as a pill. */
-export type NavBadgeKey = 'unusedInventory';
+export type NavBadgeKey = 'unusedInventory' | 'patchNotes';
 
 export interface NavTab {
   path: string;
@@ -132,7 +132,7 @@ export const NAV_SECTIONS: NavSection[] = [
     tabs: [
       { path: '/', labelKey: 'nav.dashboard', icon: House },
       { path: '/news', labelKey: 'nav.news', icon: Newspaper },
-      { path: '/patch-notes', labelKey: 'nav.patchNotes', icon: ScrollText },
+      { path: '/patch-notes', labelKey: 'nav.patchNotes', icon: ScrollText, badgeKey: 'patchNotes' },
       { path: '/activity', labelKey: 'nav.activity', icon: Activity },
     ],
   },

@@ -21,6 +21,7 @@ import { DynamoGmInterferenceRepository } from './DynamoGmInterferenceRepository
 import { DynamoInjuriesRepository } from './DynamoInjuriesRepository'; // INJ-03
 import { DynamoContractsRepository } from './DynamoContractsRepository';
 import { DynamoInventoryRepository } from './DynamoInventoryRepository'; // SHOP-01
+import { DynamoNavBadgesRepository } from './DynamoNavBadgesRepository'; // BDG-01
 import { createDynamoUnitOfWorkFactory } from './DynamoUnitOfWork';
 import { dynamoClearAllData, dynamoExportAllData, dynamoImportAllData } from './adminOps';
 
@@ -50,6 +51,9 @@ registerDriver('dynamo', (): Repositories => ({
 
   // SHOP-01
   inventory: new DynamoInventoryRepository(),
+
+  // BDG-01
+  navBadges: new DynamoNavBadgesRepository(),
 
   runInTransaction: createDynamoUnitOfWorkFactory(),
   clearAllData: dynamoClearAllData,

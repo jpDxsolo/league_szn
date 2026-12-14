@@ -259,3 +259,7 @@ export {
   inventoryRowId,
   isInventoryItemStatus,
 } from './inventory';
+
+// BDG-01
+export type { NavBadgeSectionKey, NavBadgeSections, NavBadgeState, NavBadgesRepository, SeenVersion } from './navBadges';
+export { compareReleaseVersions, isReleaseVersion } from './navBadges';
