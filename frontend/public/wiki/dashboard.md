@@ -26,7 +26,7 @@ When you're signed in, small badges in the menu point out what's new since you l
 - **Awards** — the number of awards you've newly taken the lead in this season.
 - **Shop** — the number of new items on sale.
 - **Inventory** — the number of items you've bought but not used yet.
-- **Patch Notes** — the number of releases you haven't read. You see this one when signed out too.
+- **Patch Notes** — the number of releases you haven't read. On your first visit only the latest release counts. You see this one when signed out too.
 
 Opening Standings, Contenders, Awards, Shop or Patch Notes clears that badge, on every device you use. The Inventory badge goes down as you use your items.
 

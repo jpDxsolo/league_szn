@@ -56,11 +56,32 @@ afterEach(() => {
 });
 
 describe('patch notes badge for guests', () => {
-  it('baselines a first visit to the latest release with no badge', async () => {
+  it('shows the latest release as unread on a first visit', async () => {
     render(<Count />);
+    expect(await count()).toBe('1');
+    expect(localStorage.getItem(PATCH_NOTES_SEEN_STORAGE_KEY)).toBe('1.7.0');
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('clears the first-visit badge once Patch Notes is opened', async () => {
+    render(<Count />);
+    expect(await count()).toBe('1');
+    act(() => markPatchNotesSeen('1.8.0'));
     expect(await count()).toBe('0');
     expect(localStorage.getItem(PATCH_NOTES_SEEN_STORAGE_KEY)).toBe('1.8.0');
-    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('shows 1 on a first visit when there is only one release', async () => {
+    versions = ['1.0.0'];
+    render(<Count />);
+    expect(await count()).toBe('1');
+    expect(localStorage.getItem(PATCH_NOTES_SEEN_STORAGE_KEY)).toBe('0.0.0');
+  });
+
+  it('shows 1 on a first visit even when the list is not newest-first', async () => {
+    versions = ['1.6.0', '1.8.0', '1.7.0'];
+    render(<Count />);
+    expect(await count()).toBe('1');
   });
 
   it('counts releases newer than the one last opened', async () => {
@@ -92,11 +113,11 @@ describe('patch notes badge for signed-in users', () => {
     expect(api.markPatchNotesSeen).not.toHaveBeenCalled();
   });
 
-  it('baselines silently on the server the first time', async () => {
+  it('shows the latest release as unread the first time and stores that on the server', async () => {
     api.get.mockResolvedValue({});
     render(<Count />);
-    expect(await count()).toBe('0');
-    expect(api.markPatchNotesSeen).toHaveBeenCalledWith('1.8.0');
+    expect(await count()).toBe('1');
+    expect(api.markPatchNotesSeen).toHaveBeenCalledWith('1.7.0');
   });
 
   it('saves once when Patch Notes is opened, and never moves back', async () => {
