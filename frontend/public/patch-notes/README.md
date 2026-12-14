@@ -37,11 +37,27 @@ The site was 1.0 before patch notes existed. The first post is 1.1.0.
 ## Publishing the next release
 
 1. Write `vX.Y.Z.md` here and `de/vX.Y.Z.md` in German.
-2. End each section with a `**Read more:**` line that links to the wiki articles explaining that feature, e.g. `[Call-Ups: Young Boys to the Main Roster](/guide/wiki/call-ups)`. Use the same paths in the German post, with the German article titles from `wiki.articles.*` in `de.json`. Only link to articles that exist, and never to staff-only (`adminOnly`) articles: patch notes are public.
+2. End each section with a `**Read more:**` line that links to the wiki articles explaining that feature, e.g. `[Call-Ups: Young Boys to the Main Roster](/guide/wiki/call-ups)`. Use the same paths in the German post, with the German article titles from `wiki.articles.*` in `de.json`. Only link to articles that exist, and link staff-only (`adminOnly`) articles only inside a staff-only block (see below).
 3. Add the entry to the **top** of `releases` in `index.json`, with `title`, `summary`, `titleDe` and `summaryDe`.
 4. Set `version` in `frontend/package.json` (and the two matching lines at the top of `package-lock.json`) to the new version.
 5. Update `next-features.md` and `de/next-features.md`: remove what just shipped and add what's next. Don't link to wiki articles that don't exist yet.
 6. Run `npx vitest run src/components/patchNotes` in `frontend/`.
+
+## Staff-only sections
+
+Changes only GMs see (admin pages, tools, scripts) go in a block that only Admins and Moderators are shown:
+
+```markdown
+<!-- staff -->
+## For the GMs: Finances
+
+- ...
+
+**Read more:** [Economy (Admin)](/guide/wiki/admin-economy)
+<!-- /staff -->
+```
+
+Put staff blocks after the player sections, with the same markers in the German post. Players get the post with the blocks removed (`staffBlocks.ts`). The files are public, so this keeps admin detail off the page, not secret. Keep the release `summary` in `index.json` player-facing.
 
 ## Copy rules
 
@@ -56,6 +72,7 @@ The site was 1.0 before patch notes existed. The first post is 1.1.0.
 - releases are not strictly newest first by version, or dates go up down the list
 - a `file` doesn't exist
 - `frontend/package.json` `version` is not the latest release
-- a `/guide/wiki/<slug>` link in any post points to an article that isn't in `public/wiki/index.json`, or to a staff-only one
+- a `/guide/wiki/<slug>` link in any post points to an article that isn't in `public/wiki/index.json`, or to a staff-only one outside a staff-only block
+- a `<!-- staff -->` block isn't closed with `<!-- /staff -->`
 - an image in any post points to a file that doesn't exist under `public/`
 - a file in `images/` is not in a `vX.Y.Z` folder, is not WebP or PNG, or is over 200 KB

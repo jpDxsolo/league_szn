@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next';
 import Badge from '../ui/Badge';
 import EmptyState from '../ui/EmptyState';
 import Skeleton from '../ui/Skeleton';
+import { useAuth } from '../../contexts/AuthContext';
 import PatchNotesMarkdown from './PatchNotesMarkdown';
+import { markdownForReader } from './staffBlocks';
 import {
   formatReleaseDate,
   releaseTitle,
@@ -22,6 +24,7 @@ interface ReleasePostProps {
 export default function ReleasePost({ release, isLatest, locale }: ReleasePostProps) {
   const { t } = useTranslation();
   const { markdown, loading, failed } = usePatchNotesMarkdown(release.file, locale);
+  const { isAdminOrModerator } = useAuth();
 
   return (
     <article className="patch-notes-release" aria-labelledby="patch-notes-release-title">
@@ -45,7 +48,7 @@ export default function ReleasePost({ release, isLatest, locale }: ReleasePostPr
               {t('patchNotes.showingEnglishFallback')}
             </p>
           )}
-          <PatchNotesMarkdown content={markdown.content} />
+          <PatchNotesMarkdown content={markdownForReader(markdown.content, isAdminOrModerator)} />
         </>
       )}
     </article>

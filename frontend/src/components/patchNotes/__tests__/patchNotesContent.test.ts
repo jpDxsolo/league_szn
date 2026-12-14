@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { PatchNotesIndex } from '../patchNotesData';
 import { compareVersions, isValidVersion } from '../versions';
+import { staffBlocksBalanced, stripStaffBlocks } from '../staffBlocks';
 
 const patchNotesRoot = join(process.cwd(), 'public/patch-notes');
 const wikiRoot = join(process.cwd(), 'public/wiki');
@@ -113,14 +114,21 @@ describe('patch notes links', () => {
     expect(problems).toEqual([]);
   });
 
-  it('never links the public patch notes to staff-only wiki articles', () => {
+  it('closes every staff-only block it opens', () => {
+    const unbalanced = markdownFiles(patchNotesRoot)
+      .filter((file) => !staffBlocksBalanced(readFileSync(file, 'utf8')))
+      .map((file) => file.slice(patchNotesRoot.length + 1));
+    expect(unbalanced).toEqual([]);
+  });
+
+  it('links staff-only wiki articles only inside staff-only blocks', () => {
     const staffOnly = new Set(
       (JSON.parse(readFileSync(join(wikiRoot, 'index.json'), 'utf8')) as { slug: string; adminOnly?: boolean }[])
         .filter((entry) => entry.adminOnly)
         .map((entry) => entry.slug)
     );
     const staffLinks = markdownFiles(patchNotesRoot).flatMap((file) => {
-      const markdown = readFileSync(file, 'utf8');
+      const markdown = stripStaffBlocks(readFileSync(file, 'utf8'));
       return [...markdown.matchAll(/\]\(\/guide\/wiki\/([^)#\s]+)/g)]
         .map((link) => link[1]!)
         .filter((slug) => staffOnly.has(slug))
