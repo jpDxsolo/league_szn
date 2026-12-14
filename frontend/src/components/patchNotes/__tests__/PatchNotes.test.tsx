@@ -3,7 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { PatchNotesIndex } from '../patchNotesData';
 
-const { language } = vi.hoisted(() => ({ language: { current: 'en' } }));
+const { language, auth } = vi.hoisted(() => ({ language: { current: 'en' }, auth: { isAdminOrModerator: false } }));
+
+vi.mock('../../../contexts/AuthContext', () => ({
+  useAuth: () => auth,
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -39,7 +43,7 @@ const INDEX: PatchNotesIndex = {
 const FILES: Record<string, string> = {
   '/patch-notes/v1.2.0.md': '## Ladder\n\nClimb it. [Divisions](/guide/wiki/divisions)',
   '/patch-notes/de/v1.2.0.md': '## Leiter\n\nKletter hoch.',
-  '/patch-notes/v1.1.0.md': '## Teams\n\nTag teams are ranked.',
+  '/patch-notes/v1.1.0.md': '## Teams\n\nTag teams are ranked.\n\n<!-- staff -->\n## For the GMs\n\nApprove teams faster.\n<!-- /staff -->\n',
   '/patch-notes/next-features.md': '## Promotion & Relegation\n\nComing soon.',
   '/patch-notes/de/next-features.md': '## Auf- und Abstieg\n\nBald.',
 };
@@ -76,6 +80,7 @@ function renderAt(path: string) {
 describe('PatchNotes', () => {
   beforeEach(() => {
     language.current = 'en';
+    auth.isAdminOrModerator = false;
     mockFetch();
   });
 
@@ -166,5 +171,20 @@ describe('PatchNotes', () => {
     mockFetch(null);
     renderAt('/patch-notes');
     expect(await screen.findByText('patchNotes.loadFailed')).toBeInTheDocument();
+  });
+
+  it('hides staff-only sections from players', async () => {
+    renderAt('/patch-notes/v1.1.0');
+    expect(await screen.findByText('Tag teams are ranked.')).toBeInTheDocument();
+    expect(screen.queryByText('For the GMs')).not.toBeInTheDocument();
+    expect(screen.queryByText('Approve teams faster.')).not.toBeInTheDocument();
+  });
+
+  it('shows staff-only sections to Admins and Moderators', async () => {
+    auth.isAdminOrModerator = true;
+    renderAt('/patch-notes/v1.1.0');
+    expect(await screen.findByText('Approve teams faster.')).toBeInTheDocument();
+    expect(screen.getByText('For the GMs')).toBeInTheDocument();
+    expect(screen.queryByText(/staff -->/)).not.toBeInTheDocument();
   });
 });
