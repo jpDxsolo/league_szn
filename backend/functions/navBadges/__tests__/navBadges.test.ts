@@ -112,7 +112,7 @@ describe('GET /me/nav-badges', () => {
   it('works for staff without a player', async () => {
     await markSeen({ key: 'patchNotes', version: '1.8.0' }, MODERATOR);
     const res = await getBadges(MODERATOR);
-    expect(res.body).toEqual({ patchNotesSeen: '1.8.0' });
+    expect(res.body).toEqual({ patchNotesSeen: '1.8.0', staff: { factions: 0, tagTeams: 0 } });
   });
 });
 
@@ -126,7 +126,7 @@ describe('POST /me/nav-badges/seen', () => {
 
   it('keeps each user separate', async () => {
     await markSeen({ key: 'patchNotes', version: '1.8.0' });
-    expect((await getBadges(MODERATOR)).body).toEqual({});
+    expect((await getBadges(MODERATOR)).body).not.toHaveProperty('patchNotesSeen');
   });
 
   it('moves forward to a newer release', async () => {
@@ -326,6 +326,51 @@ describe('callers without a player (BDG-04)', () => {
     const res = await markSeen({ key: 'standings' }, MODERATOR);
     expect(res.statusCode).toBe(200);
     expect(putSection).not.toHaveBeenCalled();
+  });
+});
+
+describe('staff approval counts (BDG-05)', () => {
+  const ADMIN = bearer('admin-sub', 'Admin');
+  const WRESTLER_MODERATOR = bearer('wrestler-sub', 'Wrestler,Moderator');
+
+  beforeEach(async () => {
+    const { stables, tagTeams } = repos.roster;
+    await stables.create({ name: 'Pending One', leaderId: 'p1', memberIds: ['p1', 'p2'], status: 'pending' });
+    await stables.create({ name: 'Pending Two', leaderId: 'p3', memberIds: ['p3', 'p4'], status: 'pending' });
+    await stables.create({ name: 'Approved', leaderId: 'p5', memberIds: ['p5', 'p6'], status: 'approved' });
+    await tagTeams.create({ name: 'Waiting On Staff', player1Id: 'p1', player2Id: 'p2', status: 'pending_admin' });
+    await tagTeams.create({ name: 'Waiting On Partner', player1Id: 'p3', player2Id: 'p4', status: 'pending_partner' });
+    await tagTeams.create({ name: 'Active', player1Id: 'p5', player2Id: 'p6', status: 'active' });
+  });
+
+  it('counts pending factions and tag teams awaiting staff for a Moderator', async () => {
+    const res = await getBadges(MODERATOR);
+    expect(res.body.staff).toEqual({ factions: 2, tagTeams: 1 });
+  });
+
+  it('counts them for an Admin too', async () => {
+    expect((await getBadges(ADMIN)).body.staff).toEqual({ factions: 2, tagTeams: 1 });
+  });
+
+  it('gives a Wrestler no staff block', async () => {
+    expect((await getBadges(WRESTLER)).body).not.toHaveProperty('staff');
+  });
+
+  it('gives a Wrestler who is also a Moderator both blocks', async () => {
+    await seedPlayer();
+    const res = await getBadges(WRESTLER_MODERATOR);
+    expect(res.body.staff).toEqual({ factions: 2, tagTeams: 1 });
+    expect(res.body.standings).toEqual({ movement: 0 });
+  });
+
+  it('leaves out staff when factions and tag teams are off', async () => {
+    await setFeatures({ stables: false });
+    expect((await getBadges(MODERATOR)).body).not.toHaveProperty('staff');
+  });
+
+  it('returns the staff block from POST seen as well', async () => {
+    const res = await markSeen({ key: 'patchNotes', version: '1.8.0' }, MODERATOR);
+    expect(res.body).toEqual({ patchNotesSeen: '1.8.0', staff: { factions: 2, tagTeams: 1 } });
   });
 });
 

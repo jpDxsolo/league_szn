@@ -1,4 +1,5 @@
 import type { AuthContext } from '../../lib/auth';
+import { isStaff } from '../../lib/optionalCaller';
 import {
   getRepositories,
   type FeatureFlags,
@@ -96,6 +97,20 @@ async function playerBadges(
   };
 }
 
+/**
+ * BDG-05: the approval queues an Admin or Moderator works through. Live
+ * counts with no "seen" state: factions awaiting approval, and tag teams
+ * the partner accepted (`pending_admin`; `pending_partner` isn't staff's yet).
+ */
+async function staffBadges(): Promise<NonNullable<NavBadgesResponse['staff']>> {
+  const { roster: { stables, tagTeams } } = getRepositories();
+  const [pendingStables, pendingTagTeams] = await Promise.all([
+    stables.listByStatus('pending'),
+    tagTeams.listByStatus('pending_admin'),
+  ]);
+  return { factions: pendingStables.length, tagTeams: pendingTagTeams.length };
+}
+
 /** The caller's player, the stored badge state and the feature flags, loaded together. */
 async function loadCaller(userId: string) {
   const { navBadges, roster: { players }, user: { siteConfig } } = getRepositories();
@@ -108,14 +123,20 @@ async function loadCaller(userId: string) {
 }
 
 /**
- * The full `/me/nav-badges` body (BDG-04): patch notes for everyone, player
- * blocks only when the caller has a player and the feature is on.
+ * The full `/me/nav-badges` body: patch notes for everyone, player blocks
+ * (BDG-04) only when the caller has a player and the feature is on, and
+ * `staff` (BDG-05) for Admins and Moderators while factions and tag teams are on.
  */
 export async function buildNavBadges(caller: AuthContext): Promise<NavBadgesResponse> {
   const { state, player, features } = await loadCaller(caller.sub);
+  const [playerBlocks, staff] = await Promise.all([
+    player ? playerBadges(caller.sub, player, features, state) : {},
+    isStaff(caller) && features.stables ? settle('staff approvals', staffBadges) : undefined,
+  ]);
   return {
     ...toNavBadgesResponse(state),
-    ...(player ? await playerBadges(caller.sub, player, features, state) : {}),
+    ...playerBlocks,
+    ...(staff && { staff }),
   };
 }
 

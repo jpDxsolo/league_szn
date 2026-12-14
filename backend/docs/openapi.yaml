@@ -1722,6 +1722,16 @@ components:
           properties:
             count: { type: integer, minimum: 0 }
         unusedInventory: { type: integer, minimum: 0, description: 'Unused inventory items, same as `unusedInventoryCount` on `/players/me` (economy feature only)' }
+        staff:
+          type: object
+          description: >-
+            Admins and Moderators only, while the stables (factions and tag
+            teams) feature is on. Live approval queues with no seen state:
+            factions with status `pending` and tag teams with status
+            `pending_admin` (teams still waiting on the partner don't count).
+          properties:
+            factions: { type: integer, minimum: 0 }
+            tagTeams: { type: integer, minimum: 0 }
     MyInventory:
       type: object
       required: [unused, applied, activeEffects]
@@ -2704,7 +2714,8 @@ paths:
         opened; the menu counts newer releases in `/patch-notes/index.json`.
         It is absent until the first visit stores the latest release. Callers
         with a player also get `standings`, `contenders`, `awards`, `shop` and
-        `unusedInventory`. A section seen for the first time (or after a new
+        `unusedInventory`; Admins and Moderators get `staff` approval counts.
+        A section seen for the first time (or after a new
         season or a division move, for standings) is stored as the baseline
         and shows 0; it only clears through `POST /me/nav-badges/seen`.
       security: [{ BearerAuth: [] }]
