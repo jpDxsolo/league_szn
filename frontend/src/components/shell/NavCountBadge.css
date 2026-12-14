@@ -20,3 +20,14 @@
 .section-tabs__link .nav-count-badge {
   margin-left: 6px;
 }
+
+/* BDG-06: standings movement, in the Standings page's win / loss colours. */
+.nav-count-badge--up {
+  color: var(--color-win);
+  background-color: var(--tint-win);
+}
+
+.nav-count-badge--down {
+  color: var(--color-loss);
+  background-color: var(--tint-loss);
+}

@@ -6,6 +6,7 @@ import { standingsApi, seasonsApi, divisionsApi } from '../services/api';
 import { formatWrestlerName } from '../utils/playerName';
 import { logger } from '../utils/logger';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useMarkNavBadgeSeen } from '../hooks/useMarkNavBadgeSeen';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useShowMore } from '../hooks/useShowMore';
 import { useAuth } from '../contexts/AuthContext';
@@ -226,6 +227,7 @@ function zoneClass(player: RankedPlayer): string | undefined {
 export default function Standings() {
   const { t } = useTranslation();
   useDocumentTitle(t('standings.title'));
+  useMarkNavBadgeSeen('standings');
   const isMobile = useIsMobile();
   const { isAdminOrModerator } = useAuth();
   const { tickerSettings } = useSiteConfig();

@@ -4,6 +4,7 @@ import { Crown } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { championshipsApi, contendersApi, divisionsApi, playersApi } from '../../services/api';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useMarkNavBadgeSeen } from '../../hooks/useMarkNavBadgeSeen';
 import type { Championship, Division, Player } from '../../types';
 import type { ChampionshipContenders, ContenderChampion } from '../../types/contender';
 import Avatar from '../ui/Avatar';
@@ -21,6 +22,7 @@ const MIN_MATCHES_HINT = 3;
 export default function ContenderRankings() {
   const { t, i18n } = useTranslation();
   useDocumentTitle(t('contenders.title'));
+  useMarkNavBadgeSeen('contenders');
   const [championships, setChampionships] = useState<Championship[]>([]);
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [selectedChampionshipId, setSelectedChampionshipId] = useState('');

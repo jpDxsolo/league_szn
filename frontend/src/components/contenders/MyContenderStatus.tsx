@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useMarkNavBadgeSeen } from '../../hooks/useMarkNavBadgeSeen';
 import { useTagTeamContenderRanks, type TagTitleStanding } from '../../hooks/useTagTeamContenderRanks';
 import { profileApi, tagTeamsApi } from '../../services/api';
 import type { TagTeam } from '../../types/tagTeam';
@@ -96,6 +97,7 @@ export default function MyContenderStatus() {
   const { t } = useTranslation();
   const { isAuthenticated, isWrestler } = useAuth();
   useDocumentTitle(t('contenders.myStatus.title'));
+  useMarkNavBadgeSeen('contenders');
 
   const [tagTeam, setTagTeam] = useState<TagTeam | null>(null);
   const [loading, setLoading] = useState(isAuthenticated && isWrestler);

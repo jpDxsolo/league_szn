@@ -91,6 +91,7 @@ export default function ShellSidebar() {
                   <Link to="/admin" className={itemClass(adminActive)} aria-current={adminActive ? 'page' : undefined}>
                     <AdminIcon aria-hidden="true" size={18} />
                     {t('nav.admin')}
+                    <NavCountBadge badgeKey="staffTotal" />
                   </Link>
                 </li>
               </ul>

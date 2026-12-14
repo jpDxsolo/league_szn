@@ -61,13 +61,51 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { SiteFeatures } from '../services/api';
+import type { NavBadges } from '../services/api/navBadges.api';
 
 export type NavFeature = 'challenges' | 'promos' | 'contenders' | 'statistics' | 'stables' | 'rivalries' | 'economy';
 
 export type SectionKey = 'home' | 'events' | 'rankings' | 'storylines' | 'me';
 
-/** SHOP-06: which live count a nav item shows as a pill. */
-export type NavBadgeKey = 'unusedInventory' | 'patchNotes';
+/** SHOP-06, BDG-06: which live count a nav item shows as a pill. */
+export type NavBadgeKey =
+  | 'unusedInventory'
+  | 'patchNotes'
+  | 'standings'
+  | 'contenders'
+  | 'awards'
+  | 'shop'
+  | 'staffFactions'
+  | 'staffTagTeams'
+  | 'staffTotal';
+
+/**
+ * BDG-06: a badge's value from the nav badges response; a missing block is 0.
+ * `standings` is signed movement (positive = up). `patchNotes` is counted by
+ * usePatchNotesBadge from the release list, so it is 0 here.
+ */
+export function badgeValue(key: NavBadgeKey, badges: NavBadges): number {
+  switch (key) {
+    case 'unusedInventory':
+      return badges.unusedInventory ?? 0;
+    case 'standings':
+      return badges.standings?.movement ?? 0;
+    case 'contenders':
+      return badges.contenders?.count ?? 0;
+    case 'awards':
+      return badges.awards?.count ?? 0;
+    case 'shop':
+      return badges.shop?.count ?? 0;
+    case 'staffFactions':
+      return badges.staff?.factions ?? 0;
+    case 'staffTagTeams':
+      return badges.staff?.tagTeams ?? 0;
+    case 'staffTotal':
+      return (badges.staff?.factions ?? 0) + (badges.staff?.tagTeams ?? 0);
+    case 'patchNotes':
+      return 0;
+  }
+}
 
 export interface NavTab {
   path: string;
@@ -154,13 +192,13 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: Trophy,
     path: '/standings',
     tabs: [
-      { path: '/standings', labelKey: 'nav.standings', icon: ListOrdered, matches: ['/player'] },
+      { path: '/standings', labelKey: 'nav.standings', icon: ListOrdered, matches: ['/player'], badgeKey: 'standings' },
       { path: '/championships', labelKey: 'nav.tabs.titles', icon: Crown },
-      { path: '/contenders', labelKey: 'nav.contenders', icon: Target, feature: 'contenders' },
+      { path: '/contenders', labelKey: 'nav.contenders', icon: Target, feature: 'contenders', badgeKey: 'contenders' },
       // ECO-12
       { path: '/free-agents', labelKey: 'nav.freeAgents', icon: UserSearch, feature: 'economy' },
       { path: '/stats', labelKey: 'nav.statistics', icon: ChartColumn, feature: 'statistics', children: STATS_TABS },
-      { path: '/awards', labelKey: 'nav.tabs.awards', icon: Award },
+      { path: '/awards', labelKey: 'nav.tabs.awards', icon: Award, badgeKey: 'awards' },
     ],
   },
   {
@@ -189,7 +227,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/my-contract', labelKey: 'nav.myContract', icon: Wallet, feature: 'economy', wrestlerOnly: true },
       { path: '/my-videos', labelKey: 'nav.myVideos', icon: Video, wrestlerOnly: true },
       // ECO-14
-      { path: '/shop', labelKey: 'nav.shop', icon: ShoppingBag, feature: 'economy', wrestlerOnly: true },
+      { path: '/shop', labelKey: 'nav.shop', icon: ShoppingBag, feature: 'economy', wrestlerOnly: true, badgeKey: 'shop' },
       // SHOP-06
       { path: '/inventory', labelKey: 'nav.inventory', icon: Package, feature: 'economy', wrestlerOnly: true, badgeKey: 'unusedInventory' },
       { path: '/guide', labelKey: 'nav.help', icon: CircleHelp },
@@ -278,6 +316,24 @@ export function getVisibleTabs(section: NavSection, context: NavContext): NavTab
   return section.tabs.filter((tab) => isTabVisible(tab, context));
 }
 
+/**
+ * BDG-09: whether a section's main-nav item gets a "something new inside" dot:
+ * any visible tab with a non-zero badge. Patch notes are counted outside the
+ * badge store, so their count is passed in. On phones Admin hangs off the Me
+ * hub, so staff queues roll up into Me for Admins and Moderators.
+ */
+export function sectionHasBadge(
+  section: NavSection,
+  context: NavContext,
+  badges: NavBadges,
+  patchNotesCount: number,
+): boolean {
+  const valueOf = (key: NavBadgeKey) => (key === 'patchNotes' ? patchNotesCount : badgeValue(key, badges));
+  const tabBadged = getVisibleTabs(section, context).some((tab) => tab.badgeKey !== undefined && valueOf(tab.badgeKey) !== 0);
+  if (tabBadged) return true;
+  return section.key === 'me' && context.isAdminOrModerator && valueOf('staffTotal') > 0;
+}
+
 /** Sections with nothing to show are dropped, such as Storylines with all three flags off. */
 export function getVisibleSections(context: NavContext): NavSection[] {
   return NAV_SECTIONS.filter((section) => section.key === 'me' || getVisibleTabs(section, context).length > 0);
@@ -353,6 +409,8 @@ export interface AdminEntry {
   danger?: boolean;
   /** Site feature this page needs. While it is off the page is not offered. */
   feature?: keyof SiteFeatures;
+  /** BDG-08: a count pill for a staff queue, hidden at 0. */
+  badgeKey?: NavBadgeKey;
 }
 
 export interface AdminGroup {
@@ -389,8 +447,8 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       // ECO-12
       { tab: 'contracts', labelKey: 'admin.panel.tabs.contracts', icon: FileSignature, minRole: 'Moderator', feature: 'economy' },
       { tab: 'finances', labelKey: 'admin.panel.tabs.finances', icon: Wallet, minRole: 'Moderator', feature: 'economy' },
-      { tab: 'tag-teams', labelKey: 'admin.panel.tabs.tagTeams', icon: Users, minRole: 'Moderator' },
-      { tab: 'factions', labelKey: 'admin.panel.tabs.factions', icon: UsersRound, minRole: 'Moderator' },
+      { tab: 'tag-teams', labelKey: 'admin.panel.tabs.tagTeams', icon: Users, minRole: 'Moderator', badgeKey: 'staffTagTeams' },
+      { tab: 'factions', labelKey: 'admin.panel.tabs.factions', icon: UsersRound, minRole: 'Moderator', badgeKey: 'staffFactions' },
     ],
   },
   {

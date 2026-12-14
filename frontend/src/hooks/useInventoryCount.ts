@@ -1,36 +1,26 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import type { OwnEconomyFields } from '../services/api/shop.api';
+import { getNavBadgesSnapshot, setNavBadgesInventoryCount, subscribeNavBadges } from './useNavBadges';
 
 /*
  * SHOP-06: how many bought items are waiting in the player's inventory, for
  * the nav badge. One shared value, no polling. It is set from every fresh
  * `GET /players/me`: the session profile, and the Shop and Inventory pages,
- * which re-read the profile after a purchase or a use.
+ * which re-read the profile after a purchase or a use. BDG-06: the value lives
+ * in the shared nav badge store, which GET /me/nav-badges also fills; the newer
+ * of the two wins.
  */
 
-let count = 0;
 let lastProfile: unknown = null;
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
 
 function getSnapshot(): number {
-  return count;
+  return getNavBadgesSnapshot().unusedInventory ?? 0;
 }
 
 /** Store a fresh count. A missing value (an older API) leaves the count as it is. */
 export function setInventoryCount(next: number | undefined): void {
-  if (typeof next !== 'number') return;
-  const value = Math.max(0, next);
-  if (value === count) return;
-  count = value;
-  listeners.forEach((listener) => listener());
+  setNavBadgesInventoryCount(next);
 }
 
 /** The current count, kept in step with the signed-in player's profile. */
@@ -45,5 +35,5 @@ export function useInventoryCount(): number {
     else setInventoryCount((profile as typeof profile & OwnEconomyFields).unusedInventoryCount);
   }, [profile]);
 
-  return useSyncExternalStore(subscribe, getSnapshot);
+  return useSyncExternalStore(subscribeNavBadges, getSnapshot);
 }

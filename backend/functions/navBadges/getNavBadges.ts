@@ -1,16 +1,17 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getAuthContext } from '../../lib/auth';
-import { getRepositories } from '../../lib/repositories';
 import { serverError, success, unauthorized } from '../../lib/response';
-import { toNavBadgesResponse } from './navBadgesView';
+import { buildNavBadges } from './buildNavBadges';
 
-/** GET /me/nav-badges (BDG-04, BDG-11): the caller's own badge state. */
+/**
+ * GET /me/nav-badges (BDG-04, BDG-11): the caller's own badges. Sections seen
+ * for the first time are stored as the baseline, so they badge from the next call.
+ */
 export const handler: APIGatewayProxyHandler = async (event) => {
-  const { sub } = getAuthContext(event);
-  if (!sub) return unauthorized('Sign in to see menu badges');
+  const caller = getAuthContext(event);
+  if (!caller.sub) return unauthorized('Sign in to see menu badges');
   try {
-    const state = await getRepositories().navBadges.get(sub);
-    return success(toNavBadgesResponse(state));
+    return success(await buildNavBadges(caller));
   } catch (err) {
     console.error('Error loading nav badges:', err);
     return serverError('Failed to load menu badges');

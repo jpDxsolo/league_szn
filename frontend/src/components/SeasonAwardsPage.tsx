@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { seasonsApi } from '../services/api';
 import type { Season } from '../types';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useMarkNavBadgeSeen } from '../hooks/useMarkNavBadgeSeen';
 import SeasonAwards from './SeasonAwards';
 import EmptyState from './ui/EmptyState';
 import PageHeader from './ui/PageHeader';
@@ -12,6 +13,7 @@ import Skeleton from './ui/Skeleton';
 export default function SeasonAwardsPage() {
   const { t } = useTranslation();
   useDocumentTitle(t('seasonAwards.title'));
+  useMarkNavBadgeSeen('awards');
 
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [selectedSeasonId, setSelectedSeasonId] = useState('');
