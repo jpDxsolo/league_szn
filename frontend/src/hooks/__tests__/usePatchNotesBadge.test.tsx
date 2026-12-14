@@ -22,6 +22,7 @@ import {
   resetPatchNotesBadgeForTesting,
   usePatchNotesBadgeCount,
 } from '../usePatchNotesBadge';
+import { resetNavBadgesForTesting } from '../useNavBadges';
 
 vi.mock('../../contexts/SiteConfigContext', () => ({ useSiteConfig: () => ({ features: {} }) }));
 
@@ -40,6 +41,7 @@ async function count(): Promise<string> {
 
 beforeEach(() => {
   resetPatchNotesBadgeForTesting();
+  resetNavBadgesForTesting();
   localStorage.clear();
   versions = ['1.8.0', '1.7.0'];
   auth.current = { isAuthenticated: false, isLoading: false, email: null };

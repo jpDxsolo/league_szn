@@ -302,7 +302,23 @@
     "badges": {
       "unusedInventory": "{{count}} unbenutzt",
       "patchNotes_one": "{{count}} neues Release",
-      "patchNotes_other": "{{count}} neue Releases"
+      "patchNotes_other": "{{count}} neue Releases",
+      "standingsUp_one": "{{count}} Platz nach oben",
+      "standingsUp_other": "{{count}} Plätze nach oben",
+      "standingsDown_one": "{{count}} Platz nach unten",
+      "standingsDown_other": "{{count}} Plätze nach unten",
+      "contenders_one": "{{count}} Herausforderer-Rangliste geändert",
+      "contenders_other": "{{count}} Herausforderer-Ranglisten geändert",
+      "awards_one": "{{count}} neue Auszeichnung",
+      "awards_other": "{{count}} neue Auszeichnungen",
+      "shop_one": "{{count}} neuer Shop-Artikel",
+      "shop_other": "{{count}} neue Shop-Artikel",
+      "staffFactions_one": "{{count}} Faktion wartet auf Freigabe",
+      "staffFactions_other": "{{count}} Faktionen warten auf Freigabe",
+      "staffTagTeams_one": "{{count}} Tag Team wartet auf Freigabe",
+      "staffTagTeams_other": "{{count}} Tag Teams warten auf Freigabe",
+      "staffTotal_one": "{{count}} Anfrage wartet auf Freigabe",
+      "staffTotal_other": "{{count}} Anfragen warten auf Freigabe"
     },
     "groups": {
       "core": "Liga",

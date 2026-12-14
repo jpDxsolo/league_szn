@@ -61,13 +61,51 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { SiteFeatures } from '../services/api';
+import type { NavBadges } from '../services/api/navBadges.api';
 
 export type NavFeature = 'challenges' | 'promos' | 'contenders' | 'statistics' | 'stables' | 'rivalries' | 'economy';
 
 export type SectionKey = 'home' | 'events' | 'rankings' | 'storylines' | 'me';
 
-/** SHOP-06: which live count a nav item shows as a pill. */
-export type NavBadgeKey = 'unusedInventory' | 'patchNotes';
+/** SHOP-06, BDG-06: which live count a nav item shows as a pill. */
+export type NavBadgeKey =
+  | 'unusedInventory'
+  | 'patchNotes'
+  | 'standings'
+  | 'contenders'
+  | 'awards'
+  | 'shop'
+  | 'staffFactions'
+  | 'staffTagTeams'
+  | 'staffTotal';
+
+/**
+ * BDG-06: a badge's value from the nav badges response; a missing block is 0.
+ * `standings` is signed movement (positive = up). `patchNotes` is counted by
+ * usePatchNotesBadge from the release list, so it is 0 here.
+ */
+export function badgeValue(key: NavBadgeKey, badges: NavBadges): number {
+  switch (key) {
+    case 'unusedInventory':
+      return badges.unusedInventory ?? 0;
+    case 'standings':
+      return badges.standings?.movement ?? 0;
+    case 'contenders':
+      return badges.contenders?.count ?? 0;
+    case 'awards':
+      return badges.awards?.count ?? 0;
+    case 'shop':
+      return badges.shop?.count ?? 0;
+    case 'staffFactions':
+      return badges.staff?.factions ?? 0;
+    case 'staffTagTeams':
+      return badges.staff?.tagTeams ?? 0;
+    case 'staffTotal':
+      return (badges.staff?.factions ?? 0) + (badges.staff?.tagTeams ?? 0);
+    case 'patchNotes':
+      return 0;
+  }
+}
 
 export interface NavTab {
   path: string;

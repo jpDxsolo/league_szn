@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { navBadgesApi } from '../services/api/navBadges.api';
+import { getNavBadgesSnapshot, loadNavBadges, subscribeNavBadges, syncNavBadgesSession } from './useNavBadges';
 import { PATCH_NOTES_ROOT } from '../components/patchNotes/patchNotesData';
 import { compareVersions, isValidVersion } from '../components/patchNotes/versions';
 
@@ -12,7 +13,8 @@ import { compareVersions, isValidVersion } from '../components/patchNotes/versio
  * needs no backend change. What the reader last saw is stored per user on the
  * server (so it clears on every device), or in localStorage for guests. A
  * first visit stores the latest release without a badge, so nobody is told
- * about releases from before the badge existed.
+ * about releases from before the badge existed. BDG-06: a signed-in reader's
+ * `patchNotesSeen` comes from the shared nav badge store's single GET.
  */
 
 export const PATCH_NOTES_SEEN_STORAGE_KEY = 'slw.patchNotesSeen';
@@ -106,6 +108,19 @@ async function loadReleases(force = false): Promise<string[] | null> {
   return releasesRequest;
 }
 
+function validSeen(version: string | undefined): string | null {
+  return version && isValidVersion(version) ? version : null;
+}
+
+/** A later load of the shared badges (focus, another device) can move the mark forward, never back. */
+subscribeNavBadges(() => {
+  if (identity === null || identity === 'guest' || seen === null) return;
+  const next = laterOf(seen, validSeen(getNavBadgesSnapshot().patchNotesSeen));
+  if (next === seen) return;
+  seen = next;
+  emit();
+});
+
 /** Saves the seen release for a signed-in user. A failed save only means the badge may show again on another device. */
 async function saveSeen(version: string): Promise<void> {
   try {
@@ -135,15 +150,12 @@ async function loadSeen(id: string, signedIn: boolean): Promise<void> {
     return;
   }
 
-  let fromServer: string | null;
-  try {
-    const badges = await navBadgesApi.get();
-    fromServer = badges.patchNotesSeen && isValidVersion(badges.patchNotesSeen) ? badges.patchNotesSeen : null;
-  } catch {
-    // Unknown: show no badge rather than a wrong one, and don't overwrite what the server has.
-    return;
-  }
+  syncNavBadgesSession(id);
+  const badges = await loadNavBadges();
   if (run !== generation) return;
+  // Unknown: show no badge rather than a wrong one, and don't overwrite what the server has.
+  if (!badges) return;
+  const fromServer = validSeen(badges.patchNotesSeen);
   // laterOf keeps a mark made while this was loading; a first visit baselines to the latest release.
   const next = laterOf(fromServer, seen) ?? latest;
   seen = next;
