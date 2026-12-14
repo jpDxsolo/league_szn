@@ -12,8 +12,9 @@ import { compareVersions, isValidVersion } from '../components/patchNotes/versio
  * The release list comes from /patch-notes/index.json, so publishing a release
  * needs no backend change. What the reader last saw is stored per user on the
  * server (so it clears on every device), or in localStorage for guests. A
- * first visit stores the latest release without a badge, so nobody is told
- * about releases from before the badge existed. BDG-06: a signed-in reader's
+ * first visit counts only the latest release as unread (badge of 1), so new
+ * readers hear about the current release but not every older one. BDG-06: a
+ * signed-in reader's
  * `patchNotesSeen` comes from the shared nav badge store's single GET.
  */
 
@@ -50,6 +51,16 @@ function getCount(): number {
 
 function newest(versions: string[]): string | null {
   return versions.reduce<string | null>((best, version) => (best === null || compareVersions(version, best) > 0 ? version : best), null);
+}
+
+/** Where a first visit starts: just before the latest release, so only that one counts as unread. */
+export const BEFORE_FIRST_RELEASE = '0.0.0';
+
+function firstVisitBaseline(versions: string[] | null): string | null {
+  if (!versions) return null;
+  const latest = newest(versions);
+  if (latest === null) return null;
+  return newest(versions.filter((version) => compareVersions(version, latest) < 0)) ?? BEFORE_FIRST_RELEASE;
 }
 
 function laterOf(a: string | null, b: string | null): string | null {
@@ -139,12 +150,12 @@ async function loadSeen(id: string, signedIn: boolean): Promise<void> {
 
   const versions = await loadReleases();
   if (run !== generation) return;
-  const latest = versions ? newest(versions) : null;
+  const baseline = firstVisitBaseline(versions);
 
   if (!signedIn) {
     // laterOf keeps a mark made while this was loading.
     const stored = laterOf(readStoredSeen(), seen);
-    seen = stored ?? latest;
+    seen = stored ?? baseline;
     if (seen !== null && stored === null) writeStoredSeen(seen);
     emit();
     return;
@@ -156,8 +167,8 @@ async function loadSeen(id: string, signedIn: boolean): Promise<void> {
   // Unknown: show no badge rather than a wrong one, and don't overwrite what the server has.
   if (!badges) return;
   const fromServer = validSeen(badges.patchNotesSeen);
-  // laterOf keeps a mark made while this was loading; a first visit baselines to the latest release.
-  const next = laterOf(fromServer, seen) ?? latest;
+  // laterOf keeps a mark made while this was loading; a first visit leaves the latest release unread.
+  const next = laterOf(fromServer, seen) ?? baseline;
   seen = next;
   emit();
   if (next !== null && next !== fromServer) void saveSeen(next);

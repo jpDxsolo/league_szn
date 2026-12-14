@@ -26,7 +26,7 @@ Wenn du angemeldet bist, zeigen kleine Badges im Menü, was seit deinem letzten 
 - **Auszeichnungen** — die Zahl der Auszeichnungen, bei denen du in dieser Saison neu vorn liegst.
 - **Shop** — die Zahl der neuen Artikel im Angebot.
 - **Inventar** — die Zahl der gekauften Artikel, die du noch nicht benutzt hast.
-- **Patch Notes** — die Zahl der Releases, die du noch nicht gelesen hast. Diesen Badge siehst du auch ohne Anmeldung.
+- **Patch Notes** — die Zahl der Releases, die du noch nicht gelesen hast. Beim ersten Besuch zählt nur das neueste Release. Diesen Badge siehst du auch ohne Anmeldung.
 
 Öffnest du Tabelle, Herausforderer, Auszeichnungen, Shop oder Patch Notes, verschwindet der Badge dort, und zwar auf allen deinen Geräten. Der Inventar-Badge sinkt, wenn du deine Artikel benutzt.
 
