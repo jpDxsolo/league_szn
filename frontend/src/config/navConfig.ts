@@ -391,6 +391,8 @@ export interface AdminEntry {
   danger?: boolean;
   /** Site feature this page needs. While it is off the page is not offered. */
   feature?: keyof SiteFeatures;
+  /** BDG-08: a count pill for a staff queue, hidden at 0. */
+  badgeKey?: NavBadgeKey;
 }
 
 export interface AdminGroup {
@@ -427,8 +429,8 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       // ECO-12
       { tab: 'contracts', labelKey: 'admin.panel.tabs.contracts', icon: FileSignature, minRole: 'Moderator', feature: 'economy' },
       { tab: 'finances', labelKey: 'admin.panel.tabs.finances', icon: Wallet, minRole: 'Moderator', feature: 'economy' },
-      { tab: 'tag-teams', labelKey: 'admin.panel.tabs.tagTeams', icon: Users, minRole: 'Moderator' },
-      { tab: 'factions', labelKey: 'admin.panel.tabs.factions', icon: UsersRound, minRole: 'Moderator' },
+      { tab: 'tag-teams', labelKey: 'admin.panel.tabs.tagTeams', icon: Users, minRole: 'Moderator', badgeKey: 'staffTagTeams' },
+      { tab: 'factions', labelKey: 'admin.panel.tabs.factions', icon: UsersRound, minRole: 'Moderator', badgeKey: 'staffFactions' },
     ],
   },
   {

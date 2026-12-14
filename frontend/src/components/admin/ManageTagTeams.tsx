@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { tagTeamsApi } from '../../services/api/tagTeams.api';
+import { refreshNavBadges } from '../../hooks/useNavBadges';
 import { playersApi } from '../../services/api';
 import type { Player } from '../../types';
 import type { TagTeam, TagTeamStatus } from '../../types/tagTeam';
@@ -85,6 +86,8 @@ export default function ManageTagTeams() {
       await action();
       showToast(`${doneLabel}: ${tagTeam.name}`, 'success');
       await loadTagTeams();
+      // BDG-08: the pending queue may have changed, so the staff menu badges re-read now.
+      void refreshNavBadges();
     } catch (err) {
       showToast(err instanceof Error ? err.message : failure, 'error');
     } finally {

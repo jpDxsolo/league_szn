@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getAdminPath, getVisibleAdminGroups } from '../../config/navConfig';
 import type { SiteFeatures } from '../../services/api';
 import PageHeader from '../ui/PageHeader';
+import NavCountBadge from '../shell/NavCountBadge';
 import './AdminHub.css';
 
 /**
@@ -43,6 +44,7 @@ export default function AdminHub({ isSuperAdmin, features }: AdminHubProps) {
                         {t(entry.labelKey)}
                       </span>
                     </span>
+                    {entry.badgeKey && <NavCountBadge badgeKey={entry.badgeKey} />}
                     <ChevronRight
                       aria-hidden="true"
                       size={20}

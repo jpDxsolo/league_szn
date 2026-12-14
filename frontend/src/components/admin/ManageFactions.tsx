@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import { factionsApi } from '../../services/api/factions.api';
+import { refreshNavBadges } from '../../hooks/useNavBadges';
 import type { Stable, StableStatus } from '../../types/stable';
 import Badge from '../ui/Badge';
 import type { BadgeTone } from '../ui/Badge';
@@ -75,6 +76,8 @@ export default function ManageFactions() {
       const message = await action();
       showToast(message, 'success');
       await loadFactions();
+      // BDG-08: the pending queue may have changed, so the staff menu badges re-read now.
+      void refreshNavBadges();
     } catch (err) {
       showToast(err instanceof Error ? err.message : failure, 'error');
     } finally {

@@ -87,7 +87,7 @@ export default function MeHub() {
 
       {navContext.isAdminOrModerator && (
         <div className="me-hub__group">
-          <HubRow to="/admin" emphasis icon={<AdminIcon aria-hidden="true" size={20} />} label={t('nav.admin')} />
+          <HubRow to="/admin" emphasis icon={<AdminIcon aria-hidden="true" size={20} />} label={t('nav.admin')} badgeKey="staffTotal" />
         </div>
       )}
 

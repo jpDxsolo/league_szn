@@ -85,6 +85,11 @@
   min-width: 0;
 }
 
+/* BDG-08: a staff queue pill sits just before the chevron. */
+.admin-hub-row .nav-count-badge {
+  margin-right: 8px;
+}
+
 .admin-hub-icon-chip {
   display: flex;
   align-items: center;

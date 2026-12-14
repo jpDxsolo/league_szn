@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getAdminPath, getVisibleAdminGroups, type AdminTab } from '../../config/navConfig';
 import type { SiteFeatures } from '../../services/api';
+import NavCountBadge from '../shell/NavCountBadge';
 import './AdminNav.css';
 
 export interface AdminNavProps {
@@ -36,6 +37,7 @@ export default function AdminNav({ activeTab, isSuperAdmin, features }: AdminNav
                   >
                     <Icon aria-hidden="true" size={18} />
                     {t(entry.labelKey)}
+                    {entry.badgeKey && <NavCountBadge badgeKey={entry.badgeKey} />}
                   </Link>
                 </li>
               );
