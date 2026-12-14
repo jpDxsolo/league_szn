@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ScrollText } from 'lucide-react';
@@ -5,6 +6,7 @@ import EmptyState from '../ui/EmptyState';
 import PageHeader from '../ui/PageHeader';
 import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
+import { markPatchNotesSeen, usePatchNotesBadgeCount } from '../../hooks/usePatchNotesBadge';
 import ComingNext from './ComingNext';
 import ReleasePost from './ReleasePost';
 import VersionList from './VersionList';
@@ -27,6 +29,12 @@ export default function PatchNotes() {
   const navigate = useNavigate();
   const locale: PatchNotesLocale = i18n.language?.startsWith('de') ? 'de' : 'en';
   const { index, loading, failed } = usePatchNotesIndex();
+  // BDG-11: opening Patch Notes reads every release up to the latest, clearing the menu badge.
+  usePatchNotesBadgeCount();
+  const latestVersion = index?.releases[0]?.version;
+  useEffect(() => {
+    if (latestVersion) markPatchNotesSeen(latestVersion);
+  }, [latestVersion]);
 
   const header = <PageHeader title={t('patchNotes.title')} subtitle={t('patchNotes.subtitle')} />;
 

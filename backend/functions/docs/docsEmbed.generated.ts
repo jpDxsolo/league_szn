@@ -1693,6 +1693,10 @@ components:
         appliedTarget: { type: string, description: 'The match it was used on, for items used on a match' }
         outcome: { type: object, description: 'What using it did, keyed by \`item\`' }
         refundedAt: { type: string, format: date-time }
+    NavBadges:
+      type: object
+      properties:
+        patchNotesSeen: { type: string, example: '1.8.0', description: Newest patch notes release the caller has opened }
     MyInventory:
       type: object
       required: [unused, applied, activeEffects]
@@ -2662,6 +2666,54 @@ paths:
               schema: { $ref: '#/components/schemas/MyInventory' }
         '403': { description: 'Not a Wrestler', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'No player profile for the caller', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  # BDG-04 / BDG-11
+  /me/nav-badges:
+    get:
+      tags: [Site Config]
+      summary: Get my menu badge state
+      description: >-
+        Any signed-in user. What the caller last saw for each menu badge,
+        stored per user so a badge clears on every device. \`patchNotesSeen\`
+        is the newest patch notes release the caller has opened; the menu
+        counts newer releases in \`/patch-notes/index.json\`. It is absent
+        until the first visit stores the latest release.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200':
+          description: The caller's badge state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NavBadges' }
+        '401': { description: 'Not signed in', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /me/nav-badges/seen:
+    post:
+      tags: [Site Config]
+      summary: Mark a menu badge seen
+      description: >-
+        Any signed-in user. \`{ key: 'patchNotes', version }\` records that the
+        caller has seen that release. A version older than or equal to the
+        stored one changes nothing. Returns the fresh badge state.
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, version]
+              properties:
+                key: { type: string, enum: [patchNotes] }
+                version: { type: string, pattern: '^\\d+\\.\\d+\\.\\d+$', example: '1.8.0' }
+      responses:
+        '200':
+          description: The caller's badge state after the change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NavBadges' }
+        '400': { description: 'Unknown key or invalid version', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 'Not signed in', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # SHOP-03
   /inventory/{itemId}/apply:

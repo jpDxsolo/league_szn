@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import SectionTabs from '../ui/SectionTabs';
+import NavCountBadge from './NavCountBadge';
 import { useNavContext } from '../../hooks/useNavContext';
 import {
   SIGN_IN_PATHS,
@@ -31,7 +32,11 @@ export default function SectionNav({ childTabsOnly = false }: SectionNavProps) {
   if (!childTabsOnly && tabs.length < 2) return null;
 
   const toItems = (items: NavTab[]): SectionTabItem[] =>
-    items.map((tab) => ({ to: tab.path, label: t(tab.labelKey) }));
+    items.map((tab) => ({
+      to: tab.path,
+      label: t(tab.labelKey),
+      badge: tab.badgeKey ? <NavCountBadge badgeKey={tab.badgeKey} /> : undefined,
+    }));
 
   const activeTab = findActiveTab(tabs, pathname);
   const childTabs = activeTab?.children?.filter((tab) => isTabVisible(tab, navContext)) ?? [];

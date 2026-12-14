@@ -133,6 +133,7 @@ const SELF_SERVICE_WRITES = new Set([
   'POST /shop/purchase', // ECO-08
   'POST /shop/gm-interference', // ECO-09
   'POST /inventory/{itemId}/apply', // SHOP-03: the handler uses only the caller's own items.
+  'POST /me/nav-badges/seen', // BDG-04: writes only the caller's own badge row, keyed by their sub.
   'PUT /rivalry-requests/{rivalryId}',
   'POST /rivalries/{rivalryId}/messages',
   'POST /rivalries/{rivalryId}/notes',

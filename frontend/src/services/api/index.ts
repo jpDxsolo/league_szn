@@ -97,3 +97,5 @@ export type { CreateAnnouncementInput } from './announcements.api';
 export type { CreateTickerMessageInput, UpdateTickerMessageInput } from './tickerMessages.api';
 export type { TickerFeed, TickerFeedItem, TickerFeedSegment } from './ticker.api';
 export type { NotificationsListResponse, UnreadCountResponse } from './notifications.api';
+export { navBadgesApi } from './navBadges.api';
+export type { NavBadges } from './navBadges.api';

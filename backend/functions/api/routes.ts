@@ -24,6 +24,7 @@ import { routes as liveStreamRoutes } from '../liveStream/handler';
 import { routes as locationsRoutes } from '../locations/handler';
 import { routes as matchesRoutes } from '../matches/handler';
 import { routes as matchTypesRoutes } from '../matchTypes/handler';
+import { routes as navBadgesRoutes } from '../navBadges/handler';
 import { routes as notificationsRoutes } from '../notifications/handler';
 import { routes as overallsRoutes } from '../overalls/handler';
 import { routes as playersRoutes } from '../players/handler';
@@ -109,6 +110,7 @@ const DOMAIN_ROUTE_TABLES: ReadonlyArray<ReadonlyArray<RouteConfig>> = [
   liveStreamRoutes,
   announcementsRoutes,
   notificationsRoutes,
+  navBadgesRoutes,
 ];
 
 export const allRoutes: ReadonlyArray<RouteConfig> = [

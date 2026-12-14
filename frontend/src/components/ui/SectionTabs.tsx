@@ -8,6 +8,8 @@ export interface SectionTabItem {
   to: string;
   label: string;
   icon?: ReactNode;
+  /** Shown after the label, e.g. a count badge. */
+  badge?: ReactNode;
 }
 
 export interface SectionTabsProps {
@@ -52,6 +54,7 @@ export default function SectionTabs({ items, label, activeTo, variant = 'default
               >
                 {item.icon}
                 {item.label}
+                {item.badge}
               </Link>
             </li>
           );

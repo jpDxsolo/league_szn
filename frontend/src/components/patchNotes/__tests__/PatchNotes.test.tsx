@@ -17,6 +17,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 import PatchNotes from '../PatchNotes';
+import { PATCH_NOTES_SEEN_STORAGE_KEY, resetPatchNotesBadgeForTesting } from '../../../hooks/usePatchNotesBadge';
 
 const INDEX: PatchNotesIndex = {
   releases: [
@@ -81,6 +82,8 @@ describe('PatchNotes', () => {
   beforeEach(() => {
     language.current = 'en';
     auth.isAdminOrModerator = false;
+    resetPatchNotesBadgeForTesting();
+    localStorage.clear();
     mockFetch();
   });
 
@@ -186,5 +189,12 @@ describe('PatchNotes', () => {
     expect(await screen.findByText('Approve teams faster.')).toBeInTheDocument();
     expect(screen.getByText('For the GMs')).toBeInTheDocument();
     expect(screen.queryByText(/staff -->/)).not.toBeInTheDocument();
+  });
+
+  it('marks the latest release seen when Patch Notes opens, clearing the menu badge', async () => {
+    localStorage.setItem(PATCH_NOTES_SEEN_STORAGE_KEY, '1.1.0');
+    renderAt('/patch-notes/v1.1.0');
+    await screen.findByText('Tag teams are ranked.');
+    await waitFor(() => expect(localStorage.getItem(PATCH_NOTES_SEEN_STORAGE_KEY)).toBe('1.2.0'));
   });
 });

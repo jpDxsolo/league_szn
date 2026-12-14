@@ -21,6 +21,7 @@ import { InMemoryGmInterferenceRepository } from './InMemoryGmInterferenceReposi
 import { InMemoryInjuriesRepository } from './InMemoryInjuriesRepository'; // INJ-03
 import { InMemoryContractsRepository } from './InMemoryContractsRepository';
 import { InMemoryInventoryRepository } from './InMemoryInventoryRepository'; // SHOP-01
+import { InMemoryNavBadgesRepository } from './InMemoryNavBadgesRepository'; // BDG-01
 import { InMemoryUnitOfWork } from './InMemoryUnitOfWork';
 
 export function buildInMemoryRepositories(): Repositories {
@@ -49,6 +50,9 @@ export function buildInMemoryRepositories(): Repositories {
 
   // SHOP-01
   const inventory = new InMemoryInventoryRepository();
+
+  // BDG-01
+  const navBadges = new InMemoryNavBadgesRepository();
 
   const runInTransaction: Repositories['runInTransaction'] = async <T>(fn: (tx: import('../unitOfWork').UnitOfWork) => Promise<T>): Promise<T> => {
     const uow = new InMemoryUnitOfWork({
@@ -119,6 +123,9 @@ export function buildInMemoryRepositories(): Repositories {
 
     // SHOP-01
     inventory,
+
+    // BDG-01
+    navBadges,
 
     runInTransaction,
     clearAllData: async () => {
@@ -198,3 +205,4 @@ export { InMemoryInjuriesRepository } from './InMemoryInjuriesRepository'; // IN
 export { InMemoryUnitOfWork } from './InMemoryUnitOfWork';
 export { InMemoryContractsRepository } from './InMemoryContractsRepository';
 export { InMemoryInventoryRepository } from './InMemoryInventoryRepository'; // SHOP-01
+export { InMemoryNavBadgesRepository } from './InMemoryNavBadgesRepository'; // BDG-01

@@ -178,6 +178,9 @@ export const TableNames = {
   // SHOP-01
   INVENTORY: process.env.INVENTORY_TABLE!,
 
+  // BDG-01
+  NAV_BADGE_STATE: process.env.NAV_BADGE_STATE_TABLE!,
+
 };
 
 type DynamoRecord = Record<string, unknown>;
