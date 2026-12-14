@@ -6,44 +6,64 @@ const EARLIER = '2026-12-01T12:00:00.000Z';
 
 describe('standingsBadge', () => {
   it('baselines silently when nothing was seen', () => {
-    expect(standingsBadge({ seasonId: 's1', rank: 4 }, undefined, NOW)).toEqual({
+    expect(standingsBadge({ seasonId: 's1', divisionId: null, rank: 4 }, undefined, NOW)).toEqual({
       movement: 0,
-      snapshot: { seasonId: 's1', rank: 4, seenAt: NOW },
+      snapshot: { seasonId: 's1', divisionId: null, rank: 4, seenAt: NOW },
       baseline: true,
     });
   });
 
   it('reports moving up 3 places as +3', () => {
-    const result = standingsBadge({ seasonId: 's1', rank: 2 }, { seasonId: 's1', rank: 5, seenAt: EARLIER }, NOW);
+    const result = standingsBadge({ seasonId: 's1', divisionId: null, rank: 2 }, { seasonId: 's1', divisionId: null, rank: 5, seenAt: EARLIER }, NOW);
     expect(result.movement).toBe(3);
     expect(result.baseline).toBe(false);
-    expect(result.snapshot).toEqual({ seasonId: 's1', rank: 2, seenAt: NOW });
+    expect(result.snapshot).toEqual({ seasonId: 's1', divisionId: null, rank: 2, seenAt: NOW });
   });
 
   it('reports moving down 2 places as -2', () => {
-    const result = standingsBadge({ seasonId: 's1', rank: 6 }, { seasonId: 's1', rank: 4, seenAt: EARLIER }, NOW);
+    const result = standingsBadge({ seasonId: 's1', divisionId: null, rank: 6 }, { seasonId: 's1', divisionId: null, rank: 4, seenAt: EARLIER }, NOW);
     expect(result.movement).toBe(-2);
     expect(result.baseline).toBe(false);
   });
 
   it('reports 0 when nothing changed', () => {
-    const result = standingsBadge({ seasonId: 's1', rank: 4 }, { seasonId: 's1', rank: 4, seenAt: EARLIER }, NOW);
+    const result = standingsBadge({ seasonId: 's1', divisionId: null, rank: 4 }, { seasonId: 's1', divisionId: null, rank: 4, seenAt: EARLIER }, NOW);
     expect(result).toMatchObject({ movement: 0, baseline: false });
   });
 
   it('re-baselines with no badge on a new season', () => {
-    const result = standingsBadge({ seasonId: 's2', rank: 1 }, { seasonId: 's1', rank: 9, seenAt: EARLIER }, NOW);
-    expect(result).toEqual({ movement: 0, snapshot: { seasonId: 's2', rank: 1, seenAt: NOW }, baseline: true });
+    const result = standingsBadge({ seasonId: 's2', divisionId: null, rank: 1 }, { seasonId: 's1', divisionId: null, rank: 9, seenAt: EARLIER }, NOW);
+    expect(result).toEqual({ movement: 0, snapshot: { seasonId: 's2', divisionId: null, rank: 1, seenAt: NOW }, baseline: true });
   });
 
   it('re-baselines when the player was unranked last time', () => {
-    const result = standingsBadge({ seasonId: 's1', rank: 3 }, { seasonId: 's1', rank: null, seenAt: EARLIER }, NOW);
+    const result = standingsBadge({ seasonId: 's1', divisionId: null, rank: 3 }, { seasonId: 's1', divisionId: null, rank: null, seenAt: EARLIER }, NOW);
     expect(result).toMatchObject({ movement: 0, baseline: true, snapshot: { rank: 3 } });
   });
 
   it('gives no badge when the player is unranked now', () => {
-    const result = standingsBadge({ seasonId: 's1', rank: null }, { seasonId: 's1', rank: 3, seenAt: EARLIER }, NOW);
+    const result = standingsBadge({ seasonId: 's1', divisionId: null, rank: null }, { seasonId: 's1', divisionId: null, rank: 3, seenAt: EARLIER }, NOW);
     expect(result).toMatchObject({ movement: 0, baseline: false, snapshot: { rank: null } });
+  });
+
+  it('re-baselines with no badge after a division move', () => {
+    const result = standingsBadge({ seasonId: 's1', divisionId: 'd2', rank: 1 }, { seasonId: 's1', divisionId: 'd1', rank: 6, seenAt: EARLIER }, NOW);
+    expect(result).toEqual({ movement: 0, snapshot: { seasonId: 's1', divisionId: 'd2', rank: 1, seenAt: NOW }, baseline: true });
+  });
+
+  it('re-baselines when the player leaves or joins a division', () => {
+    expect(standingsBadge({ seasonId: 's1', divisionId: null, rank: 2 }, { seasonId: 's1', divisionId: 'd1', rank: 4, seenAt: EARLIER }, NOW).baseline).toBe(true);
+    expect(standingsBadge({ seasonId: 's1', divisionId: 'd1', rank: 2 }, { seasonId: 's1', divisionId: null, rank: 4, seenAt: EARLIER }, NOW).baseline).toBe(true);
+  });
+
+  it('compares ranks inside the same division', () => {
+    const result = standingsBadge({ seasonId: 's1', divisionId: 'd1', rank: 2 }, { seasonId: 's1', divisionId: 'd1', rank: 4, seenAt: EARLIER }, NOW);
+    expect(result).toMatchObject({ movement: 2, baseline: false });
+  });
+
+  it('re-baselines a snapshot stored without a division', () => {
+    const result = standingsBadge({ seasonId: 's1', divisionId: null, rank: 2 }, { seasonId: 's1', rank: 4, seenAt: EARLIER }, NOW);
+    expect(result).toMatchObject({ movement: 0, baseline: true, snapshot: { divisionId: null, rank: 2 } });
   });
 });
 

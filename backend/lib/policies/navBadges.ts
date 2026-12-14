@@ -24,6 +24,8 @@ export interface BadgeResult<Snapshot> {
 
 export interface StandingsBadgeInput {
   seasonId: string | null;
+  /** The division whose table `rank` is in; null = no division (overall rank). */
+  divisionId: string | null;
   /** 1 = top of the table; null when the player isn't ranked. */
   rank: number | null;
 }
@@ -34,8 +36,10 @@ export interface StandingsBadge extends BadgeResult<StandingsSnapshot> {
 }
 
 /**
- * Standings movement. Re-baselines on first sight, on a new season, and when
- * the player wasn't ranked last time. Unranked now gives no badge but keeps
+ * Standings movement. Re-baselines on first sight, on a new season, on a
+ * division move (a different table, so the ranks don't compare; a snapshot
+ * stored without a division counts as a move), and when the player wasn't
+ * ranked last time. Unranked now gives no badge but keeps
  * the old snapshot as the comparison point (baseline false).
  */
 export function standingsBadge(
@@ -43,8 +47,13 @@ export function standingsBadge(
   seen: StandingsSnapshot | undefined,
   now: string,
 ): StandingsBadge {
-  const snapshot: StandingsSnapshot = { seasonId: current.seasonId, rank: current.rank, seenAt: now };
-  if (!seen || seen.seasonId !== current.seasonId || seen.rank === null) {
+  const snapshot: StandingsSnapshot = {
+    seasonId: current.seasonId,
+    divisionId: current.divisionId,
+    rank: current.rank,
+    seenAt: now,
+  };
+  if (!seen || seen.seasonId !== current.seasonId || seen.divisionId !== current.divisionId || seen.rank === null) {
     return { movement: 0, snapshot, baseline: true };
   }
   if (current.rank === null) {

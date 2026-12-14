@@ -27,7 +27,7 @@ export interface NavBadgesResponse {
 export const NAV_BADGE_SEEN_KEYS = ['patchNotes', 'standings', 'contenders', 'awards', 'shop'] as const;
 export type NavBadgeSeenKey = (typeof NAV_BADGE_SEEN_KEYS)[number];
 
-/** Only the patch notes part; BDG-04 builds the rest in getNavBadges. */
+/** Only the patch notes part; BDG-04 builds the rest in buildNavBadges. */
 export function toNavBadgesResponse(state: NavBadgeState | null): NavBadgesResponse {
   return state?.patchNotes ? { patchNotesSeen: state.patchNotes.version } : {};
 }

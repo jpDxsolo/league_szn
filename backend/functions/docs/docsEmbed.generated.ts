@@ -1695,8 +1695,35 @@ components:
         refundedAt: { type: string, format: date-time }
     NavBadges:
       type: object
+      description: >-
+        Every block is optional. Player blocks are left out when the caller has
+        no player or the feature is off; a missing block means no badge.
       properties:
         patchNotesSeen: { type: string, example: '1.8.0', description: Newest patch notes release the caller has opened }
+        standings:
+          type: object
+          description: >-
+            Places moved in the player's own division table (the overall table
+            without a division) on the default Standings view since last seen.
+            Positive = up, negative = down, 0 = no badge.
+          properties:
+            movement: { type: integer, example: 2 }
+        contenders:
+          type: object
+          description: Active championships whose contender rank changed for the player since last seen (contenders feature only)
+          properties:
+            count: { type: integer, minimum: 0 }
+        awards:
+          type: object
+          description: Active-season auto awards the player now leads that they didn't at last seen (absent without an active season)
+          properties:
+            count: { type: integer, minimum: 0 }
+        shop:
+          type: object
+          description: Shop items on sale now that weren't at last seen (economy feature only)
+          properties:
+            count: { type: integer, minimum: 0 }
+        unusedInventory: { type: integer, minimum: 0, description: 'Unused inventory items, same as \`unusedInventoryCount\` on \`/players/me\` (economy feature only)' }
     MyInventory:
       type: object
       required: [unused, applied, activeEffects]
@@ -2673,11 +2700,15 @@ paths:
       tags: [Site Config]
       summary: Get my menu badge state
       description: >-
-        Any signed-in user. What the caller last saw for each menu badge,
-        stored per user so a badge clears on every device. \`patchNotesSeen\`
-        is the newest patch notes release the caller has opened; the menu
-        counts newer releases in \`/patch-notes/index.json\`. It is absent
-        until the first visit stores the latest release.
+        Any signed-in user. The caller's menu badges, with what they last saw
+        stored per user (by Cognito sub) so a badge clears on every device.
+        \`patchNotesSeen\` is the newest patch notes release the caller has
+        opened; the menu counts newer releases in \`/patch-notes/index.json\`.
+        It is absent until the first visit stores the latest release. Callers
+        with a player also get \`standings\`, \`contenders\`, \`awards\`, \`shop\` and
+        \`unusedInventory\`. A section seen for the first time (or after a new
+        season or a division move, for standings) is stored as the baseline
+        and shows 0; it only clears through \`POST /me/nav-badges/seen\`.
       security: [{ BearerAuth: [] }]
       responses:
         '200':
@@ -2693,8 +2724,11 @@ paths:
       summary: Mark a menu badge seen
       description: >-
         Any signed-in user. \`{ key: 'patchNotes', version }\` records that the
-        caller has seen that release. A version older than or equal to the
-        stored one changes nothing. Returns the fresh badge state.
+        caller has seen that release; a version older than or equal to the
+        stored one changes nothing. \`{ key: 'standings' | 'contenders' |
+        'awards' | 'shop' }\` stores what the player sees there now, which
+        clears that badge; a caller without a player, or with the feature
+        off, gets the badges back unchanged. Returns the fresh badges, as GET.
       security: [{ BearerAuth: [] }]
       requestBody:
         required: true
@@ -2702,10 +2736,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [key, version]
+              required: [key]
               properties:
-                key: { type: string, enum: [patchNotes] }
-                version: { type: string, pattern: '^\\d+\\.\\d+\\.\\d+$', example: '1.8.0' }
+                key: { type: string, enum: [patchNotes, standings, contenders, awards, shop] }
+                version: { type: string, pattern: '^\\d+\\.\\d+\\.\\d+$', example: '1.8.0', description: Required when key is patchNotes }
       responses:
         '200':
           description: The caller's badge state after the change

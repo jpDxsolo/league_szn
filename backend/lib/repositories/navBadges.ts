@@ -14,6 +14,11 @@ export interface SeenVersion {
 /** BDG-01: the standings view the player last saw. `rank` is null when they weren't ranked. */
 export interface StandingsSnapshot {
   seasonId: string | null;
+  /**
+   * BDG-04: the division whose table `rank` is in (null = no division, so the
+   * overall rank). Missing on snapshots stored before BDG-04; those re-baseline.
+   */
+  divisionId?: string | null;
   rank: number | null;
   seenAt: string;
 }
