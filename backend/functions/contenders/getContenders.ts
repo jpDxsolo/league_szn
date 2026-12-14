@@ -1,10 +1,9 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
-import { getRepositories } from '../../lib/repositories';
-import type { Championship, ContenderRanking, Player, TagTeam } from '../../lib/repositories/types';
+import type { ContenderRanking, TagTeam } from '../../lib/repositories/types';
 import { success, badRequest, notFound, serverError } from '../../lib/response';
-import { FORMER_MEMBER, isPlayerVisible } from '../../lib/needsWrestler';
+import { FORMER_MEMBER } from '../../lib/needsWrestler';
 import { wrestlerDisplayName } from '../../lib/playerDisplayName';
-import { buildTagTeamIndex, pairKey, resolveTeamForPair } from '../../lib/tagTeams/resolveTagTeams';
+import { rankedContenders, type ContenderPlayerRecord } from '../../lib/contenders/rankedContenders';
 
 // ─── Response shapes ────────────────────────────────────────────────
 //
@@ -71,19 +70,9 @@ export interface TagTeamChampion {
   imageUrl: string | null;
 }
 
-type PlayerRecord = Pick<Player, 'playerId' | 'name' | 'currentWrestler' | 'nickname' | 'imageUrl'>;
+type PlayerRecord = ContenderPlayerRecord;
 
 // ─── Helpers ────────────────────────────────────────────────────────
-
-function toIdList(currentChampion: Championship['currentChampion']): string[] {
-  if (!currentChampion) return [];
-  return Array.isArray(currentChampion) ? currentChampion.filter(Boolean) : [currentChampion];
-}
-
-/** The registered tag team holding the title, if one is recorded. */
-function readCurrentTagTeamId(championship: Championship): string | undefined {
-  return championship.currentTagTeamId || undefined;
-}
 
 function rowStats(ranking: ContenderRanking, adjustedRank: number): ContenderRowStats {
   const previousRank = ranking.previousRank ?? null;
@@ -128,24 +117,6 @@ function joinNames(names: string[]): string {
   return names.join(' & ');
 }
 
-/**
- * Which team holds the tag title: `currentTagTeamId` when recorded, otherwise
- * the team the two champions form today.
- */
-function resolveChampionTeam(
-  championship: Championship,
-  championIds: string[],
-  teams: readonly TagTeam[],
-): TagTeam | null {
-  const recordedId = readCurrentTagTeamId(championship);
-  if (recordedId) {
-    const recorded = teams.find((t) => t.tagTeamId === recordedId);
-    if (recorded) return recorded;
-  }
-  if (championIds.length !== 2) return null;
-  return resolveTeamForPair(buildTagTeamIndex(teams), championIds[0], championIds[1], new Date().toISOString());
-}
-
 // ─── Handler ────────────────────────────────────────────────────────
 
 export const handler: APIGatewayProxyHandler = async (event) => {
@@ -156,89 +127,20 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       return badRequest('Championship ID is required');
     }
 
-    const { competition: { championships, contenders }, roster: { players, tagTeams } } = getRepositories();
-
     // ------------------------------------------------------------------
-    // 1. Validate the championship exists
+    // 1-4. Validate the championship and load its shown contender list
     // ------------------------------------------------------------------
-    const championship = await championships.findById(championshipId);
+    const ranked = await rankedContenders(championshipId);
 
-    if (!championship) {
+    if (!ranked) {
       return notFound('Championship not found');
     }
 
-    const isTagTitle = championship.type === 'tag';
-
-    // ------------------------------------------------------------------
-    // 2. Query contender rankings using ranked order. A tag title also
-    //    loads every tag team once (dissolved ones included, so older
-    //    rows still resolve).
-    // ------------------------------------------------------------------
-    const [rankings, allTeams] = await Promise.all([
-      contenders.listByChampionshipRanked(championshipId),
-      isTagTitle ? tagTeams.listAll() : Promise.resolve<TagTeam[]>([]),
-    ]);
-
-    const isTagRow = (ranking: ContenderRanking): boolean => (ranking.entityType ?? 'player') === 'tagTeam';
-    const teamsById = new Map(allTeams.map((t) => [t.tagTeamId, t]));
+    const {
+      championship, isTagTitle, rankings, entries: filteredRankings,
+      championIdList, championTeam, playersById: playersMap, membersById,
+    } = ranked;
     const currentChampion = championship.currentChampion;
-    const championIdList = toIdList(currentChampion);
-    const championTeam = isTagTitle ? resolveChampionTeam(championship, championIdList, allTeams) : null;
-
-    // ------------------------------------------------------------------
-    // 3. Collect all player IDs to fetch (player contenders + the singles
-    //    champion). Tag members are loaded separately in step 4b.
-    // ------------------------------------------------------------------
-    const playerIds = new Set<string>();
-    for (const ranking of rankings) {
-      if (!isTagRow(ranking)) playerIds.add(ranking.playerId);
-    }
-
-    if (currentChampion && !isTagTitle) {
-      if (Array.isArray(currentChampion)) {
-        currentChampion.forEach((id) => playerIds.add(id));
-      } else {
-        playerIds.add(currentChampion);
-      }
-    }
-
-    // ------------------------------------------------------------------
-    // 4. Fetch all required player records
-    // ------------------------------------------------------------------
-    const playersMap = new Map<string, PlayerRecord>();
-
-    for (const playerId of playerIds) {
-      const player = await players.findById(playerId);
-      if (player) {
-        playersMap.set(playerId, player);
-      }
-    }
-
-    // ------------------------------------------------------------------
-    // 4b. Tag titles: the members of every ranked team and the champions,
-    //     fetched in one parallel pass. Soft-deleted players still resolve
-    //     so older teams keep their member names.
-    // ------------------------------------------------------------------
-    const membersById = new Map<string, PlayerRecord>();
-    if (isTagTitle) {
-      const memberIds = new Set<string>(championIdList);
-      if (championIdList.length === 0 && championTeam) {
-        memberIds.add(championTeam.player1Id);
-        memberIds.add(championTeam.player2Id);
-      }
-      for (const ranking of rankings) {
-        if (!isTagRow(ranking)) continue;
-        const team = teamsById.get(ranking.tagTeamId ?? ranking.playerId);
-        if (team) {
-          memberIds.add(team.player1Id);
-          memberIds.add(team.player2Id);
-        }
-      }
-      const loaded = await Promise.all([...memberIds].map((id) => players.findByIdWithDeleted(id)));
-      for (const member of loaded) {
-        if (member) membersById.set(member.playerId, member);
-      }
-    }
 
     // ------------------------------------------------------------------
     // 5. Build the current champion object
@@ -283,36 +185,11 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     }
 
     // ------------------------------------------------------------------
-    // 6. Build enriched contender list, excluding the current champion and
-    //    hidden or deleted players
+    // 6. Build the enriched contender list (champion and hidden players
+    //    already dropped, ranks renumbered)
     // ------------------------------------------------------------------
-    const championIds = new Set<string>(championIdList);
-    const championPair = championIdList.length === 2 ? pairKey(championIdList[0], championIdList[1]) : null;
-
-    const isChampionTeam = (team: TagTeam): boolean =>
-      (championTeam !== null && team.tagTeamId === championTeam.tagTeamId) ||
-      (championPair !== null && pairKey(team.player1Id, team.player2Id) === championPair);
-
-    // Ranks are renumbered below, so dropping rows leaves no gaps. A stored
-    // ranking can outlive its player or team, so a missing one is dropped too.
-    // A dissolved team still has its record, so its row keeps its name.
-    type Entry =
-      | { kind: 'player'; ranking: ContenderRanking; player: PlayerRecord }
-      | { kind: 'tagTeam'; ranking: ContenderRanking; team: TagTeam };
-
-    const filteredRankings = rankings.flatMap((ranking): Entry[] => {
-      if (isTagRow(ranking)) {
-        const team = teamsById.get(ranking.tagTeamId ?? ranking.playerId);
-        if (!team || isChampionTeam(team)) return [];
-        return [{ kind: 'tagTeam', ranking, team }];
-      }
-      if (championIds.has(ranking.playerId)) return [];
-      const player = playersMap.get(ranking.playerId);
-      return player && isPlayerVisible(player) ? [{ kind: 'player', ranking, player }] : [];
-    });
-
-    const contendersList = filteredRankings.map((entry, index) => {
-      const adjustedRank = index + 1;
+    const contendersList = filteredRankings.map((entry) => {
+      const adjustedRank = entry.rank;
 
       if (entry.kind === 'tagTeam') {
         const { ranking, team } = entry;
