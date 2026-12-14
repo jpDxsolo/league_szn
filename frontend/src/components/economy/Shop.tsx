@@ -25,6 +25,7 @@ import Modal from '../ui/Modal';
 import PageHeader from '../ui/PageHeader';
 import Skeleton from '../ui/Skeleton';
 import { setInventoryCount } from '../../hooks/useInventoryCount';
+import { useMarkNavBadgeSeen } from '../../hooks/useMarkNavBadgeSeen';
 import { economyErrorMessage } from './economyErrors';
 import GmInterferenceSection from './GmInterferenceSection';
 import {
@@ -49,6 +50,7 @@ interface ShopData {
 export default function Shop() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  useMarkNavBadgeSeen('shop');
 
   const [data, setData] = useState<ShopData | null>(null);
   const [loading, setLoading] = useState(true);

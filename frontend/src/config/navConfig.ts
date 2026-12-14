@@ -192,13 +192,13 @@ export const NAV_SECTIONS: NavSection[] = [
     icon: Trophy,
     path: '/standings',
     tabs: [
-      { path: '/standings', labelKey: 'nav.standings', icon: ListOrdered, matches: ['/player'] },
+      { path: '/standings', labelKey: 'nav.standings', icon: ListOrdered, matches: ['/player'], badgeKey: 'standings' },
       { path: '/championships', labelKey: 'nav.tabs.titles', icon: Crown },
-      { path: '/contenders', labelKey: 'nav.contenders', icon: Target, feature: 'contenders' },
+      { path: '/contenders', labelKey: 'nav.contenders', icon: Target, feature: 'contenders', badgeKey: 'contenders' },
       // ECO-12
       { path: '/free-agents', labelKey: 'nav.freeAgents', icon: UserSearch, feature: 'economy' },
       { path: '/stats', labelKey: 'nav.statistics', icon: ChartColumn, feature: 'statistics', children: STATS_TABS },
-      { path: '/awards', labelKey: 'nav.tabs.awards', icon: Award },
+      { path: '/awards', labelKey: 'nav.tabs.awards', icon: Award, badgeKey: 'awards' },
     ],
   },
   {
@@ -227,7 +227,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { path: '/my-contract', labelKey: 'nav.myContract', icon: Wallet, feature: 'economy', wrestlerOnly: true },
       { path: '/my-videos', labelKey: 'nav.myVideos', icon: Video, wrestlerOnly: true },
       // ECO-14
-      { path: '/shop', labelKey: 'nav.shop', icon: ShoppingBag, feature: 'economy', wrestlerOnly: true },
+      { path: '/shop', labelKey: 'nav.shop', icon: ShoppingBag, feature: 'economy', wrestlerOnly: true, badgeKey: 'shop' },
       // SHOP-06
       { path: '/inventory', labelKey: 'nav.inventory', icon: Package, feature: 'economy', wrestlerOnly: true, badgeKey: 'unusedInventory' },
       { path: '/guide', labelKey: 'nav.help', icon: CircleHelp },

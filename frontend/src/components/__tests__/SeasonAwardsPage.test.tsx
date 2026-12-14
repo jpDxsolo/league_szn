@@ -13,6 +13,11 @@ vi.mock('../../services/api', () => ({
   seasonAwardsApi: { getAll: mockGetAwards },
 }));
 
+// The menu badge hook reads auth; these pages render for guests.
+vi.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({ isAuthenticated: false, isLoading: false, email: null }),
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
