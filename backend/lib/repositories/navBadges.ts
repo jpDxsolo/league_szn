@@ -11,10 +11,40 @@ export interface SeenVersion {
   seenAt: string;
 }
 
+/** BDG-01: the standings view the player last saw. `rank` is null when they weren't ranked. */
+export interface StandingsSnapshot {
+  seasonId: string | null;
+  rank: number | null;
+  seenAt: string;
+}
+
+/** BDG-01: the player's rank on each championship's contender list (null = not on it). */
+export interface ContendersSnapshot {
+  ranks: Record<string, number | null>;
+  seenAt: string;
+}
+
+/** BDG-01: the award types the player led in a season. */
+export interface AwardsSnapshot {
+  seasonId: string;
+  awardTypes: string[];
+  seenAt: string;
+}
+
+/** BDG-01: the shop item keys that were on sale. */
+export interface ShopSnapshot {
+  itemKeys: string[];
+  seenAt: string;
+}
+
 export interface NavBadgeState {
   userId: string;
   /** BDG-11: the newest patch notes release the user has opened. */
   patchNotes?: SeenVersion;
+  standings?: StandingsSnapshot;
+  contenders?: ContendersSnapshot;
+  awards?: AwardsSnapshot;
+  shop?: ShopSnapshot;
   updatedAt: string;
 }
 

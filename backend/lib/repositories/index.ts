@@ -261,5 +261,15 @@ export {
 } from './inventory';
 
 // BDG-01
-export type { NavBadgeSectionKey, NavBadgeSections, NavBadgeState, NavBadgesRepository, SeenVersion } from './navBadges';
+export type {
+  AwardsSnapshot,
+  ContendersSnapshot,
+  NavBadgeSectionKey,
+  NavBadgeSections,
+  NavBadgeState,
+  NavBadgesRepository,
+  SeenVersion,
+  ShopSnapshot,
+  StandingsSnapshot,
+} from './navBadges';
 export { compareReleaseVersions, isReleaseVersion } from './navBadges';
