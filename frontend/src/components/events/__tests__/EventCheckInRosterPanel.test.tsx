@@ -87,47 +87,47 @@ describe('EventCheckInRosterPanel', () => {
     });
   });
 
-  it('renders the bookable buckets and only a count for unavailable', async () => {
+  it('renders the response buckets and only a count for no response', async () => {
     render(<EventCheckInRosterPanel eventId="evt-123" />);
     await waitFor(() => {
       expect(screen.getByText(/Available \(2\)/)).toBeInTheDocument();
     });
     expect(screen.getByText(/Tentative \(1\)/)).toBeInTheDocument();
-    expect(screen.getByText(/No Response \(1\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Unavailable \(1\)/)).toBeInTheDocument();
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.getByText('Carol')).toBeInTheDocument();
-    expect(screen.getByText('Eve')).toBeInTheDocument();
-    // Unavailable players get no column and no chips, just a header count.
-    expect(screen.queryByText(/Unavailable \(1\)/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Dave')).not.toBeInTheDocument();
-    expect(screen.getByText('1 unavailable')).toBeInTheDocument();
+    expect(screen.getByText('Dave')).toBeInTheDocument();
+    // Players who haven't answered get no column and no chips, just a header count.
+    expect(screen.queryByText(/No Response \(1\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Eve')).not.toBeInTheDocument();
+    expect(screen.getByText('1 no response')).toBeInTheDocument();
   });
 
-  it('hides the unavailable count when nobody is unavailable', async () => {
-    mockGetCheckIns.mockResolvedValue({ ...sampleRoster, unavailable: [] });
+  it('hides the no response count when everyone has answered', async () => {
+    mockGetCheckIns.mockResolvedValue({ ...sampleRoster, noResponse: [] });
     render(<EventCheckInRosterPanel eventId="evt-123" />);
     await waitFor(() => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
     });
-    expect(screen.queryByText(/unavailable/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no response/)).not.toBeInTheDocument();
   });
 
-  it('treats a roster with only unavailable players as empty', async () => {
+  it('treats a roster where nobody has answered as empty', async () => {
     mockGetCheckIns.mockResolvedValue({
       available: [],
       tentative: [],
-      unavailable: [
+      unavailable: [],
+      noResponse: [
         { playerId: 'p4', name: 'Dave', currentWrestler: 'Delta' },
         { playerId: 'p6', name: 'Finn', currentWrestler: 'Fox' },
       ],
-      noResponse: [],
     });
     render(<EventCheckInRosterPanel eventId="evt-123" />);
     await waitFor(() => {
       expect(screen.getByText('No check-ins yet.')).toBeInTheDocument();
     });
-    expect(screen.getByText('2 unavailable')).toBeInTheDocument();
+    expect(screen.getByText('2 no response')).toBeInTheDocument();
     expect(screen.queryByText('Dave')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy as text' })).toBeDisabled();
   });
@@ -168,9 +168,10 @@ describe('EventCheckInRosterPanel', () => {
     expect(text).toContain('- Bob (Bravo)');
     expect(text).toContain('Tentative (1):');
     expect(text).toContain('- Carol (Charlie)');
-    expect(text).toContain('No Response (1):');
-    expect(text).not.toContain('Unavailable');
-    expect(text).not.toContain('Dave');
+    expect(text).toContain('Unavailable (1):');
+    expect(text).toContain('- Dave (Delta)');
+    expect(text).not.toContain('No Response');
+    expect(text).not.toContain('Eve');
 
     await waitFor(() => {
       expect(screen.getByText('Copied!')).toBeInTheDocument();
@@ -195,10 +196,10 @@ describe('EventCheckInRosterPanel', () => {
         { playerId: 'p3', name: 'Frank', currentWrestler: 'Foxtrot' },
       ],
       tentative: [],
-      unavailable: [],
-      noResponse: [
+      unavailable: [
         { playerId: 'p4', name: 'Dave', currentWrestler: 'Delta', divisionId: 'd1' },
       ],
+      noResponse: [],
     });
     mockGetDivisions.mockResolvedValue([
       { divisionId: 'd1', name: 'Heavyweight', createdAt: '', updatedAt: '' },
@@ -215,7 +216,7 @@ describe('EventCheckInRosterPanel', () => {
     expect(screen.getByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.getByText('Frank')).toBeInTheDocument();
-    // Other buckets are not grouped: Dave (in noResponse, divisionId d1) should
+    // Other buckets are not grouped: Dave (in unavailable, divisionId d1) should
     // appear without a Heavyweight subheader inside that column.
     expect(screen.getByText('Dave')).toBeInTheDocument();
     expect(screen.getAllByText(/Heavyweight \(1\)/)).toHaveLength(1);
@@ -228,12 +229,12 @@ describe('EventCheckInRosterPanel', () => {
         { playerId: 'p2', name: 'Bob', currentWrestler: 'Bravo' },
       ],
       tentative: [],
-      unavailable: [],
-      noResponse: [
-        // Carol is in noResponse AND in the booked set; should NOT show "Booked"
+      unavailable: [
+        // Carol is unavailable AND in the booked set; should NOT show "Booked"
         // since the indicator only applies to the Available column.
         { playerId: 'p3', name: 'Carol', currentWrestler: 'Charlie' },
       ],
+      noResponse: [],
     });
 
     const booked = new Set(['p1', 'p3']);
@@ -250,7 +251,7 @@ describe('EventCheckInRosterPanel', () => {
     expect(badges).toHaveLength(1);
     // Bob (available, not booked) should not have a badge near him
     expect(screen.getByText('Bob')).toBeInTheDocument();
-    // Carol (noResponse, booked) should NOT show a Booked indicator
+    // Carol (unavailable, booked) should NOT show a Booked indicator
     expect(screen.getByText('Carol')).toBeInTheDocument();
   });
 });
