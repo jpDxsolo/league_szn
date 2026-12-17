@@ -136,13 +136,29 @@ export type OwnOfferLookup =
   | { ok: true; contract: Contract; player: Player }
   | { ok: false; response: APIGatewayProxyResult };
 
+/** How `loadOwnOpenOffer` answers an offer that is waiting on the GM or has expired. */
+export interface OwnOfferRefusals {
+  awaitingGm: () => APIGatewayProxyResult;
+  expired: () => APIGatewayProxyResult;
+}
+
+/** Accept and decline: `AWAITING_GM` and a plain 409 for an expired offer. */
+const ANSWER_REFUSALS: OwnOfferRefusals = {
+  awaitingGm: () => refused(409, 'AWAITING_GM', AWAITING_GM_MESSAGE),
+  expired: () => conflict(OFFER_EXPIRED_MESSAGE),
+};
+
 /**
  * The offer named in the path, if the caller is the player it was made to and
  * it is still open. An offer past its expiry is expired on the spot. An offer
  * waiting on the GM (the player's own counter, CTR-01) is refused with 409
- * `AWAITING_GM`.
+ * `AWAITING_GM`. `refusals` lets a route (the counter, CTR-02) answer those
+ * two cases with its own codes.
  */
-export async function loadOwnOpenOffer(event: APIGatewayProxyEvent): Promise<OwnOfferLookup> {
+export async function loadOwnOpenOffer(
+  event: APIGatewayProxyEvent,
+  refusals: OwnOfferRefusals = ANSWER_REFUSALS,
+): Promise<OwnOfferLookup> {
   const contractId = event.pathParameters?.contractId;
   if (!contractId) return { ok: false, response: notFound('Contract not found') };
 
@@ -160,11 +176,11 @@ export async function loadOwnOpenOffer(event: APIGatewayProxyEvent): Promise<Own
     return { ok: false, response: conflict(`This offer is ${contract.status}`) };
   }
   if (offerAwaiting(contract) === 'gm') {
-    return { ok: false, response: refused(409, 'AWAITING_GM', AWAITING_GM_MESSAGE) };
+    return { ok: false, response: refusals.awaitingGm() };
   }
   if (isOfferExpired(contract)) {
     await expireOffer(contract);
-    return { ok: false, response: conflict(OFFER_EXPIRED_MESSAGE) };
+    return { ok: false, response: refusals.expired() };
   }
   return { ok: true, contract, player };
 }

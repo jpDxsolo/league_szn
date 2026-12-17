@@ -458,6 +458,10 @@ components:
             - PSN_ID_UNAVAILABLE
             - PSN_ID_LOCKED
             - AWAITING_GM
+            - NOT_AWAITING_YOU
+            - ROUND_LIMIT
+            - NO_CHANGE
+            - EXPIRED
         blockedUntil: { type: string, format: date-time }
         playerId: { type: string, description: 'PLAYER_INJURED only (INJ-06). The injured player.' }
         returnsAt: { type: string, format: date-time, description: 'PLAYER_INJURED only (INJ-06). When the player is back.' }
@@ -4555,6 +4559,58 @@ paths:
         '403': { description: 'Not the player this offer was made to', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'Contract not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: 'The offer is not open or has expired; or AWAITING_GM (Refusal) when the offer is waiting on a GM (CTR-01)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /contracts/{contractId}/counter:
+    post:
+      tags: [Players]
+      summary: Counter an offer with new terms (the player it was made to)
+      description: >-
+        CTR-02. The player answers an open offer that is waiting on them with
+        their own terms. Any term the body leaves out is copied from the offer,
+        and at least one term has to change. One transaction moves the offer to
+        countered (endReason countered, counteredBy the caller), but only while
+        it is still offered, and creates the counter: a new offered row with
+        awaiting gm, parentContractId set to the offer, the same negotiationId,
+        round + 1 and a fresh offerExpiresAt. The GM who made the first offer
+        stays offeredBy. GMs are notified.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                perMatchPay: { type: integer, minimum: 0 }
+                weeklySalary: { type: integer, minimum: 0 }
+                winBonus: { type: integer, minimum: 0 }
+                matchesTotal: { type: integer, minimum: 1, description: 'Tryout and matches contracts only' }
+                note: { type: string, maxLength: 500, description: 'The player''s note on the counter. Not copied from the offer.' }
+      responses:
+        '201':
+          description: The counter offer, waiting on the GM
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { description: 'Invalid JSON or note, or the terms are not valid (errors lists the policy errors)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Not the player this offer was made to', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Contract not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409':
+          description: >-
+            The offer is not open, or changed while saving (for example it was
+            accepted at the same moment). Refusal codes: NOT_AWAITING_YOU (the
+            offer is waiting on a GM), EXPIRED (the offer has expired and is
+            marked expired), ROUND_LIMIT (round has reached maxCounterRounds),
+            NO_CHANGE (no term differs from the offer).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/Refusal' }
+                  - { $ref: '#/components/schemas/Error' }
 
   /contracts/{contractId}/withdraw:
     post:
