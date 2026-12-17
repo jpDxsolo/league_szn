@@ -460,6 +460,7 @@ components:
             - ROUND_LIMIT
             - NO_CHANGE
             - EXPIRED
+            - AWAITING_PLAYER
         blockedUntil: { type: string, format: date-time }
         playerId: { type: string, description: 'PLAYER_INJURED only (INJ-06). The injured player.' }
         returnsAt: { type: string, format: date-time, description: 'PLAYER_INJURED only (INJ-06). When the player is back.' }
@@ -4610,10 +4611,102 @@ paths:
                   - { $ref: '#/components/schemas/Refusal' }
                   - { $ref: '#/components/schemas/Error' }
 
+  /contracts/{contractId}/accept-counter:
+    post:
+      tags: [Players]
+      summary: Accept a player's counter offer (Moderator, Admin)
+      description: >-
+        CTR-03. The offer must be open and waiting on a GM. Runs the same
+        transaction as the player's accept: the contract becomes active, the
+        player's activeContractId is set (only if none is set) and the player's
+        other open offers are withdrawn. The player is notified.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The active contract and the ids of the offers withdrawn with it
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contract: { $ref: '#/components/schemas/Contract' }
+                  withdrawnOfferIds: { type: array, items: { type: string } }
+        '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Forbidden', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Contract or player not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409':
+          description: >-
+            The offer is not open, the player already has an active contract
+            (for example they signed elsewhere meanwhile), the season ended, or
+            a concurrent change. Refusal codes: AWAITING_PLAYER (the offer is
+            waiting on the player), EXPIRED (the offer has expired and is marked
+            expired).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/Refusal' }
+                  - { $ref: '#/components/schemas/Error' }
+
+  /contracts/{contractId}/counter-back:
+    post:
+      tags: [Players]
+      summary: Answer a player's counter with new terms (Moderator, Admin)
+      description: >-
+        CTR-03. Same body, round limit and checks as the player's counter. The
+        offer must be open and waiting on a GM. One transaction moves it to
+        countered (counteredBy the caller) and creates a new offered row with
+        awaiting player, parentContractId set to the counter, the same
+        negotiationId, round + 1, a fresh offerExpiresAt and the calling GM as
+        offeredBy. The player is notified.
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                perMatchPay: { type: integer, minimum: 0 }
+                weeklySalary: { type: integer, minimum: 0 }
+                winBonus: { type: integer, minimum: 0 }
+                matchesTotal: { type: integer, minimum: 1, description: 'Tryout and matches contracts only' }
+                note: { type: string, maxLength: 500, description: 'The GM''s note on the new terms. Not copied from the counter.' }
+      responses:
+        '201':
+          description: The new offer, waiting on the player
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { description: 'Invalid JSON or note, or the terms are not valid (errors lists the policy errors)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Forbidden', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'Contract or player not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409':
+          description: >-
+            The offer is not open, or changed while saving. Refusal codes:
+            AWAITING_PLAYER (the offer is waiting on the player), EXPIRED (the
+            offer has expired and is marked expired), ROUND_LIMIT (round has
+            reached maxCounterRounds), NO_CHANGE (no term differs from the
+            counter).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/Refusal' }
+                  - { $ref: '#/components/schemas/Error' }
+
   /contracts/{contractId}/withdraw:
     post:
       tags: [Players]
       summary: Withdraw an open offer (Moderator, Admin)
+      description: >-
+        Any offered row can be withdrawn, whichever side it is waiting on, so a
+        GM can also close a player's counter (CTR-03). The player is notified.
       security: [{ BearerAuth: [] }]
       parameters:
         - { name: contractId, in: path, required: true, schema: { type: string } }

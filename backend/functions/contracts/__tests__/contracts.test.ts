@@ -634,6 +634,190 @@ describe('POST /contracts/{contractId}/counter (CTR-02)', () => {
   });
 });
 
+describe('GM side of a negotiation (CTR-03)', () => {
+  const gmAct = (
+    action: 'accept-counter' | 'counter-back',
+    contractId: string,
+    auth: Pick<APIGatewayProxyEvent, 'headers'> | null = GM,
+    body?: Record<string, unknown>,
+  ) => request('POST', `/contracts/{contractId}/${action}`, `/contracts/${contractId}/${action}`, auth, {
+    pathParameters: { contractId },
+    body,
+  });
+
+  /** A first offer the player has countered: returns the counter, waiting on the GM. */
+  async function makeCounter(terms: Record<string, unknown> = { perMatchPay: 450 }): Promise<Contract> {
+    const first = await makeOffer({ perMatchPay: 300 });
+    const { statusCode, body } = await request(
+      'POST', '/contracts/{contractId}/counter', `/contracts/${first.contractId}/counter`, PLAYER,
+      { pathParameters: { contractId: first.contractId }, body: terms },
+    );
+    expect(statusCode).toBe(201);
+    mockCreateNotification.mockClear();
+    mockCreateNotifications.mockClear();
+    return body as unknown as Contract;
+  }
+
+  const contractStore = () => (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+
+  describe('accept-counter', () => {
+    it('activates the counter, withdraws the player\'s other offers and tells the player', async () => {
+      const counter = await makeCounter();
+      const other = await makeOffer({ type: 'tryout', matchesTotal: 2 });
+      mockCreateNotification.mockClear();
+
+      const { statusCode, body } = await gmAct('accept-counter', counter.contractId);
+      expect(statusCode).toBe(200);
+      expect(body.contract).toMatchObject({ contractId: counter.contractId, status: 'active', perMatchPay: 450 });
+      expect(body.withdrawnOfferIds).toEqual([other.contractId]);
+      expect((await repos.roster.players.findById(playerId))?.activeContractId).toBe(counter.contractId);
+      expect(await repos.contracts.findById(other.contractId)).toMatchObject({
+        status: 'withdrawn',
+        endReason: 'otherOfferAccepted',
+      });
+      expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+        userId: 'player-sub',
+        type: 'contract_counter_accepted',
+        sourceId: counter.contractId,
+      }));
+    });
+
+    it('refuses when the player has meanwhile signed elsewhere', async () => {
+      const counter = await makeCounter();
+      const elsewhere = await makeOffer();
+      expect((await act('accept', elsewhere.contractId, PLAYER)).statusCode).toBe(200);
+      // Accepting elsewhere withdrew the counter; reopen it to model the race.
+      contractStore().set(counter.contractId, {
+        ...contractStore().get(counter.contractId)!,
+        status: 'offered',
+        endedAt: undefined,
+        endReason: undefined,
+      });
+
+      const { statusCode, body } = await gmAct('accept-counter', counter.contractId);
+      expect(statusCode).toBe(409);
+      expect(body.message).toBe('This player already has an active contract');
+      expect((await repos.contracts.findById(counter.contractId))?.status).toBe('offered');
+      expect((await repos.roster.players.findById(playerId))?.activeContractId).toBe(elsewhere.contractId);
+    });
+
+    it('refuses an offer waiting on the player with AWAITING_PLAYER', async () => {
+      const first = await makeOffer();
+      const { statusCode, body } = await gmAct('accept-counter', first.contractId);
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('AWAITING_PLAYER');
+      expect((await repos.contracts.findById(first.contractId))?.status).toBe('offered');
+    });
+
+    it('refuses an expired counter with EXPIRED and marks it expired', async () => {
+      const counter = await makeCounter();
+      contractStore().set(counter.contractId, {
+        ...contractStore().get(counter.contractId)!,
+        offerExpiresAt: '2020-01-01T00:00:00.000Z',
+      });
+      const { statusCode, body } = await gmAct('accept-counter', counter.contractId);
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('EXPIRED');
+      expect((await repos.contracts.findById(counter.contractId))?.status).toBe('expired');
+    });
+  });
+
+  describe('counter-back', () => {
+    it('moves the counter to countered and creates a new offer waiting on the player', async () => {
+      const counter = await makeCounter();
+      const admin = bearer('admin-sub', 'Admin');
+
+      const { statusCode, body } = await gmAct('counter-back', counter.contractId, admin, { perMatchPay: 400, note: 'Meet halfway' });
+      expect(statusCode).toBe(201);
+      const created = body as unknown as Contract;
+      expect(created).toMatchObject({
+        playerId,
+        status: 'offered',
+        awaiting: 'player',
+        round: 2,
+        parentContractId: counter.contractId,
+        negotiationId: counter.negotiationId,
+        offeredBy: 'admin-sub',
+        perMatchPay: 400,
+        note: 'Meet halfway',
+      });
+      expect(await repos.contracts.findById(counter.contractId)).toMatchObject({
+        status: 'countered',
+        endReason: 'countered',
+        counteredBy: 'admin-sub',
+      });
+      expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+        userId: 'player-sub',
+        type: 'contract_offer',
+        sourceId: created.contractId,
+        message: 'A GM answered your counter with new match contract terms: per-match pay 450 → 400.',
+      }));
+
+      // The player can answer the new terms again.
+      expect((await act('accept', created.contractId, PLAYER)).statusCode).toBe(200);
+    });
+
+    it('refuses at the round limit with ROUND_LIMIT and writes nothing', async () => {
+      const counter = await makeCounter();
+      const { maxCounterRounds } = await repos.user.siteConfig.getEconomySettings();
+      contractStore().set(counter.contractId, { ...contractStore().get(counter.contractId)!, round: maxCounterRounds });
+      const before = await repos.contracts.listByPlayer(playerId);
+
+      const { statusCode, body } = await gmAct('counter-back', counter.contractId, GM, { perMatchPay: 400 });
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('ROUND_LIMIT');
+      expect(await repos.contracts.listByPlayer(playerId)).toEqual(before);
+      expect(mockCreateNotification).not.toHaveBeenCalled();
+    });
+
+    it('refuses a counter-back that changes nothing with NO_CHANGE', async () => {
+      const counter = await makeCounter();
+      const { statusCode, body } = await gmAct('counter-back', counter.contractId, GM, { perMatchPay: 450 });
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('NO_CHANGE');
+    });
+
+    it('refuses an offer waiting on the player with AWAITING_PLAYER', async () => {
+      const first = await makeOffer();
+      const { statusCode, body } = await gmAct('counter-back', first.contractId, GM, { perMatchPay: 999 });
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('AWAITING_PLAYER');
+    });
+  });
+
+  it('a Wrestler gets 403 on both GM routes', async () => {
+    const counter = await makeCounter();
+    expect((await gmAct('accept-counter', counter.contractId, PLAYER)).statusCode).toBe(403);
+    expect((await gmAct('counter-back', counter.contractId, PLAYER, { perMatchPay: 999 })).statusCode).toBe(403);
+    expect((await repos.contracts.findById(counter.contractId))?.status).toBe('offered');
+  });
+
+  describe('withdraw', () => {
+    it('withdraws a counter waiting on the GM and tells the player', async () => {
+      const counter = await makeCounter();
+      const { statusCode, body } = await act('withdraw', counter.contractId, GM);
+      expect(statusCode).toBe(200);
+      expect(body).toMatchObject({ contractId: counter.contractId, status: 'withdrawn', endReason: 'offerWithdrawn' });
+      expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+        userId: 'player-sub',
+        type: 'contract_offer_withdrawn',
+        sourceId: counter.contractId,
+        message: 'A GM closed the negotiation on your match contract counter offer.',
+      }));
+    });
+
+    it('tells the player when an offer waiting on them is withdrawn', async () => {
+      const first = await makeOffer();
+      mockCreateNotification.mockClear();
+      expect((await act('withdraw', first.contractId, GM)).statusCode).toBe(200);
+      expect(mockCreateNotification).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'contract_offer_withdrawn',
+        message: 'A GM withdrew a match contract offer.',
+      }));
+    });
+  });
+});
+
 describe('expiry sweep', () => {
   it('expires overdue offers only and notifies the player and the offering GM', async () => {
     const overdue = await makeOffer();
