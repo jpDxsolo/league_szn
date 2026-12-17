@@ -178,11 +178,10 @@ export interface MyContractsResponse {
   /** Everything else, newest first. */
   pastContracts: Contract[];
   /**
-   * CTR-04: the league's counter round limit. Optional because the server
-   * doesn't send it yet; without it the page offers Counter and the server
-   * refuses with ROUND_LIMIT once the rounds are used up.
+   * CTR-04: counter offers allowed per negotiation, from the same economy
+   * settings the server checks for ROUND_LIMIT. 0 means counters are off.
    */
-  maxCounterRounds?: number;
+  maxCounterRounds: number;
 }
 
 export interface AcceptOfferResult {

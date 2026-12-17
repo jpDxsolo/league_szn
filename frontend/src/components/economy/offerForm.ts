@@ -147,11 +147,10 @@ export function toCounterRequest(offer: Contract, form: OfferForm): CounterOffer
 }
 
 /**
- * Counters left in the negotiation after this offer, or undefined when the
- * limit isn't known. 0 means the offer can only be accepted or declined.
+ * Counters left in the negotiation after this offer. 0 means the offer can
+ * only be accepted or declined.
  */
-export function counterRoundsLeft(offer: Pick<Contract, 'round'>, maxCounterRounds: number | undefined): number | undefined {
-  if (maxCounterRounds === undefined) return undefined;
+export function counterRoundsLeft(offer: Pick<Contract, 'round'>, maxCounterRounds: number): number {
   return Math.max(0, maxCounterRounds - (offer.round ?? 0));
 }
 

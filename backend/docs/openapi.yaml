@@ -4765,13 +4765,14 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [playerId, balance, activeContract, offers, pastContracts]
+                required: [playerId, balance, activeContract, offers, pastContracts, maxCounterRounds]
                 properties:
                   playerId: { type: string }
                   balance: { type: integer }
                   activeContract: { type: object, allOf: [{ $ref: '#/components/schemas/Contract' }], nullable: true }
                   offers: { type: array, items: { $ref: '#/components/schemas/Contract' }, description: Soonest to expire first }
                   pastContracts: { type: array, items: { $ref: '#/components/schemas/Contract' }, description: Newest first }
+                  maxCounterRounds: { type: integer, minimum: 0, description: 'CTR-04. Counter offers allowed per negotiation, from the economy settings the counter routes check for ROUND_LIMIT. 0 means counter offers are off.' }
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'No player profile for this user', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 

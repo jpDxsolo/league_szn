@@ -18,8 +18,8 @@ import {
 
 export interface CounterOfferFormProps {
   offer: Contract;
-  /** Counters left after this one is sent; undefined when the limit isn't known. */
-  roundsLeft?: number;
+  /** Counter rounds left in the negotiation, from `maxCounterRounds - round`. */
+  roundsLeft: number;
   /** Formats an amount with the league's currency. */
   money: (amount: number) => string;
   onCountered: (counter: Contract) => void;
@@ -66,14 +66,12 @@ export default function CounterOfferForm({ offer, roundsLeft, money, onCountered
   return (
     <form className="counter-form" onSubmit={(event) => void handleSubmit(event)} aria-label={t('myContract.counter.title', 'Your counter offer')}>
       <h3 className="counter-form__title">{t('myContract.counter.title', 'Your counter offer')}</h3>
-      {roundsLeft !== undefined && (
-        <p className="my-contract__muted">
-          {t('myContract.counter.roundsLeft', {
-            defaultValue: '{{count}} counter rounds left in this negotiation',
-            count: roundsLeft,
-          })}
-        </p>
-      )}
+      <p className="my-contract__muted">
+        {t('myContract.counter.roundsLeft', {
+          defaultValue: '{{count}} counter rounds left in this negotiation',
+          count: roundsLeft,
+        })}
+      </p>
 
       <div className="counter-form__fields">
         {offer.type !== 'season' && (

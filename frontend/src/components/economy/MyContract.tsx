@@ -253,7 +253,7 @@ export default function MyContract() {
             {contracts.offers.map((offer) => {
               const waitingOnGm = offerAwaiting(offer) === 'gm';
               const roundsLeft = counterRoundsLeft(offer, contracts.maxCounterRounds);
-              const canCounter = roundsLeft === undefined || roundsLeft > 0;
+              const canCounter = roundsLeft > 0;
               const countering = counteringId === offer.contractId && canCounter && !waitingOnGm;
               const rounds = negotiationRounds(offer, allContracts);
               return (

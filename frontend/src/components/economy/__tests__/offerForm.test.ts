@@ -53,9 +53,7 @@ describe('counter offers (CTR-04)', () => {
     expect(counterRoundsLeft({}, 3)).toBe(3);
     expect(counterRoundsLeft({ round: 3 }, 3)).toBe(0);
     expect(counterRoundsLeft({ round: 4 }, 3)).toBe(0);
-    expect(counterRoundsLeft({ round: 0 }, 0)).toBe(0);
-    expect(counterRoundsLeft({ round: 1 }, undefined)).toBeUndefined();
-  });
+    expect(counterRoundsLeft({ round: 0 }, 0)).toBe(0);  });
 
   it('names who proposed each round', () => {
     expect(roundProposer({ awaiting: 'gm', round: 2 })).toBe('player');

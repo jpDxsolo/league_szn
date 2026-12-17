@@ -46,7 +46,7 @@ function contract(overrides: Partial<Contract>): Contract {
 }
 
 function mine(overrides: Partial<MyContractsResponse> = {}): MyContractsResponse {
-  return { playerId: 'p1', balance: 900, activeContract: null, offers: [], pastContracts: [], ...overrides };
+  return { playerId: 'p1', balance: 900, activeContract: null, offers: [], pastContracts: [], maxCounterRounds: 3, ...overrides };
 }
 
 function ledgerEntry(overrides: Partial<OwnLedgerEntry>): OwnLedgerEntry {
