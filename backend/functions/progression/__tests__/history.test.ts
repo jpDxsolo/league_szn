@@ -163,6 +163,20 @@ describe('GET /progression/events', () => {
     expect(byId.get('e4')).toMatchObject({ actorName: null, trackName: 'Promotion' });
   });
 
+  // NICK-05d
+  it('sends the player\'s nickname with a real wrestler', async () => {
+    await repos.roster.players.update(playerId, { nickname: ' Hustle Loyalty ' });
+    const body = JSON.parse((await list('mod')).body);
+    expect(body[0]).toMatchObject({ wrestlerName: 'Cena', nickname: 'Hustle Loyalty' });
+  });
+
+  it('leaves the nickname out for a player without a wrestler', async () => {
+    await repos.roster.players.update(playerId, { currentWrestler: 'Needs Wrestler', nickname: 'Rookie' });
+    const body = JSON.parse((await list('mod')).body);
+    expect(body[0]).toMatchObject({ playerName: 'Owen' });
+    expect(body[0]).not.toHaveProperty('nickname');
+  });
+
   it('keeps the name of a player deleted since the event', async () => {
     const store = (repos.roster as unknown as InMemoryRosterRepository).playersStore;
     const row = store.get(playerId);

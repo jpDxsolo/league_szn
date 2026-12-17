@@ -1,6 +1,7 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { requireRole } from '../../lib/auth';
 import { lastMatchDates } from '../../lib/lastMatchDates';
+import { isNeedsWrestler } from '../../lib/needsWrestler';
 import { wrestlerDisplayName } from '../../lib/playerDisplayName';
 import { getRepositories } from '../../lib/repositories';
 import {
@@ -16,6 +17,8 @@ export interface PlayerBalanceRow {
   playerId: string;
   name: string;
   currentWrestler: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   imageUrl?: string;
   balance: number;
   /** Deactivated players keep their balance; staff can hide them. */
@@ -75,10 +78,12 @@ export const getBalancesHandler: APIGatewayProxyHandler = async (event) => {
     const rows: PlayerBalanceRow[] = allPlayers
       .map((player) => {
         const lastMatchDate = lastMatchByPlayer.get(player.playerId);
+        const nickname = isNeedsWrestler(player.currentWrestler) ? undefined : player.nickname?.trim();
         return {
           playerId: player.playerId,
           name: player.name,
           currentWrestler: player.currentWrestler,
+          ...(nickname && { nickname }),
           ...(player.imageUrl && { imageUrl: player.imageUrl }),
           balance: player.balance ?? 0,
           deactivated: Boolean(player.deactivatedAt),

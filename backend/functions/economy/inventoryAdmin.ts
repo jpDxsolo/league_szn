@@ -1,6 +1,7 @@
 import { APIGatewayProxyHandler, APIGatewayProxyResult } from 'aws-lambda';
 import { requireRole } from '../../lib/auth';
 import { isPurchasableItem, PURCHASABLE_ITEMS, type PurchasableItem } from '../../lib/economy/effects';
+import { isNeedsWrestler } from '../../lib/needsWrestler';
 import { getRepositories } from '../../lib/repositories';
 import {
   INVENTORY_ITEM_STATUSES,
@@ -10,7 +11,7 @@ import {
   type InventoryListAllQuery,
   type InventoryPage,
 } from '../../lib/repositories/inventory';
-import type { InventoryItem, InventoryItemStatus } from '../../lib/repositories/types';
+import type { InventoryItem, InventoryItemStatus, Player } from '../../lib/repositories/types';
 import { badRequest, forbidden, notFound, serverError, success } from '../../lib/response';
 import { loadActiveEffects, type ActiveEffects } from '../shop/getMyInventory';
 import { isCalendarDate, nextDay } from './finances';
@@ -21,6 +22,15 @@ export interface AdminInventoryRow extends InventoryItem {
   playerName: string;
   /** The player's wrestler at read time. */
   currentWrestler: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
+}
+
+type Owner = { name: string; currentWrestler: string; nickname?: string };
+
+function toOwner(player: Player): Owner {
+  const nickname = isNeedsWrestler(player.currentWrestler) ? undefined : player.nickname?.trim();
+  return { name: player.name, currentWrestler: player.currentWrestler, ...(nickname && { nickname }) };
 }
 
 export interface AdminInventoryResult {
@@ -113,12 +123,12 @@ export const listInventoryHandler: APIGatewayProxyHandler = async (event) => {
 
     let page: InventoryPage;
     let activeEffects: ActiveEffects | undefined;
-    const names = new Map<string, { name: string; currentWrestler: string }>();
+    const names = new Map<string, Owner>();
     try {
       if (playerId) {
         const player = await players.findByIdWithDeleted(playerId);
         if (!player) return notFound('Player not found');
-        names.set(player.playerId, { name: player.name, currentWrestler: player.currentWrestler });
+        names.set(player.playerId, toOwner(player));
         const [owned, effects] = await Promise.all([inventory.listForPlayer(playerId), loadActiveEffects(player)]);
         page = pageInventoryItems(owned, listQuery);
         activeEffects = effects;
@@ -126,7 +136,7 @@ export const listInventoryHandler: APIGatewayProxyHandler = async (event) => {
         page = await inventory.listAll(listQuery);
         if (page.items.length > 0) {
           for (const player of await players.listWithDeleted()) {
-            names.set(player.playerId, { name: player.name, currentWrestler: player.currentWrestler });
+            names.set(player.playerId, toOwner(player));
           }
         }
       }
@@ -138,7 +148,12 @@ export const listInventoryHandler: APIGatewayProxyHandler = async (event) => {
     const result: AdminInventoryResult = {
       items: page.items.map((row) => {
         const owner = names.get(row.playerId);
-        return { ...row, playerName: owner?.name ?? 'Unknown player', currentWrestler: owner?.currentWrestler ?? '' };
+        return {
+          ...row,
+          playerName: owner?.name ?? 'Unknown player',
+          currentWrestler: owner?.currentWrestler ?? '',
+          ...(owner?.nickname && { nickname: owner.nickname }),
+        };
       }),
       ...(page.nextCursor && { nextCursor: page.nextCursor }),
       ...(activeEffects && { activeEffects }),

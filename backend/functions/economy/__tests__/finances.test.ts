@@ -96,6 +96,28 @@ describe('GET /admin/economy/balances', () => {
     expect(byId.get(austin)).not.toHaveProperty('lastMatchDate');
   });
 
+  // NICK-05d
+  it('sends the nickname with a real wrestler', async () => {
+    await repos.roster.players.update(rock, { nickname: '  The Great One  ' });
+
+    const { body } = await getBalances();
+    const byId = new Map(body.players.map((row) => [row.playerId, row]));
+
+    expect(byId.get(rock)?.nickname).toBe('The Great One');
+    expect(byId.get(austin)).not.toHaveProperty('nickname');
+  });
+
+  it('leaves the nickname out for a player without a wrestler', async () => {
+    const rookie = (await repos.roster.players.create({ name: 'Rookie Ron', currentWrestler: 'Needs Wrestler' })).playerId;
+    await repos.roster.players.update(rookie, { nickname: 'Rookie' });
+
+    const { body } = await getBalances();
+    const row = body.players.find((player) => player.playerId === rookie);
+
+    expect(row?.currentWrestler).toBe('Needs Wrestler');
+    expect(row).not.toHaveProperty('nickname');
+  });
+
   it.each([['Wrestler'], ['Fantasy']])('refuses %s with 403', async (role) => {
     expect((await getBalances(bearer('someone', role))).statusCode).toBe(403);
   });

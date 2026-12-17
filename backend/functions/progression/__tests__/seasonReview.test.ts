@@ -320,6 +320,29 @@ describe('season movement review (DMV-03)', () => {
     });
   });
 
+  // NICK-05d
+  it('GET sends the nickname with a real wrestler', async () => {
+    await state.repos.roster.players.update(fx.ace, { nickname: ' The Ace ' });
+    await snapshotSeasonReviews(fx.seasonId);
+
+    const body = JSON.parse((await getReviews(fx.seasonId)).body);
+    const byId = new Map(body.reviews.map((review: { playerId: string }) => [review.playerId, review]));
+
+    expect(byId.get(fx.ace)).toMatchObject({ currentWrestler: 'Ace', nickname: 'The Ace' });
+    expect(byId.get(fx.leader)).not.toHaveProperty('nickname');
+  });
+
+  it('GET leaves the nickname out for a player without a wrestler', async () => {
+    await snapshotSeasonReviews(fx.seasonId);
+    await state.repos.roster.players.update(fx.leader, { currentWrestler: 'Needs Wrestler', nickname: 'Rookie' });
+
+    const body = JSON.parse((await getReviews(fx.seasonId)).body);
+    const leader = body.reviews.find((review: { playerId: string }) => review.playerId === fx.leader);
+
+    expect(leader).toMatchObject({ playerName: 'Leader' });
+    expect(leader).not.toHaveProperty('nickname');
+  });
+
   it('GET returns 404 for an unknown season and 403 for a non-staff caller', async () => {
     expect((await getReviews('missing')).statusCode).toBe(404);
     expect((await getReviews(fx.seasonId, 'Wrestler')).statusCode).toBe(403);

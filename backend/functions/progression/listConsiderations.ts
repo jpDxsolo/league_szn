@@ -13,6 +13,8 @@ export interface ConsiderationListItem {
   playerId: string;
   name: string;
   wrestlerName: string;
+  /** NICK-05d: left out when unset. Listed players always have a real wrestler. */
+  nickname?: string;
   trackId: string;
   markedAt: string;
 }
@@ -47,10 +49,13 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     considerations.forEach((c, index) => {
       const player = found[index];
       if (!player || !isPlayerVisible(player)) return;
+      const wrestlerName = realWrestlerName(player.currentWrestler) ?? '';
+      const nickname = wrestlerName ? player.nickname?.trim() : undefined;
       items.push({
         playerId: c.playerId,
         name: player.name,
-        wrestlerName: realWrestlerName(player.currentWrestler) ?? '',
+        wrestlerName,
+        ...(nickname && { nickname }),
         trackId: c.trackId,
         markedAt: c.consideration.markedAt,
       });

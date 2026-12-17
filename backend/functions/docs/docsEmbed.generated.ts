@@ -798,6 +798,7 @@ components:
         playerId: { type: string }
         name: { type: string }
         currentWrestler: { type: string }
+        nickname: { type: string, description: 'Left out when unset; only sent with a real wrestler' }
         imageUrl: { type: string }
         balance: { type: integer }
         deactivated: { type: boolean }
@@ -1766,6 +1767,7 @@ components:
           properties:
             playerName: { type: string, description: 'Name at read time; deleted players keep theirs' }
             currentWrestler: { type: string }
+            nickname: { type: string, description: 'Left out when unset; only sent with a real wrestler' }
     AdminInventoryResult:
       type: object
       required: [items]
@@ -7341,6 +7343,7 @@ paths:
                         playerId: { type: string }
                         name: { type: string }
                         wrestlerName: { type: string }
+                        nickname: { type: string, description: 'Left out when unset; only sent with a real wrestler' }
                         imageUrl: { type: string }
                         progressPct: { type: number }
                         goals: { type: array, items: { $ref: '#/components/schemas/ProgressionGoalDetail' } }
@@ -7389,6 +7392,7 @@ paths:
                     playerId: { type: string }
                     playerName: { type: string, nullable: true }
                     wrestlerName: { type: string, nullable: true }
+                    nickname: { type: string, description: 'Left out when unset; only sent with a real wrestler' }
                     fromDivisionId: { type: string }
                     fromDivisionName: { type: string, nullable: true }
                     toDivisionId: { type: string }
@@ -7485,6 +7489,7 @@ paths:
                     playerId: { type: string }
                     name: { type: string }
                     wrestlerName: { type: string }
+                    nickname: { type: string, description: 'Left out when unset' }
                     trackId: { type: string }
                     markedAt: { type: string, format: date-time }
         '400': { description: 'Unknown kind', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -7529,6 +7534,7 @@ paths:
                         playerId: { type: string }
                         playerName: { type: string }
                         currentWrestler: { type: string }
+                        nickname: { type: string, description: 'Left out when unset; only sent with a real wrestler' }
                         divisionId: { type: string, description: Division at snapshot time }
                         currentDivisionId: { type: string, description: Division now }
                         promotionTrackId: { type: string }

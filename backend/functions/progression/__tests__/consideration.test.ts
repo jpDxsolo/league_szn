@@ -347,6 +347,27 @@ describe('progression considerations', () => {
       expect(items[0]).toMatchObject({ name: 'Name p2', wrestlerName: 'Wrestler p2', trackId: track.trackId });
     });
 
+    // NICK-05d
+    it('sends the nickname with the wrestler, trimmed', async () => {
+      addPlayer('p1', { nickname: '  The Prodigy ' });
+      addPlayer('p2');
+      await put('p1', { trackId: track.trackId, considering: true });
+      await put('p2', { trackId: track.trackId, considering: true });
+
+      const items = JSON.parse((await list()).body);
+      const byId = new Map(items.map((i: { playerId: string }) => [i.playerId, i]));
+
+      expect(byId.get('p1')).toMatchObject({ wrestlerName: 'Wrestler p1', nickname: 'The Prodigy' });
+      expect(byId.get('p2')).not.toHaveProperty('nickname');
+    });
+
+    it('never lists a nickname for a player without a wrestler', async () => {
+      await put('p1', { trackId: track.trackId, considering: true });
+      addPlayer('p1', { currentWrestler: 'Needs Wrestler', nickname: 'Rookie' });
+
+      expect(JSON.parse((await list()).body)).toEqual([]);
+    });
+
     it('defaults to callup and ignores other kinds and inactive tracks', async () => {
       await repos.progression.putTrack({ ...track, trackId: 't-promo', kind: 'promotion' });
       await put('p1', { trackId: 't-promo', considering: true });

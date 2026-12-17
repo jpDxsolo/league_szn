@@ -2,6 +2,7 @@ import type { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import type { Player, ProgressionEventType, ProgressionKind } from '../../lib/repositories/types';
 import { badRequest, serverError, success } from '../../lib/response';
+import { isNeedsWrestler } from '../../lib/needsWrestler';
 import { isProgressionKind } from '../../lib/progression/considerations';
 import { SYSTEM_ACTOR } from '../../lib/progression/recompute';
 
@@ -19,6 +20,8 @@ export interface ProgressionEventEntry {
   /** null when the player row no longer exists. */
   playerName: string | null;
   wrestlerName: string | null;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   fromDivisionId: string;
   fromDivisionName: string | null;
   toDivisionId?: string;
@@ -99,6 +102,8 @@ export const listProgressionEvents: APIGatewayProxyHandler = async (event) => {
         actorName: row.actorUserId === SYSTEM_ACTOR ? null : nameByUserId.get(row.actorUserId) ?? null,
         createdAt: row.createdAt,
       };
+      const nickname = player && !isNeedsWrestler(player.currentWrestler) ? player.nickname?.trim() : undefined;
+      if (nickname) entry.nickname = nickname;
       if (row.note) entry.note = row.note;
       if (row.toDivisionId) {
         entry.toDivisionId = row.toDivisionId;

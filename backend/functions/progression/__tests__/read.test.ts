@@ -362,6 +362,23 @@ describe('GET /progression/tracks/{trackId}/players', () => {
     expect(body.players[0]).not.toHaveProperty('lastMatchDate');
   });
 
+  // NICK-05d
+  it('sends the nickname with a real wrestler', async () => {
+    await repos.roster.players.update(ownerPlayerId, { nickname: ' The Champ ' });
+    const body = JSON.parse((await board('mod')).body);
+    const byId = new Map(body.players.map((p: { playerId: string }) => [p.playerId, p]));
+    expect(byId.get(ownerPlayerId)).toMatchObject({ wrestlerName: 'Cena', nickname: 'The Champ' });
+    expect(byId.get(otherPlayerId)).not.toHaveProperty('nickname');
+  });
+
+  it('leaves the nickname out for a player without a wrestler', async () => {
+    await repos.roster.players.update(otherPlayerId, { currentWrestler: 'Needs Wrestler', nickname: 'Rookie' });
+    const body = JSON.parse((await board('mod')).body);
+    const other = body.players.find((p: { playerId: string }) => p.playerId === otherPlayerId);
+    expect(other).toMatchObject({ name: 'Otto', wrestlerName: 'Needs Wrestler' });
+    expect(other).not.toHaveProperty('nickname');
+  });
+
   it('returns 404 for an unknown track', async () => {
     const result = await call(makeEvent('mod', 'GET', resource, { pathParameters: { trackId: 'nope' } }));
     expect(result.statusCode).toBe(404);

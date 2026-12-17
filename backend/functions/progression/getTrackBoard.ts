@@ -1,6 +1,7 @@
 import type { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { lastMatchDates } from '../../lib/lastMatchDates';
+import { isNeedsWrestler } from '../../lib/needsWrestler';
 import type { ProgressionConsideration, ProgressionTrack } from '../../lib/repositories/types';
 import { badRequest, notFound, serverError, success } from '../../lib/response';
 import { toGoalDetails, type ProgressionGoalDetail } from './getPlayerProgression';
@@ -11,6 +12,8 @@ export interface TrackBoardEntry {
   playerId: string;
   name: string;
   wrestlerName: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   imageUrl?: string;
   progressPct: number;
   goals: ProgressionGoalDetail[];
@@ -72,6 +75,8 @@ export const getTrackBoard: APIGatewayProxyHandler = async (event) => {
         goals: toGoalDetails(track, row),
         computedAt: row.computedAt,
       };
+      const nickname = isNeedsWrestler(player.currentWrestler) ? undefined : player.nickname?.trim();
+      if (nickname) entry.nickname = nickname;
       if (player.imageUrl) entry.imageUrl = player.imageUrl;
       if (row.consideration) entry.consideration = row.consideration;
       const lastMatchDate = lastMatchByPlayer.get(player.playerId);

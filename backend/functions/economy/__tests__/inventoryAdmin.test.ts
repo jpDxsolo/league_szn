@@ -116,6 +116,33 @@ describe('GET /admin/inventory (FINP-01)', () => {
     expect(body.activeEffects).toBeUndefined();
   });
 
+  // NICK-05d
+  it('sends the owner\'s nickname with a real wrestler, in the list and for one player', async () => {
+    await repos.roster.players.update(rock, { nickname: 'The Great One' });
+    await addItems([
+      row(rock, 'r1', '2026-12-01T10:00:00.000Z'),
+      row(austin, 'a1', '2026-12-02T10:00:00.000Z'),
+    ]);
+
+    const all = await getInventory();
+    expect(all.body.items.find((item) => item.itemId === 'r1')?.nickname).toBe('The Great One');
+    expect(all.body.items.find((item) => item.itemId === 'a1')).not.toHaveProperty('nickname');
+
+    const one = await getInventory({ playerId: rock });
+    expect(one.body.items[0]).toMatchObject({ currentWrestler: 'The Rock', nickname: 'The Great One' });
+  });
+
+  it('leaves the nickname out for an owner without a wrestler', async () => {
+    const rookie = (await repos.roster.players.create({ name: 'Rookie Ron', currentWrestler: 'Needs Wrestler' })).playerId;
+    await repos.roster.players.update(rookie, { nickname: 'Rookie' });
+    await addItems([row(rookie, 'k1', '2026-12-01T10:00:00.000Z')]);
+
+    const { body } = await getInventory();
+
+    expect(body.items[0]).toMatchObject({ playerName: 'Rookie Ron', currentWrestler: 'Needs Wrestler' });
+    expect(body.items[0]).not.toHaveProperty('nickname');
+  });
+
   it('filters by player and adds that player\'s activeEffects', async () => {
     await addItems([
       row(rock, 'r1', '2026-12-01T10:00:00.000Z'),
