@@ -283,7 +283,7 @@ export default function StandaloneMatches() {
                 )}
                 {simulatingMatchId === match.matchId && (
                   <div className="standalone-match__form">
-                    <SimMatchActions match={match} nameOf={billedNameFor(match)}onRecorded={handleRefresh} />
+                    <SimMatchActions match={match} nameOf={billedNameFor(match)} onRecorded={handleRefresh} />
                   </div>
                 )}
                 {editingMatchId === match.matchId && (

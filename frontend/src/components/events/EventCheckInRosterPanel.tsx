@@ -6,6 +6,9 @@ import type { Division } from '../../types';
 import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
 import Skeleton from '../ui/Skeleton';
+import WrestlerName from '../ui/WrestlerName';
+import { isNeedsWrestler } from '../../utils/needsWrestler';
+import { wrestlerDisplayName } from '../../utils/playerName';
 import type {
   EventCheckInRoster,
   EventCheckInPlayerSummary,
@@ -47,9 +50,10 @@ function PlayerChip({
       <Avatar src={player.imageUrl} name={player.name} size="sm" />
       <div className="checkin-roster-chip-text">
         <span className="checkin-roster-chip-name">{player.name}</span>
-        <span className="checkin-roster-chip-wrestler">
-          {player.currentWrestler}
-        </span>
+        {/* A player with no wrestler is named by the line above already. */}
+        {!isNeedsWrestler(player.currentWrestler) && (
+          <WrestlerName className="checkin-roster-chip-wrestler" player={player} />
+        )}
       </div>
       {isBooked && (
         <span
@@ -166,7 +170,11 @@ export default function EventCheckInRosterPanel({
       });
       lines.push(`${label} (${bucket.length}):`);
       for (const player of bucket) {
-        lines.push(`  - ${player.name} (${player.currentWrestler})`);
+        lines.push(
+          isNeedsWrestler(player.currentWrestler)
+            ? `  - ${player.name}`
+            : `  - ${player.name} (${wrestlerDisplayName(player)})`,
+        );
       }
       lines.push('');
     }

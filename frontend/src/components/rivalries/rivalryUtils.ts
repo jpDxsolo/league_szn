@@ -1,6 +1,7 @@
 import type { PlayerDirectoryEntry } from '../../services/api/players.api';
 import type { Player } from '../../types';
 import type { RivalryParticipant, RivalryStatus, WrestlerVariant } from '../../types/rivalry';
+import { wrestlerDisplayName } from '../../utils/playerName';
 
 export const RIVALRY_STATUS_KEY: Record<RivalryStatus, string> = {
   pending: 'rivalries.status.pending',
@@ -36,10 +37,10 @@ export function withDirectoryPlayers(
 }
 
 /**
- * Resolve the display name of a wrestler in a rivalry. Honors the
- * participant's chosen `wrestlerVariant`; falls back to the player's
- * primary wrestler if alternate is selected but missing, then to the
- * player's name, then to the playerId.
+ * Resolve the display name of a wrestler in a rivalry, nickname included
+ * (NICK-05). Honors the participant's chosen `wrestlerVariant`; falls back to
+ * the player's primary wrestler if alternate is selected but missing, then to
+ * the player's name, then to the playerId.
  */
 export function resolveWrestlerName(
   participant: RivalryParticipant | undefined,
@@ -47,14 +48,7 @@ export function resolveWrestlerName(
 ): string {
   if (!participant) return '—';
   const variant: WrestlerVariant = participant.wrestlerVariant ?? 'primary';
-  if (player) {
-    if (variant === 'alternate' && player.alternateWrestler) {
-      return player.alternateWrestler;
-    }
-    if (player.currentWrestler) return player.currentWrestler;
-    if (player.name) return player.name;
-  }
-  return participant.playerId;
+  return (player && wrestlerDisplayName(player, variant)) || participant.playerId;
 }
 
 /** `PlayerName · PSN` caption for a wrestler, or an empty string if neither is set. */
@@ -101,14 +95,14 @@ export function heatScorePercent(heatScore: number): number {
  * Variant of `resolveWrestlerFullLabel` for callers that only have a
  * Player (no RivalryParticipant), e.g. match-history lists where the
  * participant set is a flat playerId[] on the match itself. Always uses
- * the player's currentWrestler — no alternate-variant lookup since there
- * is no rivalry participant context to read from.
+ * the player's primary wrestler and its nickname — no alternate-variant
+ * lookup since there is no rivalry participant context to read from.
  */
 export function resolvePlayerFullLabel(
   player: Player | undefined,
   fallback: string,
 ): string {
   if (!player) return fallback;
-  const wrestler = player.currentWrestler || player.name || fallback;
+  const wrestler = wrestlerDisplayName(player) || fallback;
   return wrestler + buildPlayerSuffix(player);
 }

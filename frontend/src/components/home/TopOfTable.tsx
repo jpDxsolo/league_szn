@@ -3,11 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { standingsApi } from '../../services/api';
 import type { Player } from '../../types';
+import { isNeedsWrestler } from '../../utils/needsWrestler';
+import { wrestlerNameParts } from '../../utils/playerName';
 import Avatar from '../ui/Avatar';
 import Card from '../ui/Card';
 import EmptyState from '../ui/EmptyState';
 import FormDots from '../ui/FormDots';
 import Skeleton from '../ui/Skeleton';
+import WrestlerName from '../ui/WrestlerName';
 import HomeSection from './HomeSection';
 
 const PLAYERS_SHOWN = 5;
@@ -82,16 +85,18 @@ export default function TopOfTable({ seasonId, seasonName }: TopOfTableProps) {
             : seasonName && <p className="home-table__season">{seasonName}</p>}
           <ol className="home-list">
             {players.slice(0, PLAYERS_SHOWN).map((player, index) => {
-              const displayName = player.currentWrestler || player.name;
+              // NICK-05: the helper shows the nickname, and a player with no
+              // wrestler by their own name. The avatar's initials skip the nickname.
+              const hasWrestler = !isNeedsWrestler(player.currentWrestler);
               return (
                 <li key={player.playerId}>
                   <Link to={`/player/${player.playerId}`} className="home-table__row">
                     {/* Tied players share the API rank. */}
                     <span className="home-table__rank">{player.rank ?? index + 1}</span>
-                    <Avatar src={player.imageUrl} name={displayName} size="sm" />
+                    <Avatar src={player.imageUrl} name={wrestlerNameParts(player).name} size="sm" />
                     <span className="home-table__names">
-                      <span className="home-table__wrestler">{displayName}</span>
-                      {player.currentWrestler && <span className="home-table__player">{player.name}</span>}
+                      <WrestlerName className="home-table__wrestler" player={player} />
+                      {hasWrestler && <span className="home-table__player">{player.name}</span>}
                     </span>
                     <span className="home-table__record">
                       {player.points !== undefined && (
