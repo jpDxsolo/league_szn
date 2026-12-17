@@ -247,12 +247,39 @@ describe('Standings', () => {
 
     const podium = await screen.findByRole('list', { name: 'Top three' });
     expect(within(podium).getByText('"Never Give Up" The Champ')).toBeInTheDocument();
-    expect(within(screen.getByRole('table')).getByText('"Texas Rattlesnake" The Rattlesnake')).toBeInTheDocument();
+    const tableNickname = within(screen.getByRole('table')).getByText('"Texas Rattlesnake"');
+    expect(tableNickname).toHaveClass('wrestler-nickname');
+    expect(tableNickname.parentElement).toHaveTextContent('"Texas Rattlesnake" The Rattlesnake');
     unmount();
 
     mockMobile.value = true;
     renderStandings();
     expect(await screen.findByRole('link', { name: /Stone Cold/ })).toHaveTextContent('"Texas Rattlesnake" The Rattlesnake');
+  });
+
+  it('shows no wrestler line, and no stray nickname, for a player without a wrestler', async () => {
+    const noWrestler = [
+      { ...mockPlayers[0], currentWrestler: 'Needs Wrestler', nickname: 'Never Give Up' },
+      mockPlayers[1],
+      mockPlayers[2],
+      { ...chasePack[0], currentWrestler: 'Needs Wrestler', nickname: 'Texas Rattlesnake' },
+      chasePack[1],
+    ];
+    mockGetStandings.mockResolvedValue({ players: noWrestler, sortedByWins: true });
+    const { unmount } = renderStandings();
+
+    const podium = await screen.findByRole('list', { name: 'Top three' });
+    expect(within(podium).getByText('John Cena')).toBeInTheDocument();
+    expect(within(podium).queryByText(/Never Give Up|Needs Wrestler/)).not.toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(within(table).getByRole('link', { name: 'Stone Cold' })).toBeInTheDocument();
+    expect(within(table).queryByText(/Texas Rattlesnake|Needs Wrestler/)).not.toBeInTheDocument();
+    unmount();
+
+    mockMobile.value = true;
+    renderStandings();
+    const row = await screen.findByRole('link', { name: /Stone Cold/ });
+    expect(row).not.toHaveTextContent(/Texas Rattlesnake|Needs Wrestler/);
   });
 
   it('links players to their profile', async () => {

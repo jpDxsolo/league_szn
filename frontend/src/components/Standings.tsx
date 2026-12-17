@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
 import { standingsApi, seasonsApi, divisionsApi } from '../services/api';
-import { formatWrestlerName } from '../utils/playerName';
+import { wrestlerDisplayName } from '../utils/playerName';
+import { isNeedsWrestler } from '../utils/needsWrestler';
 import { logger } from '../utils/logger';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useMarkNavBadgeSeen } from '../hooks/useMarkNavBadgeSeen';
@@ -28,6 +29,7 @@ import type { PodiumEntry } from './ui/Podium';
 import Select from './ui/Select';
 import ShowMore from './ui/ShowMore';
 import Skeleton from './ui/Skeleton';
+import WrestlerName from './ui/WrestlerName';
 import InjuryBadge from './injuries/InjuryBadge';
 import './rankPodium.css';
 import './Standings.css';
@@ -62,6 +64,11 @@ const STREAK_TITLE_KEYS = {
   L: 'standings.lossStreak',
   D: 'standings.drawStreak',
 } as const;
+
+/** NICK-05c: rows already show the player's name, so a wrestler line only appears for a real wrestler. */
+function hasWrestler(player: Player): boolean {
+  return !isNeedsWrestler(player.currentWrestler);
+}
 
 function formatRecord(player: Player): string {
   return `${player.wins} - ${player.losses} - ${player.draws}`;
@@ -365,7 +372,8 @@ export default function Standings() {
     name: player.name,
     imageUrl: player.imageUrl,
     record: formatRecord(player),
-    subtitle: formatWrestlerName(player.currentWrestler ?? '', player.nickname) || undefined,
+    // NICK-05c: the player's own name is already the title, so no wrestler means no subtitle.
+    subtitle: hasWrestler(player) ? wrestlerDisplayName(player) : undefined,
     to: `/player/${player.playerId}`,
     badge: (
       <>
@@ -410,7 +418,7 @@ export default function Standings() {
             </PlayerHoverCard>
             <ConsiderationBadge playerId={player.playerId} />
             <InjuryBadge injury={player.currentInjury} />
-            <span className="standings-player__wrestler">{formatWrestlerName(player.currentWrestler ?? '', player.nickname)}</span>
+            {hasWrestler(player) && <WrestlerName player={player} className="standings-player__wrestler" />}
           </div>
         </div>
       ),
@@ -520,7 +528,7 @@ export default function Standings() {
                         <InjuryBadge injury={player.currentInjury} />
                         <span className="standings-row__wrestler">
                           {player.mainOverall !== undefined && `${t('standings.table.overall')} ${player.mainOverall} · `}
-                          {formatWrestlerName(player.currentWrestler ?? '', player.nickname)}
+                          {hasWrestler(player) && <WrestlerName player={player} />}
                         </span>
                       </span>
                       <span className="standings-row__stats">
