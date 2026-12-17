@@ -165,7 +165,7 @@ export function injuryChance(
 // ─── Seeded roll ────────────────────────────────────────────────────
 
 /** FNV-1a over UTF-16 code units: a stable unsigned 32-bit hash. */
-function hash32(text: string): number {
+export function hash32(text: string): number {
   let hash = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index);
@@ -231,7 +231,20 @@ export function rollInjury(
   tunables: InjuryTunables,
   options: InjuryChanceOptions = {},
 ): InjuryRoll {
-  const chance = injuryChance(staminaAfter, category, tunables, options);
+  return rollInjuryAtChance(injuryChance(staminaAfter, category, tunables, options), staminaAfter, seed, tunables);
+}
+
+/**
+ * `rollInjury` with the chance already worked out, for callers that scale it
+ * (attacks, ATK-03). Same draws: the chance roll is the first value of
+ * `createRng(seed)`, severity and weeks use the derived streams.
+ */
+export function rollInjuryAtChance(
+  chance: number,
+  staminaAfter: number,
+  seed: number,
+  tunables: InjuryTunables,
+): InjuryRoll {
   const roll = createRng(seed)();
   const injured = roll < chance;
   if (!injured || tunables.severities.length === 0) return { chance, roll, injured };
