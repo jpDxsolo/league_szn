@@ -73,12 +73,39 @@ export interface GmInterferenceItem {
   price: number;
 }
 
+/**
+ * An attack on another wrestler (ATK-01). Only for sale while the `injuries`
+ * feature is on; using it is ATK-04.
+ */
+export interface AttackItem {
+  enabled: boolean;
+  price: number;
+  /** Stamina the target loses, 0 to maxStamina. */
+  targetStaminaDamage: number;
+  /** Stamina the attacker spends, 0 to maxStamina. */
+  attackerStaminaCost: number;
+  /** Injury risk for the target, 0 to 5. */
+  targetInjuryRisk: number;
+  /** Injury risk for the attacker, 0 to 5. */
+  attackerInjuryRisk: number;
+  /** Chance the attack backfires on the attacker, in [0, 1]. */
+  backfireChance: number;
+}
+
+/** A masked attack also has a chance to unmask the attacker when it backfires. */
+export interface MaskedAttackItem extends AttackItem {
+  /** Chance a backfire reveals who attacked, in [0, 1]. */
+  unmaskOnBackfireChance: number;
+}
+
 export interface ShopSettings {
   injuryShield: InjuryShieldItem;
   rehab: RehabItem;
   staminaTopUp: StaminaTopUpItem;
   simInterference: SimInterferenceItem;
   gmInterference: GmInterferenceItem;
+  attack: AttackItem;
+  maskedAttack: MaskedAttackItem;
 }
 
 export const SHOP_ITEM_KEYS = [
@@ -87,7 +114,12 @@ export const SHOP_ITEM_KEYS = [
   'staminaTopUp',
   'simInterference',
   'gmInterference',
+  'attack',
+  'maskedAttack',
 ] as const;
+
+/** Shop items that are only for sale while the `injuries` feature is on (ATK-01). */
+export const INJURY_SHOP_ITEM_KEYS: readonly ShopItemKey[] = ['attack', 'maskedAttack'];
 export type ShopItemKey = typeof SHOP_ITEM_KEYS[number];
 
 /** The fields a GM edits. */
@@ -138,6 +170,25 @@ export const DEFAULT_ECONOMY_SETTINGS: EconomySettings = {
     staminaTopUp: { enabled: true, price: 150, amount: 20 },
     simInterference: { enabled: true, price: 250, ratingBoost: 5 },
     gmInterference: { enabled: true, price: 1000 },
+    attack: {
+      enabled: false,
+      price: 400,
+      targetStaminaDamage: 25,
+      attackerStaminaCost: 10,
+      targetInjuryRisk: 1.5,
+      attackerInjuryRisk: 0.5,
+      backfireChance: 0.2,
+    },
+    maskedAttack: {
+      enabled: false,
+      price: 700,
+      targetStaminaDamage: 25,
+      attackerStaminaCost: 10,
+      targetInjuryRisk: 1.5,
+      attackerInjuryRisk: 0.5,
+      backfireChance: 0.2,
+      unmaskOnBackfireChance: 0.5,
+    },
   },
   version: 0,
   updatedAt: null,

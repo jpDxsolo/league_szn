@@ -1488,6 +1488,28 @@ components:
           properties:
             enabled: { type: boolean }
             price: { type: integer, minimum: 0 }
+        attack: { $ref: '#/components/schemas/EconomyAttackItem' }
+        maskedAttack:
+          allOf:
+            - { $ref: '#/components/schemas/EconomyAttackItem' }
+            - type: object
+              properties:
+                unmaskOnBackfireChance: { type: number, minimum: 0, maximum: 1, description: 'Chance a backfire reveals the attacker.' }
+
+    # ATK-01
+    EconomyAttackItem:
+      type: object
+      description: >-
+        An attack on another wrestler. Off by default, and only in the catalog
+        (and for sale) while the `injuries` feature is on as well.
+      properties:
+        enabled: { type: boolean }
+        price: { type: integer, minimum: 0 }
+        targetStaminaDamage: { type: integer, minimum: 0, description: 'Stamina the target loses, up to the league maxStamina.' }
+        attackerStaminaCost: { type: integer, minimum: 0, description: 'Stamina the attacker spends, up to the league maxStamina.' }
+        targetInjuryRisk: { type: number, minimum: 0, maximum: 5 }
+        attackerInjuryRisk: { type: number, minimum: 0, maximum: 5 }
+        backfireChance: { type: number, minimum: 0, maximum: 1 }
 
     EconomySettings:
       type: object
@@ -1619,11 +1641,11 @@ components:
         version: { type: integer }
         items:
           type: array
-          description: Enabled shop items only, in a fixed order.
+          description: Enabled shop items only, in a fixed order. Attacks are left out while the `injuries` feature is off.
           items:
             type: object
             properties:
-              key: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference, gmInterference] }
+              key: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference, gmInterference, attack, maskedAttack] }
               enabled: { type: boolean }
               price: { type: integer }
               chanceReduction: { type: number }
@@ -1631,6 +1653,12 @@ components:
               weeksOff: { type: integer }
               amount: { type: integer }
               ratingBoost: { type: integer }
+              targetStaminaDamage: { type: integer }
+              attackerStaminaCost: { type: integer }
+              targetInjuryRisk: { type: number }
+              attackerInjuryRisk: { type: number }
+              backfireChance: { type: number }
+              unmaskOnBackfireChance: { type: number, description: 'maskedAttack only' }
 
     # ECO-08
     PlayerEffect:
@@ -1662,7 +1690,7 @@ components:
       type: object
       required: [item]
       properties:
-        item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
+        item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference, attack, maskedAttack] }
         target: { type: string, deprecated: true, description: 'Ignored since SHOP-02 (sim interference picks its match when used); still accepted from older clients' }
         requestId: { type: string, maxLength: 100, description: 'Optional; resending the same id never charges twice' }
     ShopPurchaseResult:
@@ -1682,7 +1710,7 @@ components:
       properties:
         playerId: { type: string }
         itemId: { type: string }
-        item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
+        item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference, attack, maskedAttack] }
         status: { type: string, enum: [unused, applied, refunded] }
         purchasedAt: { type: string, format: date-time }
         purchaseKey: { type: string, description: Idempotency key of the purchase ledger entry }
@@ -1782,7 +1810,7 @@ components:
             type: object
             required: [item, bought, unused, applied, refunded, spent]
             properties:
-              item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] }
+              item: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference, attack, maskedAttack] }
               bought: { type: integer }
               unused: { type: integer }
               applied: { type: integer }
@@ -5183,7 +5211,7 @@ paths:
       parameters:
         - { name: playerId, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string, enum: [unused, applied, refunded] } }
-        - { name: item, in: query, schema: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference] } }
+        - { name: item, in: query, schema: { type: string, enum: [injuryShield, rehab, staminaTopUp, simInterference, attack, maskedAttack] } }
         - { name: from, in: query, schema: { type: string, format: date }, description: Inclusive UTC date on purchasedAt }
         - { name: to, in: query, schema: { type: string, format: date }, description: Inclusive UTC date on purchasedAt }
         - { name: cursor, in: query, schema: { type: string } }

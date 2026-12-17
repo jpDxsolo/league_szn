@@ -968,6 +968,12 @@
         "weeksOff": "Weeks taken off the injury",
         "staminaAmount": "Stamina added",
         "ratingBoost": "Rating boost (%)",
+        "targetStaminaDamage": "Target stamina lost",
+        "attackerStaminaCost": "Attacker stamina cost",
+        "targetInjuryRisk": "Target injury risk (0-5)",
+        "attackerInjuryRisk": "Attacker injury risk (0-5)",
+        "backfireChance": "Backfire chance (%)",
+        "unmaskOnBackfireChance": "Unmask on backfire (%)",
         "items": {
           "injuryShield": {
             "name": "Injury shield",
@@ -988,6 +994,14 @@
           "gmInterference": {
             "name": "GM interference",
             "description": "Pays the GM to step into a match."
+          },
+          "attack": {
+            "name": "Attack",
+            "description": "Attack another wrestler to drain their stamina. Only in the shop while injuries are on."
+          },
+          "maskedAttack": {
+            "name": "Masked attack",
+            "description": "An attack the target can't trace back, unless it backfires and unmasks the attacker. Only in the shop while injuries are on."
           }
         }
       },
@@ -4902,6 +4916,12 @@
       "gmInterference": {
         "name": "GM interference",
         "effect": "Pay the GM and ask for anything: a title shot, a run-in, a rival's bad night."
+      },
+      "attack": {
+        "name": "Attack"
+      },
+      "maskedAttack": {
+        "name": "Masked attack"
       }
     },
     "blocked": {

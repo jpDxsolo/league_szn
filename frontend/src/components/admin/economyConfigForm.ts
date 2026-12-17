@@ -1,7 +1,9 @@
 import {
   ECONOMY_CONTRACT_TYPES,
+  MAX_ATTACK_INJURY_RISK,
   MAX_ECONOMY_AMOUNT,
   MAX_FINE_PRESETS,
+  type AttackItem,
   type ContractPayTerms,
   type EconomySettings,
   type EconomySettingsInput,
@@ -88,6 +90,23 @@ function payTermsValid(terms: ContractPayTerms): boolean {
   return isWholeNumber(terms.perMatchPay, 0) && isWholeNumber(terms.weeklySalary, 0) && isWholeNumber(terms.winBonus, 0);
 }
 
+function inRange(value: number, max: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= max;
+}
+
+/**
+ * ATK-01. Stamina only has to be a whole number here: the cap is the league's
+ * maxStamina, which the API checks on save.
+ */
+function attackValid(item: AttackItem): boolean {
+  return isWholeNumber(item.price, 0)
+    && isWholeNumber(item.targetStaminaDamage, 0)
+    && isWholeNumber(item.attackerStaminaCost, 0)
+    && inRange(item.targetInjuryRisk, MAX_ATTACK_INJURY_RISK)
+    && inRange(item.attackerInjuryRisk, MAX_ATTACK_INJURY_RISK)
+    && inRange(item.backfireChance, 1);
+}
+
 /** The first thing the API would refuse, or null when the form can be saved. */
 export function findEconomyFormProblem(form: EconomyForm): EconomyFormProblem | null {
   if (form.currencyName.trim() === '' || form.currencySymbol.trim() === '') return 'currency';
@@ -112,7 +131,10 @@ export function findEconomyFormProblem(form: EconomyForm): EconomyFormProblem | 
     && isWholeNumber(shop.staminaTopUp.amount, 0)
     && isWholeNumber(shop.simInterference.price, 0)
     && isWholeNumber(shop.simInterference.ratingBoost, 0)
-    && isWholeNumber(shop.gmInterference.price, 0);
+    && isWholeNumber(shop.gmInterference.price, 0)
+    && attackValid(shop.attack)
+    && attackValid(shop.maskedAttack)
+    && inRange(shop.maskedAttack.unmaskOnBackfireChance, 1);
   return amountsValid ? null : 'amounts';
 }
 

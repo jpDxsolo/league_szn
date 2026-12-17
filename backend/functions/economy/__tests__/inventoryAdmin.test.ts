@@ -247,6 +247,8 @@ describe('GET /admin/economy/purchases/summary (FINP-01)', () => {
       { item: 'rehab', bought: 2, unused: 1, applied: 0, refunded: 1, spent: 300 },
       { item: 'staminaTopUp', bought: 2, unused: 1, applied: 1, refunded: 0, spent: 220 },
       { item: 'simInterference', bought: 0, unused: 0, applied: 0, refunded: 0, spent: 0 },
+      { item: 'attack', bought: 0, unused: 0, applied: 0, refunded: 0, spent: 0 },
+      { item: 'maskedAttack', bought: 0, unused: 0, applied: 0, refunded: 0, spent: 0 },
     ]);
     expect(body.totalSpent).toBe(520);
     for (const summaryRow of body.items) {

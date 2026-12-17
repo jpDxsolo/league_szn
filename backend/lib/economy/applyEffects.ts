@@ -361,5 +361,9 @@ async function planUse(
         appliedTarget: match.matchId,
       };
     }
+    case 'attack':
+    case 'maskedAttack':
+      // ATK-01 only sells attacks; using one on a target comes with ATK-04.
+      return { refusal: { code: 'ITEM_DISABLED', message: 'Attacks can not be used yet' } };
   }
 }

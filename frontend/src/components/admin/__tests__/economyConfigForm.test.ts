@@ -26,6 +26,25 @@ const SETTINGS: EconomySettings = {
     staminaTopUp: { enabled: true, price: 150, amount: 20 },
     simInterference: { enabled: true, price: 250, ratingBoost: 5 },
     gmInterference: { enabled: false, price: 1000 },
+    attack: {
+      enabled: false,
+      price: 400,
+      targetStaminaDamage: 25,
+      attackerStaminaCost: 10,
+      targetInjuryRisk: 1.5,
+      attackerInjuryRisk: 0.5,
+      backfireChance: 0.2,
+    },
+    maskedAttack: {
+      enabled: false,
+      price: 700,
+      targetStaminaDamage: 25,
+      attackerStaminaCost: 10,
+      targetInjuryRisk: 1.5,
+      attackerInjuryRisk: 0.5,
+      backfireChance: 0.2,
+      unmaskOnBackfireChance: 0.5,
+    },
   },
   version: 4,
   updatedAt: '2026-11-20T10:00:00.000Z',
@@ -100,6 +119,28 @@ describe('findEconomyFormProblem', () => {
     expect(findEconomyFormProblem(fullShield)).toBeNull();
     fullShield.shop.injuryShield.chanceReduction = 1.1;
     expect(findEconomyFormProblem(fullShield)).toBe('amounts');
+  });
+
+  it('keeps attack risks within 0-5 and chances within 0-1 (ATK-01)', () => {
+    const edges = toEconomyForm(SETTINGS);
+    edges.shop.attack.targetInjuryRisk = 5;
+    edges.shop.maskedAttack.backfireChance = 1;
+    edges.shop.maskedAttack.unmaskOnBackfireChance = 0;
+    expect(findEconomyFormProblem(edges)).toBeNull();
+
+    const bad: ((form: ReturnType<typeof toEconomyForm>) => void)[] = [
+      (form) => { form.shop.attack.targetInjuryRisk = 5.5; },
+      (form) => { form.shop.maskedAttack.attackerInjuryRisk = -1; },
+      (form) => { form.shop.attack.backfireChance = 1.1; },
+      (form) => { form.shop.maskedAttack.unmaskOnBackfireChance = Number.NaN; },
+      (form) => { form.shop.attack.targetStaminaDamage = 2.5; },
+      (form) => { form.shop.maskedAttack.price = -1; },
+    ];
+    for (const breakIt of bad) {
+      const form = toEconomyForm(SETTINGS);
+      breakIt(form);
+      expect(findEconomyFormProblem(form)).toBe('amounts');
+    }
   });
 
   it('flags a preset without a label', () => {

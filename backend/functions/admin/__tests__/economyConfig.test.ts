@@ -142,4 +142,51 @@ describe('GET /economy/catalog', () => {
     expect(body).not.toHaveProperty('finePresets');
     expect(body).not.toHaveProperty('noShowFine');
   });
+
+  describe('attacks (ATK-01)', () => {
+    const enableAttacks = () => updateEconomyConfig(
+      makeEvent('Admin', { settings: { shop: { attack: { enabled: true }, maskedAttack: { enabled: true } } } }),
+      ctx,
+      cb,
+    );
+    const catalogKeys = async () => parse(await getEconomyCatalog(makeEvent(null), ctx, cb))
+      .body.items.map((item: { key: string }) => item.key);
+
+    it('hides both attacks while the injuries feature is off, even when enabled', async () => {
+      expect(parse(await enableAttacks()).status).toBe(200);
+      const keys = await catalogKeys();
+      expect(keys).not.toContain('attack');
+      expect(keys).not.toContain('maskedAttack');
+    });
+
+    it('hides both attacks while they are disabled, even with injuries on', async () => {
+      await siteConfigRepo.updateFeatures({ injuries: true });
+      const keys = await catalogKeys();
+      expect(keys).not.toContain('attack');
+      expect(keys).not.toContain('maskedAttack');
+    });
+
+    it('lists both attacks with their values once enabled and injuries are on', async () => {
+      await siteConfigRepo.updateFeatures({ injuries: true });
+      await enableAttacks();
+      const { body } = parse(await getEconomyCatalog(makeEvent(null), ctx, cb));
+      expect(body.items.slice(-2)).toEqual([
+        { key: 'attack', ...DEFAULT_ECONOMY_SETTINGS.shop.attack, enabled: true },
+        { key: 'maskedAttack', ...DEFAULT_ECONOMY_SETTINGS.shop.maskedAttack, enabled: true },
+      ]);
+    });
+  });
+});
+
+describe('PUT /admin/economy-config attack stamina (ATK-01)', () => {
+  it('checks attack stamina against the league maxStamina', async () => {
+    const tooMuch = parse(await updateEconomyConfig(
+      makeEvent('Admin', { settings: { shop: { attack: { targetStaminaDamage: 101 } } } }),
+      ctx,
+      cb,
+    ));
+    expect(tooMuch.status).toBe(400);
+    expect(tooMuch.body.message).toContain('shop.attack.targetStaminaDamage');
+    expect((await siteConfigRepo.getEconomySettings()).version).toBe(0);
+  });
 });
