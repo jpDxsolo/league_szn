@@ -58,7 +58,7 @@ describe('canTransition', () => {
 });
 
 describe('offer chain defaults (CTR-01)', () => {
-  const oldRow = { contractId: 'c1' };
+  const oldRow: Pick<Contract, 'contractId' | 'awaiting' | 'round' | 'negotiationId'> = { contractId: 'c1' };
 
   it('reads a row from before counter offers as a first offer waiting on the player', () => {
     expect(offerAwaiting(oldRow)).toBe('player');
