@@ -3145,13 +3145,45 @@
       "released": "Contract released. The player is a free agent again.",
       "releaseFailed": "Failed to release the contract",
       "adjustBalance": "Adjust balance",
+      "waiting": {
+        "term": "Term",
+        "gmOffer": "GM offer",
+        "playerCounter": "Player counter",
+        "compareCaption": "Terms for {{name}}",
+        "changed": "(changed)",
+        "roundsLeft_one": "{{count}} counter round left",
+        "roundsLeft_other": "{{count}} counter rounds left",
+        "finalRound": "No counter rounds left: accept this counter or close the negotiation.",
+        "accept": "Accept counter",
+        "accepted": "Counter accepted. {{name}} is now under contract.",
+        "acceptFailed": "Could not accept the counter offer.",
+        "counterBack": "Counter back",
+        "counterBackTitle": "Counter back",
+        "counterBackSubmit": "Send counter back",
+        "counterBackSent": "Counter offer sent. The player will answer it.",
+        "counterBackFailed": "Could not send your counter offer.",
+        "was": "Player asked: {{value}}",
+        "withdrawTitle": "Close this negotiation?",
+        "withdrawText": "{{name}}'s counter offer is turned down and the negotiation ends. You can send a new offer later.",
+        "withdrawn": "Negotiation closed."
+      },
+      "refusals": {
+        "AWAITING_PLAYER": "This offer is already waiting on the player. Reload to see the latest round.",
+        "EXPIRED": "This counter offer has expired. Send the player a new offer instead.",
+        "ROUND_LIMIT": "This negotiation has used all its counter rounds. Accept the counter or close the negotiation.",
+        "NO_CHANGE": "Your counter has to change at least one term.",
+        "NOT_AWAITING_YOU": "This offer isn't waiting on a GM right now. Reload to see the latest round.",
+        "signedElsewhere": "This player already signed another contract, so the counter can't be accepted."
+      },
       "tabs": {
+        "waiting": "Waiting on you",
         "active": "Active",
         "offered": "Offered",
         "freeAgents": "Free agents",
         "history": "History"
       },
       "empty": {
+        "waiting": "No counter offers waiting on you.",
         "active": "No one is under contract yet.",
         "offered": "No open offers.",
         "freeAgents": "Every player is under contract.",
@@ -3304,6 +3336,7 @@
       "round": "Round {{number}}",
       "byGm": "GM",
       "byYou": "You",
+      "byPlayer": "Player",
       "perMatchPay": "{{amount}} per match",
       "weeklySalary": "{{amount}} a week",
       "winBonus": "{{amount}} a win"
