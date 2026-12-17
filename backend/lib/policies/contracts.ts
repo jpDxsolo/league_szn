@@ -7,12 +7,16 @@
  *      │                   └────────GM releases────────────▶ released
  *      ├──player declines──▶ declined
  *      ├──GM withdraws / another offer accepted──▶ withdrawn
- *      └──offerExpiresAt passes──▶ expired
+ *      ├──offerExpiresAt passes──▶ expired
+ *      └──answered with a counter offer (CTR-01)──▶ countered
  *
- * declined, withdrawn, expired, completed and released are terminal.
+ * declined, withdrawn, expired, countered, completed and released are terminal.
+ * A countered offer stays as history; the counter is a new `offered` row that
+ * points back at it through `parentContractId`.
  */
 import type {
   Contract,
+  ContractAwaiting,
   ContractStatus,
   ContractType,
   Player,
@@ -28,20 +32,39 @@ export const CONTRACT_STATUSES: readonly ContractStatus[] = [
   'expired',
   'completed',
   'released',
+  'countered',
 ];
 
 const ALLOWED_TRANSITIONS: Readonly<Record<ContractStatus, readonly ContractStatus[]>> = {
-  offered: ['active', 'declined', 'withdrawn', 'expired'],
+  offered: ['active', 'declined', 'withdrawn', 'expired', 'countered'],
   active: ['completed', 'released'],
   declined: [],
   withdrawn: [],
   expired: [],
   completed: [],
   released: [],
+  countered: [],
 };
 
 /** Statuses a player can still act on or be paid under. */
 export const OPEN_CONTRACT_STATUSES: readonly ContractStatus[] = ['offered', 'active'];
+
+export const CONTRACT_AWAITING: readonly ContractAwaiting[] = ['player', 'gm'];
+
+/** Who has to answer an offer. A row from before counter offers has no `awaiting`, so it is the player. */
+export function offerAwaiting(contract: Pick<Contract, 'awaiting'>): ContractAwaiting {
+  return contract.awaiting ?? 'player';
+}
+
+/** The negotiation an offer belongs to: the first offer's id, or its own id when it is the first. */
+export function negotiationIdOf(contract: Pick<Contract, 'contractId' | 'negotiationId'>): string {
+  return contract.negotiationId ?? contract.contractId;
+}
+
+/** The counter round of an offer: 0 for the GM's first offer (and for rows from before counters). */
+export function offerRound(contract: Pick<Contract, 'round'>): number {
+  return contract.round ?? 0;
+}
 
 export function canTransition(from: ContractStatus, to: ContractStatus): boolean {
   return ALLOWED_TRANSITIONS[from].includes(to);

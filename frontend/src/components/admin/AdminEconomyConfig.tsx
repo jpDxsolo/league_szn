@@ -7,6 +7,7 @@ import { isApiError } from '../../services/api/apiClient';
 import {
   economyApi,
   ECONOMY_CONTRACT_TYPES,
+  MAX_COUNTER_ROUNDS,
   MAX_FINE_PRESETS,
   type ContractPayTerms,
   type EconomyContractType,
@@ -379,6 +380,18 @@ export default function AdminEconomyConfig() {
               value={form.offerExpiryDays}
               min={1}
               onChange={(value) => updateForm({ offerExpiryDays: value })}
+            />
+            <NumberField
+              id="economy-max-counter-rounds"
+              label={t('admin.economyConfig.general.maxCounterRounds', 'Counter offer rounds')}
+              hint={t(
+                'admin.economyConfig.general.maxCounterRoundsHint',
+                'How many times an offer can be countered before it has to be accepted or declined. 0 turns counter offers off.',
+              )}
+              value={form.maxCounterRounds}
+              min={0}
+              max={MAX_COUNTER_ROUNDS}
+              onChange={(value) => updateForm({ maxCounterRounds: value })}
             />
             <NumberField
               id="economy-no-show-fine"

@@ -9,6 +9,8 @@ import {
 /** Highest amount a GM can set, so a typo can't mint a fortune. */
 export const MAX_ECONOMY_AMOUNT = 1_000_000;
 export const MAX_FINE_PRESETS = 50;
+/** Most counter rounds a negotiation can allow (CTR-01). */
+export const MAX_COUNTER_ROUNDS = 10;
 const MAX_CURRENCY_NAME_LENGTH = 40;
 const MAX_CURRENCY_SYMBOL_LENGTH = 5;
 const MAX_PRESET_KEY_LENGTH = 40;
@@ -46,6 +48,14 @@ function expectInteger(value: unknown, path: string, min: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > MAX_ECONOMY_AMOUNT) {
     const floor = min === 0 ? 'a non-negative integer' : `an integer of at least ${min}`;
     fail(`${path} must be ${floor} (max ${MAX_ECONOMY_AMOUNT})`);
+  }
+  return value;
+}
+
+/** A whole number from 0 up to MAX_COUNTER_ROUNDS. */
+function expectCounterRounds(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_COUNTER_ROUNDS) {
+    fail(`${path} must be an integer from 0 to ${MAX_COUNTER_ROUNDS}`);
   }
   return value;
 }
@@ -140,8 +150,8 @@ const INPUT_KEYS = Object.keys(toEconomySettingsInput(DEFAULT_ECONOMY_SETTINGS))
 /**
  * Checks a complete settings object and returns a clean copy (strings
  * trimmed, unknown keys rejected). Rules: amounts are non-negative integers,
- * counts are at least 1, fine preset keys are unique, and the shield's
- * chance reduction is in [0, 1].
+ * counts are at least 1, fine preset keys are unique, the shield's
+ * chance reduction is in [0, 1] and `maxCounterRounds` is 0 to MAX_COUNTER_ROUNDS.
  */
 export function validateEconomySettings(value: unknown): EconomyValidationResult {
   try {
@@ -154,6 +164,7 @@ export function validateEconomySettings(value: unknown): EconomyValidationResult
         contractDefaults: parseContractDefaults(input.contractDefaults),
         freeAgentWinBonus: expectInteger(input.freeAgentWinBonus, 'freeAgentWinBonus', 0),
         offerExpiryDays: expectInteger(input.offerExpiryDays, 'offerExpiryDays', 1),
+        maxCounterRounds: expectCounterRounds(input.maxCounterRounds, 'maxCounterRounds'),
         noShowFine: expectInteger(input.noShowFine, 'noShowFine', 0),
         finePresets: parseFinePresets(input.finePresets),
         shop: parseShop(input.shop),

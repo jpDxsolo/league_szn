@@ -18,6 +18,8 @@ export const CONTRACT_STATUSES = [
   'expired',
   'completed',
   'released',
+  // CTR-01: answered with a counter offer (terminal).
+  'countered',
 ] as const;
 export type ContractStatus = typeof CONTRACT_STATUSES[number];
 
@@ -28,7 +30,16 @@ export type ContractEndReason =
   | 'offerExpired'
   | 'matchesCompleted'
   | 'seasonEnded'
-  | 'released';
+  | 'released'
+  | 'countered';
+
+/** CTR-01: who has to answer an open offer. Missing on a contract means `'player'`. */
+export type ContractAwaiting = 'player' | 'gm';
+
+/** Who an offer is waiting on; offers from before counter offers have no `awaiting`. */
+export function offerAwaiting(contract: Pick<Contract, 'awaiting'>): ContractAwaiting {
+  return contract.awaiting ?? 'player';
+}
 
 /** A contract or offer with its money, as staff and the player see it. */
 export interface Contract {
@@ -51,6 +62,16 @@ export interface Contract {
   endedAt?: string;
   endReason?: ContractEndReason;
   note?: string;
+  /** CTR-01: who has to answer. Missing reads as `'player'`. */
+  awaiting?: ContractAwaiting;
+  /** CTR-01: the offer this one counters. */
+  parentContractId?: string;
+  /** CTR-01: the first offer's id. Missing = this contract's own id. */
+  negotiationId?: string;
+  /** CTR-01: counter round, 0 (or missing) for the GM's first offer. */
+  round?: number;
+  /** CTR-01: userId of whoever countered this offer. */
+  counteredBy?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -107,6 +128,8 @@ export interface ContractListFilter {
   status?: ContractStatus;
   playerId?: string;
   type?: ContractType;
+  /** CTR-01: only offers waiting on this side (`gm` = counters for staff to answer). */
+  awaiting?: ContractAwaiting;
 }
 
 export interface BalanceAdjustment {
@@ -187,6 +210,7 @@ function queryString(filter: ContractListFilter): string {
   if (filter.status) params.set('status', filter.status);
   if (filter.playerId) params.set('playerId', filter.playerId);
   if (filter.type) params.set('type', filter.type);
+  if (filter.awaiting) params.set('awaiting', filter.awaiting);
   const query = params.toString();
   return query ? `?${query}` : '';
 }

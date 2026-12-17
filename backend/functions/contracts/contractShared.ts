@@ -6,15 +6,32 @@ import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { getAuthContext } from '../../lib/auth';
 import { createNotification, createNotifications, type NotificationType } from '../../lib/notifications';
 import { wrestlerDisplayName } from '../../lib/playerDisplayName';
-import { isOfferExpired } from '../../lib/policies/contracts';
+import { isOfferExpired, offerAwaiting, offerRound } from '../../lib/policies/contracts';
 import { getRepositories, ConcurrencyError, type Contract, type Player } from '../../lib/repositories';
-import { conflict, forbidden, notFound } from '../../lib/response';
+import { conflict, forbidden, notFound, refused } from '../../lib/response';
 import { listStaffUserIds } from '../../lib/staffUsers';
 
 /** Longest GM note on an offer or a release. */
 export const CONTRACT_NOTE_MAX_LENGTH = 500;
 
 export const OFFER_EXPIRED_MESSAGE = 'This offer has expired';
+
+export const AWAITING_GM_MESSAGE = 'This offer is waiting on a GM, not on you';
+
+/**
+ * A contract as the money-carrying reads (GET /contracts, GET /players/me/contracts)
+ * return it (CTR-01): `round` is always set (0 for a first offer) and an open
+ * offer always says who it is `awaiting`, so rows from before counter offers read
+ * as a first offer waiting on the player. `parentContractId` is passed through
+ * when the row has one.
+ */
+export function withOfferChain(contract: Contract): Contract {
+  return {
+    ...contract,
+    round: offerRound(contract),
+    ...(contract.status === 'offered' && { awaiting: offerAwaiting(contract) }),
+  };
+}
 
 /**
  * What anyone may see of a contract: its kind, state and how it ends. Money
@@ -121,7 +138,9 @@ export type OwnOfferLookup =
 
 /**
  * The offer named in the path, if the caller is the player it was made to and
- * it is still open. An offer past its expiry is expired on the spot.
+ * it is still open. An offer past its expiry is expired on the spot. An offer
+ * waiting on the GM (the player's own counter, CTR-01) is refused with 409
+ * `AWAITING_GM`.
  */
 export async function loadOwnOpenOffer(event: APIGatewayProxyEvent): Promise<OwnOfferLookup> {
   const contractId = event.pathParameters?.contractId;
@@ -139,6 +158,9 @@ export async function loadOwnOpenOffer(event: APIGatewayProxyEvent): Promise<Own
 
   if (contract.status !== 'offered') {
     return { ok: false, response: conflict(`This offer is ${contract.status}`) };
+  }
+  if (offerAwaiting(contract) === 'gm') {
+    return { ok: false, response: refused(409, 'AWAITING_GM', AWAITING_GM_MESSAGE) };
   }
   if (isOfferExpired(contract)) {
     await expireOffer(contract);

@@ -38,7 +38,9 @@ export type RefusalCode = 'SIGNUP_BLOCKED' | 'PLAYER_DEACTIVATED' | 'PLAYER_UNAV
   | 'ALREADY_DEACTIVATED' | 'NOT_DEACTIVATED' | 'STAFF_PROTECTED' | 'DISCIPLINE_CONFLICT' | 'STRIKE_NOT_ACTIVE'
   | 'DISCIPLINE_ACTIVE' | 'PSN_ID_UNAVAILABLE' | 'PSN_ID_LOCKED'
   // INJ-06
-  | 'PLAYER_INJURED';
+  | 'PLAYER_INJURED'
+  // CTR-01: the offer is a counter waiting on the GM, not the player.
+  | 'AWAITING_GM';
 
 /** Machine-readable details a refusal can carry beside its code. */
 export interface RefusalExtra {

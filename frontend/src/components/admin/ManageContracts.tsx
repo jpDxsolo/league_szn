@@ -38,6 +38,7 @@ const STATUS_TONES: Record<ContractStatus, BadgeTone> = {
   expired: 'neutral',
   completed: 'primary',
   released: 'loss',
+  countered: 'neutral',
 };
 
 interface PlayerLabel {

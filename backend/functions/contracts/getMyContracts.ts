@@ -3,6 +3,7 @@ import { getAuthContext } from '../../lib/auth';
 import { isOfferExpired } from '../../lib/policies/contracts';
 import { getRepositories, type Contract } from '../../lib/repositories';
 import { notFound, serverError, success } from '../../lib/response';
+import { withOfferChain } from './contractShared';
 
 export interface MyContractsResponse {
   playerId: string;
@@ -18,7 +19,8 @@ export interface MyContractsResponse {
 /**
  * GET /players/me/contracts (the signed-in player): their contract, open
  * offers and history, with the money. An offer past its expiry that the
- * hourly sweep hasn't reached yet is listed as expired.
+ * hourly sweep hasn't reached yet is listed as expired. Every row carries its
+ * counter `round`, and each open offer says who it is `awaiting` (CTR-01).
  */
 export const handler: APIGatewayProxyHandler = async (event) => {
   try {
@@ -29,7 +31,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     const now = new Date();
     const all = await contracts.listByPlayer(player.playerId);
-    const shown = all.map((contract): Contract => (isOfferExpired(contract, now)
+    const shown = all.map((contract): Contract => withOfferChain(isOfferExpired(contract, now)
       ? { ...contract, status: 'expired', endReason: 'offerExpired' }
       : contract));
 

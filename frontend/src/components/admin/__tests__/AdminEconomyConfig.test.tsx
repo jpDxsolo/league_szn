@@ -30,6 +30,7 @@ function makeSettings(overrides: Partial<EconomySettings> = {}): EconomySettings
     },
     freeAgentWinBonus: 50,
     offerExpiryDays: 3,
+    maxCounterRounds: 3,
     noShowFine: 250,
     finePresets: [{ key: 'pause-abuse', label: 'Pause abuse', amount: 100 }],
     shop: {
@@ -91,6 +92,21 @@ describe('AdminEconomyConfig', () => {
     ]);
     expect(settings).not.toHaveProperty('version');
     expect(await screen.findByText('Economy settings saved.')).toBeInTheDocument();
+  });
+
+  it('shows and saves the counter offer rounds (CTR-01)', async () => {
+    const user = userEvent.setup();
+    mockEconomyApi.updateConfig.mockResolvedValue({ settings: makeSettings({ maxCounterRounds: 0, version: 3 }) });
+    render(<AdminEconomyConfig />);
+
+    const rounds = await screen.findByLabelText('Counter offer rounds');
+    expect(rounds).toHaveValue(3);
+    await user.clear(rounds);
+    await user.type(rounds, '0');
+    await user.click(screen.getByRole('button', { name: 'Save Economy Settings' }));
+
+    await waitFor(() => expect(mockEconomyApi.updateConfig).toHaveBeenCalledTimes(1));
+    expect(mockEconomyApi.updateConfig.mock.calls[0][0].maxCounterRounds).toBe(0);
   });
 
   it('does not save while an amount is empty', async () => {

@@ -1,5 +1,6 @@
 import {
   ECONOMY_CONTRACT_TYPES,
+  MAX_COUNTER_ROUNDS,
   MAX_ECONOMY_AMOUNT,
   MAX_FINE_PRESETS,
   type ContractPayTerms,
@@ -29,6 +30,7 @@ export function toEconomyForm(settings: EconomySettings): EconomyForm {
     contractDefaults: structuredClone(settings.contractDefaults),
     freeAgentWinBonus: settings.freeAgentWinBonus,
     offerExpiryDays: settings.offerExpiryDays,
+    maxCounterRounds: settings.maxCounterRounds,
     noShowFine: settings.noShowFine,
     finePresets: settings.finePresets.map((preset) => ({ ...preset, rowId: `saved-${preset.key}` })),
     shop: structuredClone(settings.shop),
@@ -74,6 +76,7 @@ export function toEconomyInput(form: EconomyForm): EconomySettingsInput {
     contractDefaults: structuredClone(form.contractDefaults),
     freeAgentWinBonus: form.freeAgentWinBonus,
     offerExpiryDays: form.offerExpiryDays,
+    maxCounterRounds: form.maxCounterRounds,
     noShowFine: form.noShowFine,
     finePresets,
     shop: structuredClone(form.shop),
@@ -99,6 +102,7 @@ export function findEconomyFormProblem(form: EconomyForm): EconomyFormProblem | 
     && isWholeNumber(contractDefaults.tryout.matches, 1)
     && isWholeNumber(form.freeAgentWinBonus, 0)
     && isWholeNumber(form.offerExpiryDays, 1)
+    && isWholeNumber(form.maxCounterRounds, 0) && form.maxCounterRounds <= MAX_COUNTER_ROUNDS
     && isWholeNumber(form.noShowFine, 0)
     && form.finePresets.every((preset) => isWholeNumber(preset.amount, 0))
     && isWholeNumber(shop.injuryShield.price, 0)

@@ -945,6 +945,8 @@
         "freeAgentWinBonusHint": "Wird bei einem Sieg an Wrestler ohne Vertrag gezahlt.",
         "offerExpiryDays": "Angebot läuft ab nach (Tagen)",
         "offerExpiryDaysHint": "So lange bleibt ein Vertragsangebot offen.",
+        "maxCounterRounds": "Runden für Gegenangebote",
+        "maxCounterRoundsHint": "So oft kann auf ein Angebot mit einem Gegenangebot geantwortet werden, bevor es angenommen oder abgelehnt werden muss. 0 schaltet Gegenangebote ab.",
         "noShowFine": "Strafe fürs Nichterscheinen",
         "noShowFineHint": "Wird fällig, wenn ein angesetztes Match verpasst wird."
       },
@@ -3110,7 +3112,8 @@
       "withdrawn": "Zurückgezogen",
       "expired": "Abgelaufen",
       "completed": "Erfüllt",
-      "released": "Entlassen"
+      "released": "Entlassen",
+      "countered": "Gegenangebot"
     },
     "length": {
       "matches": "Noch {{left}} von {{total}} Matches",
