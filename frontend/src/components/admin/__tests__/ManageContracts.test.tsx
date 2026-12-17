@@ -104,6 +104,43 @@ describe('ManageContracts', () => {
     expect(screen.getByRole('tab', { name: 'History (1)' })).toBeInTheDocument();
   });
 
+  // NICK-05c
+  it('puts the nickname in front of the wrestler in the table and the offer dialog', async () => {
+    const user = userEvent.setup();
+    const nicknamed = [
+      makePlayer({ activeContractId: 'c1', balance: 900, nickname: 'The American Nightmare' }),
+      makePlayer({ playerId: 'p2', name: 'Sam', currentWrestler: 'Seth Rollins', nickname: 'The Visionary', balance: 120 }),
+    ];
+    mockPlayersApi.getAllIncludingHidden.mockResolvedValue(nicknamed);
+    mockContractsApi.getFreeAgents.mockResolvedValue([nicknamed[1]]);
+    render(<ManageContracts />);
+
+    const table = await screen.findByRole('table', { name: 'Active' });
+    expect(within(table).getByText('"The American Nightmare"')).toHaveClass('wrestler-nickname');
+    expect(within(table).getByText('"The American Nightmare"').parentElement).toHaveTextContent('"The American Nightmare" Cody Rhodes');
+    expect(within(table).getByText('Alex')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Free agents (1)' }));
+    await user.click(within(await screen.findByRole('table', { name: 'Free agents' })).getByRole('button', { name: 'Offer' }));
+    expect(await screen.findByRole('dialog', { name: 'Offer a contract to "The Visionary" Seth Rollins' })).toBeInTheDocument();
+  });
+
+  it('names a player without a wrestler by their own name, with no stray nickname', async () => {
+    const user = userEvent.setup();
+    const rookie = makePlayer({ playerId: 'p2', name: 'Sam', currentWrestler: 'Needs Wrestler', nickname: 'Rookie', balance: 120 });
+    mockPlayersApi.getAllIncludingHidden.mockResolvedValue([players[0], rookie]);
+    mockContractsApi.getFreeAgents.mockResolvedValue([rookie]);
+    render(<ManageContracts />);
+
+    await user.click(await screen.findByRole('tab', { name: 'Free agents (1)' }));
+    const table = await screen.findByRole('table', { name: 'Free agents' });
+    expect(within(table).getByText('Sam')).toBeInTheDocument();
+    expect(table).not.toHaveTextContent(/Rookie|Needs Wrestler/);
+
+    await user.click(within(table).getByRole('button', { name: 'Offer' }));
+    expect(await screen.findByRole('dialog', { name: 'Offer a contract to Sam' })).toBeInTheDocument();
+  });
+
   it('releases a contract only with a reason and sends it', async () => {
     const user = userEvent.setup();
     mockContractsApi.release.mockResolvedValue(makeContract({ status: 'released' }));
