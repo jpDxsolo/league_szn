@@ -16,11 +16,13 @@ import EmptyState from '../../ui/EmptyState';
 import Select from '../../ui/Select';
 import Skeleton from '../../ui/Skeleton';
 import { useToast } from '../../ui/toastContext';
+import WrestlerName from '../../ui/WrestlerName';
 import GoalChecklist from '../../progression/GoalChecklist';
 import ProgressionMeter from '../../progression/ProgressionMeter';
 import AdminFormModal from '../AdminFormModal';
 import AdminNotice from '../AdminNotice';
 import ExecuteModal from './ExecuteModal';
+import { isNeedsWrestler } from '../../../utils/needsWrestler';
 import { daysSinceLastMatch, INACTIVE_DAYS, isInactive } from '../../../utils/playerActivity';
 
 type CandidateSort = 'progress' | 'goalsMet' | 'name';
@@ -301,7 +303,12 @@ export default function CandidateBoard({ track, divisions, reloadKey = 0, onLoad
                       <Avatar src={entry.imageUrl} name={entry.name} size="md" />
                       <span className="ac-cell__text">
                         <span className="ac-cell__title">{entry.name}</span>
-                        {entry.wrestlerName && <span className="ac-cell__sub">{entry.wrestlerName}</span>}
+                        {!isNeedsWrestler(entry.wrestlerName) && (
+                          <WrestlerName
+                            player={{ name: entry.name, currentWrestler: entry.wrestlerName, nickname: entry.nickname }}
+                            className="ac-cell__sub"
+                          />
+                        )}
                       </span>
                     </div>
                     <ProgressionMeter

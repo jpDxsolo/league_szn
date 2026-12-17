@@ -43,6 +43,8 @@ export interface PlayerBalanceRow {
   playerId: string;
   name: string;
   currentWrestler: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   imageUrl?: string;
   balance: number;
   deactivated: boolean;
@@ -79,6 +81,8 @@ export interface LedgerFeedFilters {
 export interface AdminInventoryRow extends InventoryItem {
   playerName: string;
   currentWrestler: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
 }
 
 export interface AdminInventoryPage {

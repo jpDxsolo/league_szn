@@ -138,6 +138,8 @@ export interface ProgressionBoardEntry {
   playerId: string;
   name: string;
   wrestlerName: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   imageUrl?: string;
   progressPct: number;
   goals: ProgressionGoalDetail[];
@@ -179,6 +181,8 @@ export interface ProgressionConsiderationEntry {
   playerId: string;
   name: string;
   wrestlerName: string;
+  /** NICK-05d: left out when unset. */
+  nickname?: string;
   trackId: string;
   markedAt: string;
 }
@@ -234,6 +238,8 @@ export interface ProgressionEventEntry {
   /** null when the player no longer exists. */
   playerName: string | null;
   wrestlerName: string | null;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   fromDivisionId: string;
   fromDivisionName: string | null;
   toDivisionId?: string;
@@ -378,6 +384,8 @@ export interface SeasonMovementReviewView {
   playerId: string;
   playerName: string;
   currentWrestler?: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   /** The player's division when the snapshot was taken. */
   divisionId: string;
   /** The player's division now (differs from `divisionId` once moved). */

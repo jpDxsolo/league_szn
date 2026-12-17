@@ -3,11 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { History } from 'lucide-react';
 import type { ProgressionEventEntry, ProgressionEventType, ProgressionTrack } from '../../../types/progression';
 import { progressionApi } from '../../../services/api';
+import { isNeedsWrestler } from '../../../utils/needsWrestler';
 import Badge, { type BadgeTone } from '../../ui/Badge';
 import Button from '../../ui/Button';
 import DataTable from '../../ui/DataTable';
 import EmptyState from '../../ui/EmptyState';
 import Select from '../../ui/Select';
+import WrestlerName from '../../ui/WrestlerName';
 import AdminNotice from '../AdminNotice';
 
 /** How many events the history asks for (the API allows up to 200). */
@@ -150,7 +152,12 @@ export default function EventHistory({ tracks }: EventHistoryProps) {
               render: (event) => (
                 <span className="ac-cell__text">
                   <span className="ac-cell__title">{event.playerName ?? t('progression.admin.history.unknownPlayer')}</span>
-                  {event.wrestlerName && <span className="ac-cell__sub">{event.wrestlerName}</span>}
+                  {!isNeedsWrestler(event.wrestlerName) && (
+                    <WrestlerName
+                      player={{ name: event.playerName ?? '', currentWrestler: event.wrestlerName, nickname: event.nickname }}
+                      className="ac-cell__sub"
+                    />
+                  )}
                 </span>
               ),
             },

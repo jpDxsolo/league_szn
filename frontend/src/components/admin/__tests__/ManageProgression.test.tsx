@@ -304,6 +304,31 @@ describe('ManageProgression board', () => {
     expect(within(rows[0]).getByTestId('progression-meter-pct')).toHaveTextContent('90%');
   });
 
+  // NICK-05d
+  it('puts the nickname in front of a candidate\'s wrestler', async () => {
+    mockProgressionApi.getBoard.mockResolvedValue({
+      track,
+      players: [{ ...boardPlayers[1], wrestlerName: 'Cody Rhodes', nickname: 'The American Nightmare' }],
+    });
+    const [row] = await renderBoard();
+
+    const nickname = within(row).getByText('"The American Nightmare"');
+    expect(nickname).toHaveClass('wrestler-nickname');
+    expect(nickname.parentElement).toHaveTextContent('"The American Nightmare" Cody Rhodes');
+    expect(within(row).getByText('High Hana')).toBeInTheDocument();
+  });
+
+  it('shows only the player\'s name for a candidate without a wrestler', async () => {
+    mockProgressionApi.getBoard.mockResolvedValue({
+      track,
+      players: [{ ...boardPlayers[1], wrestlerName: 'Needs Wrestler' }],
+    });
+    const [row] = await renderBoard();
+
+    expect(within(row).getByText('High Hana')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('Needs Wrestler');
+  });
+
   it('expands a row into the goal checklist', async () => {
     const user = userEvent.setup();
     const rows = await renderBoard();
@@ -549,6 +574,26 @@ describe('ManageProgression history', () => {
     expect(within(rows[2]).getByText('Removed player')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Staff member')).toBeInTheDocument();
     expect(screen.getByText('3 events')).toBeInTheDocument();
+  });
+
+  // NICK-05d
+  it('puts the nickname in front of the wrestler in the player column', async () => {
+    mockProgressionApi.getEvents.mockResolvedValue([{ ...historyEvents[0], nickname: 'The Hana Bomb' }]);
+    const { table } = await openHistory();
+
+    const [row] = within(table).getAllByRole('row').slice(1);
+    const nickname = within(row).getByText('"The Hana Bomb"');
+    expect(nickname).toHaveClass('wrestler-nickname');
+    expect(nickname.parentElement).toHaveTextContent('"The Hana Bomb" High Hana Wrestler');
+  });
+
+  it('shows only the player\'s name when the player has no wrestler', async () => {
+    mockProgressionApi.getEvents.mockResolvedValue([{ ...historyEvents[0], wrestlerName: 'Needs Wrestler' }]);
+    const { table } = await openHistory();
+
+    const [row] = within(table).getAllByRole('row').slice(1);
+    expect(within(row).getByText('High Hana')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('Needs Wrestler');
   });
 
   it('shows a goals reset with who did it and the GM note', async () => {
