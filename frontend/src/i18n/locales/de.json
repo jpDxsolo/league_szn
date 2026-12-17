@@ -3275,7 +3275,38 @@
       "decline": "Ablehnen",
       "accepted": "Vertrag unterschrieben. Willkommen an Bord!",
       "declined": "Angebot abgelehnt.",
-      "answerFailed": "Das Angebot konnte nicht beantwortet werden."
+      "answerFailed": "Das Angebot konnte nicht beantwortet werden.",
+      "counter": "Gegenangebot",
+      "waitingOnGm": "Wartet auf den GM",
+      "waitingOnGmHint": "Diese Bedingungen hast du vorgeschlagen. Ein GM nimmt sie an, macht ein neues Gegenangebot oder beendet die Verhandlung.",
+      "finalOffer": "Das ist das letzte Angebot: Du kannst es nur annehmen oder ablehnen."
+    },
+    "counter": {
+      "title": "Dein Gegenangebot",
+      "roundsLeft_one": "Noch {{count}} Runde für Gegenangebote in dieser Verhandlung",
+      "roundsLeft_other": "Noch {{count}} Runden für Gegenangebote in dieser Verhandlung",
+      "was": "Angeboten: {{value}}",
+      "note": "Notiz an den GM (optional)",
+      "noChange": "Ändere mindestens eine Bedingung, um ein Gegenangebot zu senden.",
+      "submit": "Gegenangebot senden",
+      "sent": "Gegenangebot gesendet. Der GM wird darauf antworten.",
+      "failed": "Dein Gegenangebot konnte nicht gesendet werden.",
+      "refusals": {
+        "ROUND_LIMIT": "In dieser Verhandlung sind alle Runden für Gegenangebote aufgebraucht. Du kannst das Angebot noch annehmen oder ablehnen.",
+        "NO_CHANGE": "Dein Gegenangebot muss mindestens eine Bedingung ändern.",
+        "EXPIRED": "Dieses Angebot ist abgelaufen, daher kannst du kein Gegenangebot machen.",
+        "NOT_AWAITING_YOU": "Dieses Angebot wartet auf einen GM, daher kannst du gerade kein Gegenangebot machen.",
+        "AWAITING_PLAYER": "Dieses Angebot wartet auf den Spieler, nicht auf einen GM."
+      }
+    },
+    "history": {
+      "title": "Verlauf der Verhandlung",
+      "round": "Runde {{number}}",
+      "byGm": "GM",
+      "byYou": "Du",
+      "perMatchPay": "{{amount}} pro Match",
+      "weeklySalary": "{{amount}} pro Woche",
+      "winBonus": "{{amount}} pro Sieg"
     },
     "past": {
       "title": "Frühere Verträge",

@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import {
   contractsApi,
+  offerAwaiting,
   type Contract,
   type MyContractsResponse,
 } from '../../services/api/contracts.api';
@@ -17,8 +18,10 @@ import PageHeader from '../ui/PageHeader';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
 import { useToast } from '../ui/toastContext';
-import { contractLengthLabel } from './contractDisplay';
+import { contractLengthLabel, negotiationRounds, roundProposer } from './contractDisplay';
+import CounterOfferForm from './CounterOfferForm';
 import LedgerHistory from './LedgerHistory';
+import { counterRoundsLeft } from './offerForm';
 import { useCurrencySymbol } from './useCurrencySymbol';
 import { formatMoney, timeLeft } from './wallet';
 import './MyContract.css';
@@ -76,10 +79,51 @@ function ContractTerms({ contract, money }: TermsProps) {
   );
 }
 
+interface HistoryProps {
+  rounds: Contract[];
+  money: (amount: number) => string;
+  idPrefix: string;
+}
+
+/** Each round of a negotiation, first offer first: who proposed it and its terms (CTR-04). */
+function NegotiationHistory({ rounds, money, idPrefix }: HistoryProps) {
+  const { t } = useTranslation();
+  const headingId = `${idPrefix}-history`;
+  return (
+    <section className="my-contract__history" aria-labelledby={headingId}>
+      <h3 id={headingId} className="my-contract__history-title">{t('myContract.history.title', 'Negotiation history')}</h3>
+      <ol className="my-contract__history-list">
+        {rounds.map((round, index) => {
+          const proposer = roundProposer(round);
+          return (
+            <li key={round.contractId} className="my-contract__history-row">
+              <span className="my-contract__history-who">
+                {t('myContract.history.round', { defaultValue: 'Round {{number}}', number: index + 1 })}
+                {' · '}
+                {proposer === 'gm'
+                  ? t('myContract.history.byGm', 'GM')
+                  : t('myContract.history.byYou', 'You')}
+              </span>
+              <span className="my-contract__history-terms">
+                {round.matchesTotal !== undefined && (
+                  <span>{t('myContract.offers.matches', { defaultValue: '{{count}} matches', count: round.matchesTotal })}</span>
+                )}
+                <span>{t('myContract.history.perMatchPay', { defaultValue: '{{amount}} per match', amount: money(round.perMatchPay) })}</span>
+                <span>{t('myContract.history.weeklySalary', { defaultValue: '{{amount}} a week', amount: money(round.weeklySalary) })}</span>
+                <span>{t('myContract.history.winBonus', { defaultValue: '{{amount}} a win', amount: money(round.winBonus) })}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 /**
  * The player's own contract page (ECO-13): the current contract and its
- * progress, the offers inbox with Accept / Decline, past contracts, and the
- * wallet with its ledger history.
+ * progress, the offers inbox with Accept / Counter / Decline (CTR-04), past
+ * contracts, and the wallet with its ledger history.
  */
 export default function MyContract() {
   const { t, i18n } = useTranslation();
@@ -91,6 +135,7 @@ export default function MyContract() {
   const [data, setData] = useState<PageData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
+  const [counteringId, setCounteringId] = useState<string | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -133,6 +178,12 @@ export default function MyContract() {
     }
   };
 
+  const handleCountered = async () => {
+    setCounteringId(null);
+    showToast(t('myContract.counter.sent', 'Counter offer sent. The GM will answer it.'), 'success');
+    await load();
+  };
+
   const changeTab = (value: string) => {
     setSearchParams(value === 'wallet' ? { tab: 'wallet' } : {}, { replace: true });
   };
@@ -159,6 +210,7 @@ export default function MyContract() {
   const active = contracts.activeContract;
   const now = new Date();
   const inDebt = contracts.balance < 0;
+  const allContracts = [...contracts.offers, ...contracts.pastContracts];
 
   const contractPanel = (
     <div className="my-contract__panel">
@@ -198,46 +250,91 @@ export default function MyContract() {
           <p className="my-contract__muted">{t('myContract.offers.empty', 'No open offers right now.')}</p>
         ) : (
           <ul className="my-contract__offers">
-            {contracts.offers.map((offer) => (
-              <li key={offer.contractId}>
-                <Card className="my-contract__card">
-                  <div className="my-contract__card-head">
-                    <span className="my-contract__type">{t(`contracts.types.${offer.type}`, offer.type)}</span>
-                    <Badge tone="warning">{offerTimeLeftLabel(offer, now, t)}</Badge>
-                  </div>
-                  <p className="my-contract__progress-label">
-                    {offer.matchesTotal !== undefined
-                      ? t('myContract.offers.matches', { defaultValue: '{{count}} matches', count: offer.matchesTotal })
-                      : contractLengthLabel(offer, seasonNames, t)}
-                  </p>
-                  <ContractTerms contract={offer} money={money} />
-                  {offer.note && <p className="my-contract__note">{offer.note}</p>}
-                  {active && (
-                    <p className="my-contract__muted">
-                      {t('myContract.offers.underContract', 'You already have a contract. You can accept once it ends.')}
+            {contracts.offers.map((offer) => {
+              const waitingOnGm = offerAwaiting(offer) === 'gm';
+              const roundsLeft = counterRoundsLeft(offer, contracts.maxCounterRounds);
+              const canCounter = roundsLeft === undefined || roundsLeft > 0;
+              const countering = counteringId === offer.contractId && canCounter && !waitingOnGm;
+              const rounds = negotiationRounds(offer, allContracts);
+              return (
+                <li key={offer.contractId}>
+                  <Card className="my-contract__card">
+                    <div className="my-contract__card-head">
+                      <span className="my-contract__type">{t(`contracts.types.${offer.type}`, offer.type)}</span>
+                      {waitingOnGm
+                        ? <Badge tone="violet">{t('myContract.offers.waitingOnGm', 'Waiting on the GM')}</Badge>
+                        : <Badge tone="warning">{offerTimeLeftLabel(offer, now, t)}</Badge>}
+                    </div>
+                    <p className="my-contract__progress-label">
+                      {offer.matchesTotal !== undefined
+                        ? t('myContract.offers.matches', { defaultValue: '{{count}} matches', count: offer.matchesTotal })
+                        : contractLengthLabel(offer, seasonNames, t)}
                     </p>
-                  )}
-                  <div className="my-contract__actions">
-                    <Button
-                      size="sm"
-                      loading={busyOfferId === offer.contractId}
-                      disabled={busyOfferId !== null || active !== null}
-                      onClick={() => void answerOffer(offer, 'accept')}
-                    >
-                      {t('myContract.offers.accept', 'Accept')}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={busyOfferId !== null}
-                      onClick={() => void answerOffer(offer, 'decline')}
-                    >
-                      {t('myContract.offers.decline', 'Decline')}
-                    </Button>
-                  </div>
-                </Card>
-              </li>
-            ))}
+                    <ContractTerms contract={offer} money={money} />
+                    {offer.note && <p className="my-contract__note">{offer.note}</p>}
+                    {waitingOnGm ? (
+                      <p className="my-contract__muted">
+                        {t('myContract.offers.waitingOnGmHint', 'You proposed these terms. A GM will accept them, counter back or close the negotiation.')}
+                      </p>
+                    ) : (
+                      <>
+                        {active && (
+                          <p className="my-contract__muted">
+                            {t('myContract.offers.underContract', 'You already have a contract. You can accept once it ends.')}
+                          </p>
+                        )}
+                        {!canCounter && (
+                          <p className="my-contract__muted">
+                            {t('myContract.offers.finalOffer', 'This is the final offer: it can only be accepted or declined.')}
+                          </p>
+                        )}
+                        {countering ? (
+                          <CounterOfferForm
+                            offer={offer}
+                            roundsLeft={roundsLeft}
+                            money={money}
+                            onCountered={() => void handleCountered()}
+                            onCancel={() => setCounteringId(null)}
+                          />
+                        ) : (
+                          <div className="my-contract__actions">
+                            <Button
+                              size="sm"
+                              loading={busyOfferId === offer.contractId}
+                              disabled={busyOfferId !== null || active !== null}
+                              onClick={() => void answerOffer(offer, 'accept')}
+                            >
+                              {t('myContract.offers.accept', 'Accept')}
+                            </Button>
+                            {canCounter && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={busyOfferId !== null}
+                                onClick={() => setCounteringId(offer.contractId)}
+                              >
+                                {t('myContract.offers.counter', 'Counter')}
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={busyOfferId !== null}
+                              onClick={() => void answerOffer(offer, 'decline')}
+                            >
+                              {t('myContract.offers.decline', 'Decline')}
+                            </Button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {rounds.length > 1 && (
+                      <NegotiationHistory rounds={rounds} money={money} idPrefix={`offer-${offer.contractId}`} />
+                    )}
+                  </Card>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

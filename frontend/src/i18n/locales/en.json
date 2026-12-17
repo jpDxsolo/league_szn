@@ -3275,7 +3275,38 @@
       "decline": "Decline",
       "accepted": "Contract signed. Welcome aboard!",
       "declined": "Offer declined.",
-      "answerFailed": "Could not answer the offer."
+      "answerFailed": "Could not answer the offer.",
+      "counter": "Counter",
+      "waitingOnGm": "Waiting on the GM",
+      "waitingOnGmHint": "You proposed these terms. A GM will accept them, counter back or close the negotiation.",
+      "finalOffer": "This is the final offer: it can only be accepted or declined."
+    },
+    "counter": {
+      "title": "Your counter offer",
+      "roundsLeft_one": "{{count}} counter round left in this negotiation",
+      "roundsLeft_other": "{{count}} counter rounds left in this negotiation",
+      "was": "Offered: {{value}}",
+      "note": "Note to the GM (optional)",
+      "noChange": "Change at least one term to send a counter offer.",
+      "submit": "Send counter offer",
+      "sent": "Counter offer sent. The GM will answer it.",
+      "failed": "Could not send your counter offer.",
+      "refusals": {
+        "ROUND_LIMIT": "This negotiation has used all its counter rounds. You can still accept or decline the offer.",
+        "NO_CHANGE": "Your counter has to change at least one term.",
+        "EXPIRED": "This offer has expired, so it can't be countered.",
+        "NOT_AWAITING_YOU": "This offer is waiting on a GM, so you can't counter it right now.",
+        "AWAITING_PLAYER": "This offer is waiting on the player, not on a GM."
+      }
+    },
+    "history": {
+      "title": "Negotiation history",
+      "round": "Round {{number}}",
+      "byGm": "GM",
+      "byYou": "You",
+      "perMatchPay": "{{amount}} per match",
+      "weeklySalary": "{{amount}} a week",
+      "winBonus": "{{amount}} a win"
     },
     "past": {
       "title": "Past contracts",

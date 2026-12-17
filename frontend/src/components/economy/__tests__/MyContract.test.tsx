@@ -5,18 +5,22 @@ import { MemoryRouter } from 'react-router-dom';
 import type { Contract, MyContractsResponse, OwnLedgerEntry } from '../../../services/api/contracts.api';
 
 const { mockContractsApi, mockEconomyApi, mockSeasonsApi, mockShowToast } = vi.hoisted(() => ({
-  mockContractsApi: { getMine: vi.fn(), accept: vi.fn(), decline: vi.fn(), getMyLedger: vi.fn() },
+  mockContractsApi: { getMine: vi.fn(), accept: vi.fn(), decline: vi.fn(), counter: vi.fn(), getMyLedger: vi.fn() },
   mockEconomyApi: { getCatalog: vi.fn() },
   mockSeasonsApi: { getAll: vi.fn() },
   mockShowToast: vi.fn(),
 }));
 
-vi.mock('../../../services/api/contracts.api', () => ({ contractsApi: mockContractsApi }));
+vi.mock('../../../services/api/contracts.api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/api/contracts.api')>()),
+  contractsApi: mockContractsApi,
+}));
 vi.mock('../../../services/api/economy.api', () => ({ economyApi: mockEconomyApi }));
 vi.mock('../../../services/api/seasons.api', () => ({ seasonsApi: mockSeasonsApi }));
 vi.mock('../../ui/toastContext', () => ({ useToast: () => ({ showToast: mockShowToast }) }));
 
 import i18n from '../../../i18n';
+import { ApiError } from '../../../services/api/apiClient';
 import MyContract from '../MyContract';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -172,6 +176,126 @@ describe('MyContract', () => {
 
     expect(await screen.findByRole('button', { name: 'Accept' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
+  });
+
+  describe('counter offers (CTR-04)', () => {
+    const openUntil = () => new Date(Date.now() + DAY_MS * 2).toISOString();
+
+    it('counters with only the changed terms and the note', async () => {
+      const user = userEvent.setup();
+      const offer = contract({
+        contractId: 'offer-c', status: 'offered', awaiting: 'player', round: 0, matchesTotal: 5, matchesPlayed: 0,
+        offerExpiresAt: openUntil(),
+      });
+      mockContractsApi.getMine
+        .mockResolvedValueOnce(mine({ offers: [offer], maxCounterRounds: 3 }))
+        .mockResolvedValue(mine({ maxCounterRounds: 3 }));
+      mockContractsApi.counter.mockResolvedValue({ ...offer, contractId: 'counter-1', awaiting: 'gm', round: 1 });
+
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Counter' }));
+      const form = screen.getByRole('form', { name: 'Your counter offer' });
+      expect(within(form).getByText('3 counter rounds left in this negotiation')).toBeInTheDocument();
+      expect(within(form).getByLabelText('Pay per match')).toHaveValue(150);
+      expect(within(form).getByRole('button', { name: 'Send counter offer' })).toBeDisabled();
+
+      const pay = within(form).getByLabelText('Pay per match');
+      await user.clear(pay);
+      await user.type(pay, '200');
+      await user.type(within(form).getByLabelText('Note to the GM (optional)'), '  Main event money  ');
+      expect(within(form).getByText('Offered: $150')).toBeInTheDocument();
+
+      await user.click(within(form).getByRole('button', { name: 'Send counter offer' }));
+
+      expect(mockContractsApi.counter).toHaveBeenCalledWith('offer-c', { perMatchPay: 200, note: 'Main event money' });
+      await waitFor(() => expect(mockShowToast).toHaveBeenCalledWith('Counter offer sent. The GM will answer it.', 'success'));
+    });
+
+    it('shows a friendly message when the counter is refused', async () => {
+      const user = userEvent.setup();
+      const offer = contract({ contractId: 'offer-r', status: 'offered', round: 1, offerExpiresAt: openUntil() });
+      mockContractsApi.getMine.mockResolvedValue(mine({ offers: [offer] }));
+      mockContractsApi.counter.mockRejectedValue(
+        new ApiError('This negotiation has used all its counter rounds', 409, { code: 'ROUND_LIMIT' }),
+      );
+
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Counter' }));
+      const pay = screen.getByLabelText('Win bonus');
+      await user.clear(pay);
+      await user.type(pay, '100');
+      await user.click(screen.getByRole('button', { name: 'Send counter offer' }));
+
+      expect(await screen.findByText(/used all its counter rounds\. You can still accept/)).toBeInTheDocument();
+    });
+
+    it('shows an offer waiting on the GM with its terms and no actions', async () => {
+      const offer = contract({
+        contractId: 'offer-w', status: 'offered', awaiting: 'gm', round: 1, perMatchPay: 220, offerExpiresAt: openUntil(),
+      });
+      mockContractsApi.getMine.mockResolvedValue(mine({ offers: [offer], maxCounterRounds: 3 }));
+
+      renderPage();
+
+      const card = (await screen.findByText('Waiting on the GM')).closest('li') as HTMLElement;
+      expect(within(card).getByText('$220')).toBeInTheDocument();
+      expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('hides Counter once the round limit is reached', async () => {
+      const offer = contract({ contractId: 'offer-l', status: 'offered', awaiting: 'player', round: 2, offerExpiresAt: openUntil() });
+      mockContractsApi.getMine.mockResolvedValue(mine({ offers: [offer], maxCounterRounds: 2 }));
+
+      renderPage();
+
+      expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Counter' })).not.toBeInTheDocument();
+      expect(screen.getByText(/This is the final offer/)).toBeInTheDocument();
+    });
+
+    it('hides Counter when counter offers are turned off', async () => {
+      const offer = contract({ contractId: 'offer-0', status: 'offered', offerExpiresAt: openUntil() });
+      mockContractsApi.getMine.mockResolvedValue(mine({ offers: [offer], maxCounterRounds: 0 }));
+
+      renderPage();
+
+      expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Counter' })).not.toBeInTheDocument();
+    });
+
+    it('lists the negotiation rounds in order under the offer', async () => {
+      const first = contract({
+        contractId: 'n0', status: 'countered', round: 0, perMatchPay: 100, matchesTotal: 5, matchesPlayed: 0,
+      });
+      const players = contract({
+        contractId: 'n1', status: 'countered', round: 1, parentContractId: 'n0', perMatchPay: 200, matchesTotal: 5, matchesPlayed: 0,
+      });
+      const latest = contract({
+        contractId: 'n2', status: 'offered', awaiting: 'player', round: 2, parentContractId: 'n1',
+        perMatchPay: 150, matchesTotal: 5, matchesPlayed: 0, offerExpiresAt: openUntil(),
+      });
+      mockContractsApi.getMine.mockResolvedValue(mine({
+        offers: [latest],
+        // Newest first, as the server sends them.
+        pastContracts: [players, first],
+        maxCounterRounds: 3,
+      }));
+
+      renderPage();
+
+      const history = await screen.findByRole('region', { name: 'Negotiation history' });
+      const rows = within(history).getAllByRole('listitem').map((row) => row.textContent);
+      expect(rows).toHaveLength(3);
+      expect(rows[0]).toContain('Round 1 · GM');
+      expect(rows[0]).toContain('$100 per match');
+      expect(rows[1]).toContain('Round 2 · You');
+      expect(rows[1]).toContain('$200 per match');
+      expect(rows[2]).toContain('Round 3 · GM');
+      expect(rows[2]).toContain('$150 per match');
+    });
   });
 
   it('lists past contracts with their status', async () => {
