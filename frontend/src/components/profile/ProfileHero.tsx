@@ -8,7 +8,7 @@ import type { FormResult } from '../ui/FormDots';
 import type { TileAccent } from '../ui/PhotoTile';
 import type { Player } from '../../types';
 import { isNeedsWrestler } from '../../utils/needsWrestler';
-import { formatWrestlerName } from '../../utils/playerName';
+import { wrestlerDisplayName } from '../../utils/playerName';
 import WrestlerName from '../ui/WrestlerName';
 import InjuryBadge from '../injuries/InjuryBadge';
 
@@ -46,8 +46,8 @@ export default function ProfileHero({ player, details = [], actions, card }: Pro
   const { t } = useTranslation();
   const hasWrestler = !isNeedsWrestler(player.currentWrestler);
   const lines = [...details];
-  if (player.alternateWrestler) {
-    lines.unshift({ label: t('publicProfile.alternateWrestler'), value: formatWrestlerName(player.alternateWrestler, player.alternateNickname) });
+  if (!isNeedsWrestler(player.alternateWrestler)) {
+    lines.unshift({ label: t('publicProfile.alternateWrestler'), value: wrestlerDisplayName(player, 'alternate') });
   }
   if (player.psnId) {
     lines.push({ label: t('publicProfile.psnId'), value: player.psnId });
@@ -82,7 +82,7 @@ export default function ProfileHero({ player, details = [], actions, card }: Pro
             <h1 className="profile-hero__name">{player.name}</h1>
             {hasWrestler && (
               <p className="profile-hero__wrestler">
-                {t('publicProfile.playingAs')} {formatWrestlerName(player.currentWrestler ?? '', player.nickname)}
+                {t('publicProfile.playingAs')} <WrestlerName player={player} />
               </p>
             )}
           </>

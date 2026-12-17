@@ -104,6 +104,14 @@ describe('PublicProfile', () => {
     expect(screen.getByText('"Cosmic" Stardust')).toBeInTheDocument();
   });
 
+  it('heads a player without a wrestler with their own name and no stray nickname', async () => {
+    mockGetById.mockResolvedValue({ ...player, currentWrestler: 'Needs Wrestler', nickname: 'The American Nightmare' });
+    renderProfile();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alice' })).toBeInTheDocument();
+    expect(screen.queryByText(/The American Nightmare|Needs Wrestler/)).not.toBeInTheDocument();
+  });
+
   it('shows all-time points and the rank inside the division table', async () => {
     mockGetStandings.mockResolvedValue({
       rankedBy: 'points',
