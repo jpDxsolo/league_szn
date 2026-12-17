@@ -70,8 +70,9 @@ export interface PlayerNameSource extends WrestlerNameSource {
 
 /**
  * NICK-05: the public directory covers every player, deleted ones included,
- * but carries no nicknames; the player list does. Each id gets the full player
- * when there is one, and the directory entry otherwise.
+ * and (NICK-06) carries their nicknames too. A page that also loads the player
+ * list can pass it: each id gets the full player when there is one, and the
+ * directory entry otherwise.
  */
 export function nameSourcesById(
   directory: readonly PlayerNameSource[],

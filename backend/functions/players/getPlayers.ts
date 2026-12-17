@@ -1,11 +1,43 @@
 import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { success, serverError } from '../../lib/response';
-import { isNeedsWrestler, isPlayerVisible } from '../../lib/needsWrestler';
+import { isPlayerVisible, realWrestlerName } from '../../lib/needsWrestler';
 import { getVerifiedCaller, isStaff } from '../../lib/optionalCaller';
 import { toPublicPlayer } from '../../lib/publicPlayer';
 import { isDeactivated } from '../../lib/discipline';
 import { lastMatchDates } from '../../lib/lastMatchDates';
+import type { Player } from '../../lib/repositories/types';
+
+/**
+ * One row of `view=directory`. `currentWrestler` is null for a blank or
+ * placeholder wrestler. The optional fields are left out when unset, and a
+ * nickname (NICK-06) only comes with the real wrestler it belongs to.
+ */
+export interface PlayerDirectoryEntry {
+  playerId: string;
+  name: string;
+  currentWrestler: string | null;
+  alternateWrestler?: string;
+  nickname?: string;
+  alternateNickname?: string;
+  deactivated?: true;
+}
+
+function toDirectoryEntry(player: Player): PlayerDirectoryEntry {
+  const currentWrestler = realWrestlerName(player.currentWrestler) ?? null;
+  const alternateWrestler = realWrestlerName(player.alternateWrestler);
+  const nickname = currentWrestler ? player.nickname?.trim() : undefined;
+  const alternateNickname = alternateWrestler ? player.alternateNickname?.trim() : undefined;
+  return {
+    playerId: player.playerId,
+    name: player.name,
+    currentWrestler,
+    ...(alternateWrestler ? { alternateWrestler } : {}),
+    ...(nickname ? { nickname } : {}),
+    ...(alternateNickname ? { alternateNickname } : {}),
+    ...(isDeactivated(player) ? { deactivated: true as const } : {}),
+  };
+}
 
 /**
  * GET /players
@@ -13,7 +45,8 @@ import { lastMatchDates } from '../../lib/lastMatchDates';
  * Public. Returns players who have a real wrestler name. Two query modes:
  *  - `view=directory`: public name lookup covering ALL players, deleted ones
  *    included, so historical matches can still resolve names. Fields are
- *    whitelisted; a blank or placeholder wrestler comes back as null. A
+ *    whitelisted; a blank or placeholder wrestler comes back as null. The
+ *    alternate wrestler and both nicknames come along when set. A
  *    deactivated player keeps their name, for history, and is flagged.
  *  - `includeHidden=true`: every current player, for verified staff only. Anyone
  *    else gets the public list.
@@ -26,14 +59,7 @@ export const handler: APIGatewayProxyHandler = async (event) => {
 
     if (view === 'directory') {
       const allPlayers = await playersRepo.listWithDeleted();
-      return success(
-        allPlayers.map((player) => ({
-          playerId: player.playerId,
-          name: player.name,
-          currentWrestler: isNeedsWrestler(player.currentWrestler) ? null : player.currentWrestler,
-          ...(isDeactivated(player) ? { deactivated: true } : {}),
-        })),
-      );
+      return success(allPlayers.map(toDirectoryEntry));
     }
 
     const players = await playersRepo.list();

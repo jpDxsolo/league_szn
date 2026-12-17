@@ -155,6 +155,47 @@ describe('GET /players', () => {
       expect(wrestlerOf(roster.blankId)).toBeNull();
     });
 
+    it('returns the alternate wrestler and both nicknames when set (NICK-06)', async () => {
+      await repos.roster.players.update(roster.visibleId, {
+        nickname: 'The Great One',
+        alternateWrestler: 'Rocky Maivia',
+        alternateNickname: 'Blue Chipper',
+      });
+
+      const { body } = await call<PlayerRow[]>(
+        getPlayers,
+        makeEvent({ queryStringParameters: { view: 'directory' } }),
+      );
+
+      expect(body.find((row) => row.playerId === roster.visibleId)).toEqual({
+        playerId: roster.visibleId,
+        name: 'Visible Person',
+        currentWrestler: 'The Rock',
+        alternateWrestler: 'Rocky Maivia',
+        nickname: 'The Great One',
+        alternateNickname: 'Blue Chipper',
+      });
+    });
+
+    it('leaves the nickname fields out when unset, blank or without a real wrestler (NICK-06)', async () => {
+      await repos.roster.players.update(roster.visibleId, {
+        nickname: '   ',
+        alternateNickname: 'No Alternate',
+      });
+      await repos.roster.players.update(roster.placeholderId, { nickname: 'Unused' });
+
+      const { body } = await call<PlayerRow[]>(
+        getPlayers,
+        makeEvent({ queryStringParameters: { view: 'directory' } }),
+      );
+
+      for (const row of body) {
+        expect(row).not.toHaveProperty('nickname');
+        expect(row).not.toHaveProperty('alternateNickname');
+        expect(row).not.toHaveProperty('alternateWrestler');
+      }
+    });
+
     it('stays a whitelist even if staff also pass includeHidden', async () => {
       const event = makeEvent({
         ...bearer('staff', 'Admin'),

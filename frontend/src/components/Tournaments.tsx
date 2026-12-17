@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, Trophy } from 'lucide-react';
 import { tournamentsApi, playersApi } from '../services/api';
 import type { PlayerDirectoryEntry } from '../services/api/players.api';
-import type { Player, Tournament } from '../types';
+import type { Tournament } from '../types';
 import { nameSourcesById } from '../utils/playerName';
 import Badge from './ui/Badge';
 import type { BadgeTone } from './ui/Badge';
@@ -36,7 +36,6 @@ export default function Tournaments() {
   const { t } = useTranslation();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [players, setPlayers] = useState<PlayerDirectoryEntry[]>([]);
-  const [nicknamePlayers, setNicknamePlayers] = useState<Player[]>([]);
   const [selectedTournament, setSelectedTournament] = useState<Tournament | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,16 +48,13 @@ export default function Tournaments() {
       try {
         setLoading(true);
         setError(null);
-        const [tournamentData, playerData, nicknameData] = await Promise.all([
+        const [tournamentData, playerData] = await Promise.all([
           tournamentsApi.getAll(abortController.signal),
           playersApi.getDirectory(abortController.signal),
-          // Only adds nicknames, so the page still loads without it.
-          playersApi.getAll(abortController.signal).catch((): Player[] => []),
         ]);
         if (!abortController.signal.aborted) {
           setTournaments(tournamentData);
           setPlayers(playerData);
-          setNicknamePlayers(nicknameData);
         }
       } catch (err) {
         if (err instanceof Error && err.name !== 'AbortError') {
@@ -75,8 +71,8 @@ export default function Tournaments() {
     return () => abortController.abort();
   }, [reloadKey]);
 
-  // NICK-05: the directory covers past entrants; the player list adds nicknames.
-  const nameSources = useMemo(() => nameSourcesById(players, nicknamePlayers), [players, nicknamePlayers]);
+  // NICK-06: the directory covers past entrants and carries their nicknames.
+  const nameSources = useMemo(() => nameSourcesById(players), [players]);
 
   const renderPlayerName = (playerId: string) => {
     const source = nameSources.get(playerId);

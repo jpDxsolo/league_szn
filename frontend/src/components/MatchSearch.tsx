@@ -6,7 +6,7 @@ import { matchesApi, playersApi, seasonsApi, championshipsApi, stipulationsApi, 
 import type { PlayerDirectoryEntry } from '../services/api/players.api';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useShowMore } from '../hooks/useShowMore';
-import type { Match, MatchFilters, Player, Season, Championship, Stipulation, MatchType } from '../types';
+import type { Match, MatchFilters, Season, Championship, Stipulation, MatchType } from '../types';
 import { matchWrestlerSlot, nameSourcesById, wrestlerDisplayName } from '../utils/playerName';
 import Badge from './ui/Badge';
 import type { BadgeTone } from './ui/Badge';
@@ -81,7 +81,6 @@ export default function MatchSearch() {
 
   const [matches, setMatches] = useState<Match[]>([]);
   const [players, setPlayers] = useState<PlayerDirectoryEntry[]>([]);
-  const [nicknamePlayers, setNicknamePlayers] = useState<Player[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [championships, setChampionships] = useState<Championship[]>([]);
   const [stipulations, setStipulations] = useState<Stipulation[]>([]);
@@ -138,21 +137,6 @@ export default function MatchSearch() {
         if ((err as Error).name !== 'AbortError') {
           console.error('Failed to load reference data', err);
         }
-      }
-    };
-    load();
-    return () => controller.abort();
-  }, []);
-
-  // Only adds nicknames, so it loads on its own and a failure changes nothing else.
-  useEffect(() => {
-    const controller = new AbortController();
-    const load = async () => {
-      try {
-        const playerList = await playersApi.getAll(controller.signal);
-        if (!controller.signal.aborted) setNicknamePlayers(playerList);
-      } catch {
-        // The directory's names still show.
       }
     };
     load();
@@ -226,8 +210,8 @@ export default function MatchSearch() {
     return map;
   }, [seasons]);
 
-  // NICK-05: the player list adds nicknames to the directory's names.
-  const nameSources = useMemo(() => nameSourcesById(players, nicknamePlayers), [players, nicknamePlayers]);
+  // NICK-06: the directory carries nicknames and alternates as well as names.
+  const nameSources = useMemo(() => nameSourcesById(players), [players]);
 
   // A deleted player's row is gone, so the name pinned on the match goes first.
   const getPlayerName = useCallback(
