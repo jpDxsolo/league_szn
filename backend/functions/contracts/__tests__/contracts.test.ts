@@ -27,7 +27,7 @@ import {
   type Contract,
   type Repositories,
 } from '../../../lib/repositories';
-import { DEFAULT_ECONOMY_SETTINGS } from '../../../lib/policies/economyDefaults';
+import { DEFAULT_ECONOMY_SETTINGS, toEconomySettingsInput } from '../../../lib/policies/economyDefaults';
 import { handler as contractsRouter } from '../handler';
 import { handler as expireOffers } from '../expireOffers';
 import { bearer, call, makeEvent } from '../../__tests__/visibilityTestHelpers';
@@ -362,6 +362,22 @@ describe('reads', () => {
     expect(body.activeContract).toMatchObject({ contractId: accepted.contractId, perMatchPay: 321 });
     expect((body.offers as Contract[]).map((contract) => contract.contractId)).toEqual([fresh.contractId]);
     expect((body.pastContracts as Contract[]).map((contract) => contract.contractId)).toEqual([open.contractId]);
+  });
+
+  it('GET /players/me/contracts returns maxCounterRounds from the economy settings (CTR-04)', async () => {
+    await repos.user.siteConfig.saveEconomySettings(
+      { ...toEconomySettingsInput(DEFAULT_ECONOMY_SETTINGS), maxCounterRounds: 5 },
+      'admin-sub',
+    );
+    const saved = await request('GET', '/players/me/contracts', '/players/me/contracts', PLAYER);
+    expect(saved.statusCode).toBe(200);
+    expect(saved.body.maxCounterRounds).toBe(5);
+
+    // A stored row saved before CTR-01 has no maxCounterRounds; the default fills it.
+    const versions = (repos.user.siteConfig as unknown as { economyVersions: Array<Record<string, unknown>> }).economyVersions;
+    delete versions[0].maxCounterRounds;
+    const fallback = await request('GET', '/players/me/contracts', '/players/me/contracts', PLAYER);
+    expect(fallback.body.maxCounterRounds).toBe(DEFAULT_ECONOMY_SETTINGS.maxCounterRounds);
   });
 
   it('GET /contracts is for GMs and filters by status and player', async () => {

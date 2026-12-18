@@ -1,15 +1,79 @@
 import { describe, it, expect } from 'vitest';
 import type { TFunction } from 'i18next';
+import type { Contract } from '../../../services/api/contracts.api';
 import type { EconomySettings } from '../../../services/api/economy.api';
-import { contractBadgeLabel, contractLengthLabel } from '../contractDisplay';
+import { contractBadgeLabel, contractLengthLabel, negotiationRounds, roundProposer } from '../contractDisplay';
 import {
+  counterFormFor,
+  counterRoundsLeft,
   DEFAULT_MATCH_CONTRACT_LENGTH,
   findOfferProblem,
   matchesLeft,
   offerExpiryDate,
   offerFormFor,
+  toCounterRequest,
   toOfferRequest,
 } from '../offerForm';
+
+function offerRow(overrides: Partial<Contract>): Contract {
+  return {
+    contractId: 'o1',
+    playerId: 'p1',
+    type: 'matches',
+    status: 'offered',
+    matchesTotal: 5,
+    matchesPlayed: 0,
+    perMatchPay: 150,
+    weeklySalary: 20,
+    winBonus: 75,
+    offeredBy: 'gm',
+    offeredAt: '2026-11-01T00:00:00.000Z',
+    offerExpiresAt: '2026-11-04T00:00:00.000Z',
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('counter offers (CTR-04)', () => {
+  it('sends only the changed terms and a trimmed note', () => {
+    const offer = offerRow({});
+    expect(toCounterRequest(offer, counterFormFor(offer))).toEqual({});
+    const form = { ...counterFormFor(offer), matchesTotal: 8, winBonus: 90, note: '  Please  ' };
+    expect(toCounterRequest(offer, form)).toEqual({ matchesTotal: 8, winBonus: 90, note: 'Please' });
+  });
+
+  it('never sends a match count for a season contract', () => {
+    const offer = offerRow({ type: 'season', matchesTotal: undefined, seasonId: 's1' });
+    expect(toCounterRequest(offer, { ...counterFormFor(offer), weeklySalary: 300 })).toEqual({ weeklySalary: 300 });
+  });
+
+  it('counts the rounds left, or undefined without a limit', () => {
+    expect(counterRoundsLeft({ round: 0 }, 3)).toBe(3);
+    expect(counterRoundsLeft({}, 3)).toBe(3);
+    expect(counterRoundsLeft({ round: 3 }, 3)).toBe(0);
+    expect(counterRoundsLeft({ round: 4 }, 3)).toBe(0);
+    expect(counterRoundsLeft({ round: 0 }, 0)).toBe(0);  });
+
+  it('names who proposed each round', () => {
+    expect(roundProposer({ awaiting: 'gm', round: 2 })).toBe('player');
+    expect(roundProposer({ awaiting: 'player', round: 1 })).toBe('gm');
+    expect(roundProposer({})).toBe('gm');
+    expect(roundProposer({ round: 1 })).toBe('player');
+    expect(roundProposer({ round: 2 })).toBe('gm');
+  });
+
+  it('follows parentContractId back to the first offer and stops at a gap or loop', () => {
+    const a = offerRow({ contractId: 'a', status: 'countered' });
+    const b = offerRow({ contractId: 'b', status: 'countered', parentContractId: 'a' });
+    const c = offerRow({ contractId: 'c', parentContractId: 'b' });
+    expect(negotiationRounds(c, [b, c, a]).map((row) => row.contractId)).toEqual(['a', 'b', 'c']);
+    expect(negotiationRounds(c, [c]).map((row) => row.contractId)).toEqual(['c']);
+    const loopA = offerRow({ contractId: 'x', parentContractId: 'y' });
+    const loopB = offerRow({ contractId: 'y', parentContractId: 'x' });
+    expect(negotiationRounds(loopA, [loopA, loopB]).map((row) => row.contractId)).toEqual(['y', 'x']);
+  });
+});
 
 const settings = {
   contractDefaults: {

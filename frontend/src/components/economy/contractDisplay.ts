@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { ContractType } from '../../services/api/contracts.api';
+import type { Contract, ContractType } from '../../services/api/contracts.api';
 import { matchesLeft } from './offerForm';
 
 /*
@@ -32,6 +32,41 @@ export function contractLengthLabel(
   return season
     ? t('contracts.length.season', { defaultValue: 'Through {{season}}', season })
     : t('contracts.length.seasonUnknown', 'Until the season ends');
+}
+
+/** Who put a round of a negotiation on the table (CTR-04). */
+export type RoundProposer = 'gm' | 'player';
+
+/**
+ * Who proposed this round: a row waiting on the GM is the player's counter, a
+ * row waiting on the player is the GM's. Rows that no longer say (older or
+ * closed ones) fall back to the turn order: round 0 is the GM's first offer
+ * and the sides then take turns.
+ */
+export function roundProposer(contract: Pick<Contract, 'awaiting' | 'round'>): RoundProposer {
+  if (contract.awaiting === 'gm') return 'player';
+  if (contract.awaiting === 'player') return 'gm';
+  return (contract.round ?? 0) % 2 === 1 ? 'player' : 'gm';
+}
+
+/**
+ * The negotiation an offer belongs to, first round first, found by following
+ * `parentContractId` back through the player's contracts. A parent the list
+ * doesn't hold ends the walk, as does a loop.
+ */
+export function negotiationRounds(offer: Contract, contracts: readonly Contract[]): Contract[] {
+  const byId = new Map(contracts.map((contract) => [contract.contractId, contract]));
+  const chain: Contract[] = [offer];
+  const seen = new Set([offer.contractId]);
+  let parentId = offer.parentContractId;
+  while (parentId && !seen.has(parentId)) {
+    const parent = byId.get(parentId);
+    if (!parent) break;
+    chain.push(parent);
+    seen.add(parentId);
+    parentId = parent.parentContractId;
+  }
+  return chain.reverse();
 }
 
 /** The public profile badge: "Season contract, through Season 4" or "Free agent". */

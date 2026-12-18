@@ -108,6 +108,26 @@ export interface ContractOfferRequest {
   note?: string;
 }
 
+/**
+ * POST /contracts/{id}/counter and /counter-back body (CTR-02, CTR-03). Terms
+ * left out are copied from the offer being answered; at least one has to change.
+ */
+export interface CounterOfferRequest {
+  perMatchPay?: number;
+  weeklySalary?: number;
+  winBonus?: number;
+  matchesTotal?: number;
+  note?: string;
+}
+
+/** Codes a counter offer can be refused with (409). */
+export const COUNTER_REFUSAL_CODES = ['ROUND_LIMIT', 'NO_CHANGE', 'EXPIRED', 'NOT_AWAITING_YOU', 'AWAITING_PLAYER'] as const;
+export type CounterRefusalCode = typeof COUNTER_REFUSAL_CODES[number];
+
+export function isCounterRefusalCode(code: string | undefined): code is CounterRefusalCode {
+  return (COUNTER_REFUSAL_CODES as readonly string[]).includes(code ?? '');
+}
+
 /** One rule the server's offer check failed (400 `errors[]`). */
 export interface ContractOfferError {
   code: string;
@@ -157,6 +177,11 @@ export interface MyContractsResponse {
   offers: Contract[];
   /** Everything else, newest first. */
   pastContracts: Contract[];
+  /**
+   * CTR-04: counter offers allowed per negotiation, from the same economy
+   * settings the server checks for ROUND_LIMIT. 0 means counters are off.
+   */
+  maxCounterRounds: number;
 }
 
 export interface AcceptOfferResult {
@@ -229,7 +254,25 @@ export const contractsApi = {
     });
   },
 
-  /** POST /contracts/{id}/withdraw (Moderator/Admin): take back an open offer. */
+  /** POST /contracts/{id}/accept-counter (Moderator/Admin, CTR-03): accept the player's counter. */
+  acceptCounter: async (contractId: string): Promise<AcceptOfferResult> => {
+    return fetchWithAuth(`${API_BASE_URL}/contracts/${encodeURIComponent(contractId)}/accept-counter`, {
+      method: 'POST',
+    });
+  },
+
+  /** POST /contracts/{id}/counter-back (Moderator/Admin, CTR-03): answer the player's counter with new terms. */
+  counterBack: async (contractId: string, body: CounterOfferRequest): Promise<Contract> => {
+    return fetchWithAuth(`${API_BASE_URL}/contracts/${encodeURIComponent(contractId)}/counter-back`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  /**
+   * POST /contracts/{id}/withdraw (Moderator/Admin): take back an open offer,
+   * or close a negotiation on the player's counter (CTR-03).
+   */
   withdraw: async (contractId: string): Promise<Contract> => {
     return fetchWithAuth(`${API_BASE_URL}/contracts/${encodeURIComponent(contractId)}/withdraw`, {
       method: 'POST',
@@ -272,6 +315,17 @@ export const contractsApi = {
   decline: async (contractId: string): Promise<Contract> => {
     return fetchWithAuth(`${API_BASE_URL}/contracts/${encodeURIComponent(contractId)}/decline`, {
       method: 'POST',
+    });
+  },
+
+  /**
+   * POST /contracts/{id}/counter (the offered player only, CTR-02): answer an
+   * offer waiting on you with your own terms. Returns the new counter, waiting on the GM.
+   */
+  counter: async (contractId: string, body: CounterOfferRequest): Promise<Contract> => {
+    return fetchWithAuth(`${API_BASE_URL}/contracts/${encodeURIComponent(contractId)}/counter`, {
+      method: 'POST',
+      body: JSON.stringify(body),
     });
   },
 
