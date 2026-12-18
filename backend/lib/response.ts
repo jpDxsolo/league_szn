@@ -40,7 +40,9 @@ export type RefusalCode = 'SIGNUP_BLOCKED' | 'PLAYER_DEACTIVATED' | 'PLAYER_UNAV
   // INJ-06
   | 'PLAYER_INJURED'
   // CTR-01: the offer is a counter waiting on the GM, not the player.
-  | 'AWAITING_GM';
+  | 'AWAITING_GM'
+  // CTR-02: why a player's counter offer was refused.
+  | 'NOT_AWAITING_YOU' | 'ROUND_LIMIT' | 'NO_CHANGE' | 'EXPIRED';
 
 /** Machine-readable details a refusal can carry beside its code. */
 export interface RefusalExtra {

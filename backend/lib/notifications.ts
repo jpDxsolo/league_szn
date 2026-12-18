@@ -27,6 +27,8 @@ export type NotificationType =
   | 'contract_offer_accepted'
   | 'contract_offer_declined'
   | 'contract_offer_expired'
+  // CTR-02: sent to GMs when a player counters an offer
+  | 'contract_offer_countered'
   | 'contract_released'
   // ECO-05: a tryout / match contract ran its course
   | 'contract_completed'

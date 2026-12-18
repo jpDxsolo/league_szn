@@ -451,6 +451,189 @@ describe('reads', () => {
   });
 });
 
+describe('POST /contracts/{contractId}/counter (CTR-02)', () => {
+  const counter = (contractId: string, body: Record<string, unknown>, auth: Pick<APIGatewayProxyEvent, 'headers'> | null = PLAYER) =>
+    request('POST', '/contracts/{contractId}/counter', `/contracts/${contractId}/counter`, auth, {
+      pathParameters: { contractId },
+      body,
+    });
+
+  const contractStore = () => (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+
+  /** Every row the counter could have touched, to show a refusal wrote nothing. */
+  const snapshot = async () => (await repos.contracts.listByPlayer(playerId))
+    .map((row) => ({ ...row }))
+    .sort((a, b) => a.contractId.localeCompare(b.contractId));
+
+  async function expectRefusedWithoutWrites(
+    contractId: string,
+    body: Record<string, unknown>,
+    statusCode: number,
+    code?: string,
+  ) {
+    const before = await snapshot();
+    mockCreateNotifications.mockClear();
+    const result = await counter(contractId, body);
+    expect(result.statusCode).toBe(statusCode);
+    if (code) expect(result.body.code).toBe(code);
+    expect(await snapshot()).toEqual(before);
+    expect(mockCreateNotifications).not.toHaveBeenCalled();
+    return result;
+  }
+
+  it('moves the offer to countered and creates the counter waiting on the GM', async () => {
+    const offer = await makeOffer({ perMatchPay: 300, winBonus: 50 });
+    mockCreateNotifications.mockClear();
+
+    const { statusCode, body } = await counter(offer.contractId, { perMatchPay: 450, matchesTotal: 8, note: 'Main event money' });
+    expect(statusCode).toBe(201);
+    const created = body as unknown as Contract;
+    expect(created).toMatchObject({
+      playerId,
+      type: 'matches',
+      status: 'offered',
+      awaiting: 'gm',
+      parentContractId: offer.contractId,
+      negotiationId: offer.contractId,
+      round: 1,
+      perMatchPay: 450,
+      matchesTotal: 8,
+      offeredBy: 'gm-sub',
+      note: 'Main event money',
+    });
+    expect(created.contractId).not.toBe(offer.contractId);
+    expect(Date.parse(created.offerExpiresAt)).toBeGreaterThan(Date.now());
+    expect(await repos.contracts.findById(created.contractId)).toMatchObject({ status: 'offered', awaiting: 'gm' });
+
+    expect(await repos.contracts.findById(offer.contractId)).toMatchObject({
+      status: 'countered',
+      endReason: 'countered',
+      counteredBy: 'player-sub',
+    });
+
+    expect(mockCreateNotifications).toHaveBeenCalledWith([
+      expect.objectContaining({
+        userId: 'gm-sub',
+        type: 'contract_offer_countered',
+        sourceId: created.contractId,
+        message: 'The Rock countered a match contract offer: per-match pay 300 → 450, matches 5 → 8.',
+      }),
+      expect.objectContaining({ userId: 'admin-sub', type: 'contract_offer_countered' }),
+    ]);
+  });
+
+  it('copies every term the body leaves out from the offer', async () => {
+    const offer = await makeOffer({ perMatchPay: 300, weeklySalary: 100, winBonus: 50, matchesTotal: 6 });
+    const { statusCode, body } = await counter(offer.contractId, { winBonus: 75 });
+    expect(statusCode).toBe(201);
+    expect(body).toMatchObject({ perMatchPay: 300, weeklySalary: 100, winBonus: 75, matchesTotal: 6, type: 'matches' });
+    expect(body.note).toBeUndefined();
+  });
+
+  it('carries the negotiation id and the round on from an earlier counter', async () => {
+    const offer = await makeOffer();
+    contractStore().set(offer.contractId, {
+      ...contractStore().get(offer.contractId)!,
+      awaiting: 'player',
+      round: 2,
+      negotiationId: 'first-offer',
+      parentContractId: 'gm-reply',
+    });
+    const { statusCode, body } = await counter(offer.contractId, { perMatchPay: 999 });
+    expect(statusCode).toBe(201);
+    expect(body).toMatchObject({ round: 3, negotiationId: 'first-offer', parentContractId: offer.contractId });
+  });
+
+  it('refuses an offer waiting on the GM with NOT_AWAITING_YOU and writes nothing', async () => {
+    const offer = await makeOffer();
+    contractStore().set(offer.contractId, { ...contractStore().get(offer.contractId)!, awaiting: 'gm', round: 1 });
+    await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 999 }, 409, 'NOT_AWAITING_YOU');
+  });
+
+  it('refuses at the round limit with ROUND_LIMIT and writes nothing', async () => {
+    const offer = await makeOffer();
+    const { maxCounterRounds } = await repos.user.siteConfig.getEconomySettings();
+    contractStore().set(offer.contractId, {
+      ...contractStore().get(offer.contractId)!,
+      awaiting: 'player',
+      round: maxCounterRounds,
+    });
+    await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 999 }, 409, 'ROUND_LIMIT');
+  });
+
+  it('refuses every counter when the league allows no counter rounds', async () => {
+    const offer = await makeOffer();
+    const settings = await repos.user.siteConfig.getEconomySettings();
+    vi.spyOn(repos.user.siteConfig, 'getEconomySettings').mockResolvedValue({ ...settings, maxCounterRounds: 0 });
+    await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 999 }, 409, 'ROUND_LIMIT');
+  });
+
+  it('refuses a counter that changes no term with NO_CHANGE and writes nothing', async () => {
+    const offer = await makeOffer({ perMatchPay: 300 });
+    await expectRefusedWithoutWrites(offer.contractId, {}, 409, 'NO_CHANGE');
+    await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 300, note: 'Same again' }, 409, 'NO_CHANGE');
+  });
+
+  it('refuses an expired offer with EXPIRED and writes no counter', async () => {
+    const offer = await makeOffer();
+    contractStore().set(offer.contractId, { ...contractStore().get(offer.contractId)!, offerExpiresAt: '2020-01-01T00:00:00.000Z' });
+    mockCreateNotifications.mockClear();
+
+    const { statusCode, body } = await counter(offer.contractId, { perMatchPay: 999 });
+    expect(statusCode).toBe(409);
+    expect(body.code).toBe('EXPIRED');
+    // The lazy expiry check still closes the offer, as it does for accept and decline.
+    const rows = await repos.contracts.listByPlayer(playerId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'expired', endReason: 'offerExpired' });
+    expect(mockCreateNotifications).not.toHaveBeenCalled();
+  });
+
+  it('refuses invalid terms with the policy errors and writes nothing', async () => {
+    const offer = await makeOffer();
+    const { body } = await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: -5 }, 400);
+    expect(body.errors).toEqual([expect.objectContaining({ code: 'invalidAmount', field: 'perMatchPay' })]);
+    await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 'lots' }, 400);
+    await expectRefusedWithoutWrites(offer.contractId, { matchesTotal: 0 }, 400);
+  });
+
+  it('refuses a match count on a season contract', async () => {
+    await repos.season.seasons.create({ name: 'S1', startDate: '2026-01-01' });
+    const offer = await makeOffer({ type: 'season', matchesTotal: undefined });
+    const { body } = await expectRefusedWithoutWrites(offer.contractId, { matchesTotal: 10 }, 400);
+    expect(body.errors).toEqual([expect.objectContaining({ code: 'matchesTotalNotAllowed' })]);
+  });
+
+  it('refuses a closed offer and anyone but the player, writing nothing', async () => {
+    const offer = await makeOffer();
+    expect((await counter(offer.contractId, { perMatchPay: 999 }, OTHER)).statusCode).toBe(403);
+    expect((await counter(offer.contractId, { perMatchPay: 999 }, GM)).statusCode).toBe(403);
+    expect((await counter(offer.contractId, { perMatchPay: 999 }, UNVERIFIED)).statusCode).toBe(401);
+    expect((await counter('missing', { perMatchPay: 999 })).statusCode).toBe(404);
+
+    expect((await act('decline', offer.contractId, PLAYER)).statusCode).toBe(200);
+    await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 999 }, 409);
+  });
+
+  it('fails cleanly when the offer is accepted at the same moment', async () => {
+    const offer = await makeOffer();
+    expect((await act('accept', offer.contractId, PLAYER)).statusCode).toBe(200);
+    // Simulate the race: the counter's first read still sees the offer open.
+    const findById = repos.contracts.findById.bind(repos.contracts);
+    let calls = 0;
+    vi.spyOn(repos.contracts, 'findById').mockImplementation(async (id: string) => {
+      const row = await findById(id);
+      calls++;
+      return calls === 1 && row ? { ...row, status: 'offered', startedAt: undefined } : row;
+    });
+
+    const { body } = await expectRefusedWithoutWrites(offer.contractId, { perMatchPay: 999 }, 409);
+    expect(body.message).toBe('This offer is no longer open');
+    expect(await findById(offer.contractId)).toMatchObject({ status: 'active' });
+    expect(await repos.contracts.listByPlayer(playerId)).toHaveLength(1);
+  });
+});
+
 describe('expiry sweep', () => {
   it('expires overdue offers only and notifies the player and the offering GM', async () => {
     const overdue = await makeOffer();
