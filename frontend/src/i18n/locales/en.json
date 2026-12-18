@@ -1500,15 +1500,49 @@
       },
       "unavailable": {
         "title": "Unavailable",
-        "empty": "Everyone is fit and clear to book."
+        "empty": "Everyone is fit and clear to book.",
+        "injured": "Injured",
+        "injuredEmpty": "No one is injured.",
+        "returns": "Back {{date}}",
+        "pastReturn": "Past return date",
+        "suspended": "Suspended",
+        "suspendedEmpty": "No one is suspended or blocked.",
+        "until": "Until {{date}}",
+        "deactivatedOn": "Since {{date}}",
+        "strikes_one": "{{count}} active strike",
+        "strikes_other": "{{count}} active strikes"
       },
       "queues": {
         "title": "Approval queues",
-        "empty": "No queues are turned on."
+        "empty": "No queues are turned on.",
+        "queueError": "Couldn't load this queue.",
+        "labels": {
+          "factions": "Factions",
+          "tagTeams": "Tag teams",
+          "transfers": "Transfers",
+          "storylineRequests": "Storyline requests",
+          "gmInterference": "GM interference",
+          "rivalries": "Rivalries",
+          "videos": "Videos",
+          "considerations": "Call-up considerations"
+        }
       },
       "matchDay": {
         "title": "Match day",
-        "empty": "No overdue results and no upcoming event."
+        "overdue": "Overdue results",
+        "overdueEmpty": "Every past match has a result.",
+        "noParticipants": "No participants yet",
+        "recordResult": "Record result",
+        "nextEvent": "Next event",
+        "noEvent": "No upcoming event.",
+        "locked": "Check-ins locked",
+        "open": "Check-ins open",
+        "checkIns": {
+          "available": "Available",
+          "tentative": "Tentative",
+          "unavailable": "Unavailable",
+          "noResponse": "No response"
+        }
       },
       "time": {
         "minutesLeft_one": "{{count}} minute left",

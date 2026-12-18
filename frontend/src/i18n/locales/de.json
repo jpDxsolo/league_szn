@@ -1500,15 +1500,49 @@
       },
       "unavailable": {
         "title": "Nicht verfügbar",
-        "empty": "Alle sind fit und können gebucht werden."
+        "empty": "Alle sind fit und können gebucht werden.",
+        "injured": "Verletzt",
+        "injuredEmpty": "Niemand ist verletzt.",
+        "returns": "Zurück am {{date}}",
+        "pastReturn": "Rückkehrdatum überschritten",
+        "suspended": "Gesperrt",
+        "suspendedEmpty": "Niemand ist gesperrt oder blockiert.",
+        "until": "Bis {{date}}",
+        "deactivatedOn": "Seit {{date}}",
+        "strikes_one": "{{count}} aktiver Strike",
+        "strikes_other": "{{count}} aktive Strikes"
       },
       "queues": {
         "title": "Freigabe-Warteschlangen",
-        "empty": "Keine Warteschlange ist aktiviert."
+        "empty": "Keine Warteschlange ist aktiviert.",
+        "queueError": "Diese Warteschlange konnte nicht geladen werden.",
+        "labels": {
+          "factions": "Fraktionen",
+          "tagTeams": "Tag-Teams",
+          "transfers": "Transfers",
+          "storylineRequests": "Storyline-Anfragen",
+          "gmInterference": "GM-Eingriffe",
+          "rivalries": "Rivalitäten",
+          "videos": "Videos",
+          "considerations": "Call-up-Kandidaten"
+        }
       },
       "matchDay": {
         "title": "Match-Tag",
-        "empty": "Keine überfälligen Ergebnisse und keine anstehende Veranstaltung."
+        "overdue": "Überfällige Ergebnisse",
+        "overdueEmpty": "Jedes vergangene Match hat ein Ergebnis.",
+        "noParticipants": "Noch keine Teilnehmer",
+        "recordResult": "Ergebnis eintragen",
+        "nextEvent": "Nächste Veranstaltung",
+        "noEvent": "Keine anstehende Veranstaltung.",
+        "locked": "Check-ins gesperrt",
+        "open": "Check-ins offen",
+        "checkIns": {
+          "available": "Verfügbar",
+          "tentative": "Vielleicht",
+          "unavailable": "Nicht verfügbar",
+          "noResponse": "Keine Antwort"
+        }
       },
       "time": {
         "minutesLeft_one": "Noch {{count}} Minute",
