@@ -823,6 +823,234 @@ components:
         players: { type: array, items: { $ref: '#/components/schemas/PlayerBalanceRow' } }
         total: { type: integer, description: Sum of every listed balance }
 
+    GmDashboardSectionError:
+      type: object
+      description: The section failed to load; the rest of the dashboard still loads.
+      required: [error]
+      properties:
+        error: { type: boolean, enum: [true] }
+
+    GmDashboardPlayer:
+      type: object
+      required: [playerId, name, currentWrestler]
+      properties:
+        playerId: { type: string }
+        name: { type: string }
+        currentWrestler: { type: string, nullable: true, description: Null when the player has no wrestler yet }
+        imageUrl: { type: string }
+
+    GmDashboardOfferTerms:
+      type: object
+      required: [contractId, type, perMatchPay, weeklySalary, winBonus]
+      properties:
+        contractId: { type: string }
+        type: { type: string, enum: [tryout, matches, season] }
+        matchesTotal: { type: integer }
+        perMatchPay: { type: integer }
+        weeklySalary: { type: integer }
+        winBonus: { type: integer }
+
+    GmDashboardOffer:
+      allOf:
+        - $ref: '#/components/schemas/GmDashboardOfferTerms'
+        - type: object
+          required: [negotiationId, player, offeredAt, offerExpiresAt, expiresSoon, round]
+          properties:
+            negotiationId: { type: string }
+            player: { $ref: '#/components/schemas/GmDashboardPlayer' }
+            seasonId: { type: string }
+            offeredAt: { type: string, format: date-time }
+            offerExpiresAt: { type: string, format: date-time }
+            expiresSoon: { type: boolean, description: Expires within 24 hours }
+            round: { type: integer, description: 0 for the GM's first offer }
+            note: { type: string }
+            previousOffer:
+              allOf: [{ $ref: '#/components/schemas/GmDashboardOfferTerms' }]
+              description: waitingOnGm only, the offer this counter answers
+
+    GmDashboardContracts:
+      type: object
+      required: [waitingOnGm, waitingOnPlayer, expiringSoon, recentlyEnded]
+      properties:
+        waitingOnGm:
+          type: array
+          description: Player counter offers the GM has to answer, soonest expiry first
+          items: { $ref: '#/components/schemas/GmDashboardOffer' }
+        waitingOnPlayer:
+          type: array
+          description: Offers the player has not answered, soonest expiry first
+          items: { $ref: '#/components/schemas/GmDashboardOffer' }
+        expiringSoon:
+          type: array
+          description: >-
+            Active contracts with 2 or fewer matches left, or season contracts
+            whose season ends within 14 days
+          items:
+            type: object
+            required: [contractId, player, type]
+            properties:
+              contractId: { type: string }
+              player: { $ref: '#/components/schemas/GmDashboardPlayer' }
+              type: { type: string, enum: [tryout, matches, season] }
+              matchesLeft: { type: integer }
+              matchesTotal: { type: integer }
+              seasonEndsAt: { type: string }
+        recentlyEnded:
+          type: array
+          description: Ended in the last 14 days and the player is still unsigned; latest first, one per player
+          items:
+            type: object
+            required: [contractId, player, type, status, endedAt]
+            properties:
+              contractId: { type: string }
+              player: { $ref: '#/components/schemas/GmDashboardPlayer' }
+              type: { type: string, enum: [tryout, matches, season] }
+              status: { type: string, enum: [expired, completed, released, declined] }
+              endReason: { type: string }
+              endedAt: { type: string, format: date-time }
+
+    GmDashboardUnavailable:
+      type: object
+      required: [suspended]
+      properties:
+        injured:
+          type: array
+          description: Open injuries, soonest return first. Left out while the injuries feature is off.
+          items:
+            type: object
+            required: [player, injuryId, severity, source, startedAt, returnsAt, pastReturnDate]
+            properties:
+              player: { $ref: '#/components/schemas/GmDashboardPlayer' }
+              injuryId: { type: string }
+              severity: { type: string, enum: [minor, moderate, major] }
+              source: { type: string, enum: [match, storyline] }
+              startedAt: { type: string, format: date-time }
+              returnsAt: { type: string, format: date-time }
+              pastReturnDate: { type: boolean, description: returnsAt has passed but the injury is not closed yet }
+        suspended:
+          type: array
+          description: Deactivated, then sign-up blocked, then in cooldown. Warned players are not listed.
+          items:
+            type: object
+            required: [player, status, activeStrikeCount, cooldownEndsAt, signupBlockedUntil, deactivatedAt]
+            properties:
+              player: { $ref: '#/components/schemas/GmDashboardPlayer' }
+              status: { type: string, enum: [deactivated, cooldown, signup-blocked] }
+              activeStrikeCount: { type: integer }
+              cooldownEndsAt: { type: string, format: date-time, nullable: true }
+              signupBlockedUntil: { type: string, format: date-time, nullable: true }
+              deactivatedAt: { type: string, format: date-time, nullable: true }
+
+    GmDashboardFreeAgents:
+      type: object
+      required: [seasonId, players]
+      properties:
+        seasonId: { type: string, nullable: true, description: Null when there is no active season and the 14-day fallback was used }
+        players:
+          type: array
+          description: >-
+            Visible players with no active contract who have a standings row in
+            the active season or answered available/tentative for one of its
+            events (no season: a match or such a check-in in the last 14 days). By name.
+          items:
+            type: object
+            required: [player, reasons, unavailableReason]
+            properties:
+              player: { $ref: '#/components/schemas/GmDashboardPlayer' }
+              lastMatchDate: { type: string }
+              seasonRecord:
+                type: object
+                required: [wins, losses, draws]
+                properties:
+                  wins: { type: integer }
+                  losses: { type: integer }
+                  draws: { type: integer }
+              reasons: { type: array, items: { type: string, enum: [played, checkedIn] } }
+              unavailableReason:
+                type: string
+                nullable: true
+                enum: [injured, deactivated, cooldown, signup-blocked]
+
+    GmDashboardQueue:
+      type: object
+      required: [key, count]
+      properties:
+        key:
+          type: string
+          enum: [factions, tagTeams, transfers, storylineRequests, gmInterference, rivalries, videos, considerations]
+        count: { type: integer, nullable: true, description: Null when this queue failed to load }
+        error: { type: boolean, description: Set with a null count }
+
+    GmDashboardMatchDay:
+      type: object
+      required: [overdue, nextEvent]
+      properties:
+        overdue:
+          type: array
+          description: Scheduled matches whose date has passed, most recent first
+          items:
+            type: object
+            required: [matchId, date, participants]
+            properties:
+              matchId: { type: string }
+              date: { type: string, format: date-time }
+              matchType: { type: string }
+              participants:
+                type: array
+                items:
+                  type: object
+                  required: [playerId, name]
+                  properties:
+                    playerId: { type: string }
+                    name: { type: string }
+              eventId: { type: string }
+              eventName: { type: string }
+        nextEvent:
+          type: object
+          nullable: true
+          description: >-
+            The earliest upcoming or in-progress event dated today or later.
+            Counts use the same buckets as GET /events/{eventId}/check-ins.
+          required: [eventId, name, date, checkInsLocked, available, tentative, unavailable, noResponse]
+          properties:
+            eventId: { type: string }
+            name: { type: string }
+            date: { type: string }
+            checkInsLocked: { type: boolean }
+            available: { type: integer }
+            tentative: { type: integer }
+            unavailable: { type: integer }
+            noResponse: { type: integer }
+
+    GmDashboardResult:
+      type: object
+      required: [generatedAt, unavailable, queues, matchDay]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        contracts:
+          description: Left out while the economy feature is off
+          oneOf:
+            - $ref: '#/components/schemas/GmDashboardContracts'
+            - $ref: '#/components/schemas/GmDashboardSectionError'
+        unavailable:
+          oneOf:
+            - $ref: '#/components/schemas/GmDashboardUnavailable'
+            - $ref: '#/components/schemas/GmDashboardSectionError'
+        freeAgents:
+          description: Left out while the economy feature is off
+          oneOf:
+            - $ref: '#/components/schemas/GmDashboardFreeAgents'
+            - $ref: '#/components/schemas/GmDashboardSectionError'
+        queues:
+          description: Only the queues whose feature is on
+          oneOf:
+            - { type: array, items: { $ref: '#/components/schemas/GmDashboardQueue' } }
+            - $ref: '#/components/schemas/GmDashboardSectionError'
+        matchDay:
+          oneOf:
+            - $ref: '#/components/schemas/GmDashboardMatchDay'
+            - $ref: '#/components/schemas/GmDashboardSectionError'
+
     LedgerFeedResult:
       type: object
       required: [items]
@@ -5376,6 +5604,25 @@ paths:
         '400': { description: 'Bad date', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Forbidden, or the economy is off', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  /admin/gm-dashboard:
+    get:
+      tags: [Admin]
+      summary: GM Dashboard (Admin, Moderator)
+      description: >-
+        What needs a GM's attention, in one call: contract offers waiting on the
+        GM or the player, contracts running out or just ended, injured and
+        suspended players, active free agents, approval queue counts, overdue
+        matches and the next event's check-ins. Sections load in parallel; one
+        that fails is `{ error: true }` and the rest still load. `contracts` and
+        `freeAgents` are left out while the economy feature is off, `unavailable.injured`
+        while injuries are off, and each queue while its feature is off.
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Dashboard, content: { application/json: { schema: { $ref: '#/components/schemas/GmDashboardResult' } } } }
+        '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: 'Forbidden', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '500': { description: 'Could not load the site features', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   # ── Companies ─────────────────────────────────────────────────────
 

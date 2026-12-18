@@ -273,6 +273,8 @@ const STAFF_ROUTES = [
   // CTR-03: a GM answers a player's counter offer
   'POST /contracts/{contractId}/accept-counter',
   'POST /contracts/{contractId}/counter-back',
+  // GMD-02
+  'GET /admin/gm-dashboard',
 ];
 
 type TableEntry = { route: RouteConfig; key: string };
