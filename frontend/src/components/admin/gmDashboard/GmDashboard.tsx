@@ -2,13 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
 import { gmDashboardApi } from '../../../services/api/gmDashboard.api';
-import type { GmDashboardResponse } from '../../../types/gmDashboard';
+import type { GmDashboardPlayer, GmDashboardResponse } from '../../../types/gmDashboard';
+import type { Contract } from '../../../services/api/contracts.api';
+import OfferContractModal, { type OfferCandidate } from '../../economy/OfferContractModal';
 import Button from '../../ui/Button';
 import PageHeader from '../../ui/PageHeader';
 import Skeleton from '../../ui/Skeleton';
+import { useToast } from '../../ui/toastContext';
 import AdminNotice from '../AdminNotice';
 import ContractsPanel from './ContractsPanel';
 import FreeAgentsPanel from './FreeAgentsPanel';
+import { dashboardPlayerLabel } from './PlayerCell';
 import { summarizeDashboard, type SummaryCount } from './gmDashboardSummary';
 import MatchDayPanel from './MatchDayPanel';
 import QueuesPanel from './QueuesPanel';
@@ -33,6 +37,8 @@ export default function GmDashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const { showToast } = useToast();
+  const [offerTarget, setOfferTarget] = useState<OfferCandidate | undefined>(undefined);
 
   const load = useCallback(async () => {
     controllerRef.current?.abort();
@@ -56,6 +62,17 @@ export default function GmDashboard() {
     void load();
     return () => controllerRef.current?.abort();
   }, [load]);
+
+  // GMD-04: Re-sign and Offer open the Manage Contracts composer for that player.
+  const openOffer = useCallback((player: GmDashboardPlayer) => {
+    setOfferTarget({ playerId: player.playerId, label: dashboardPlayerLabel(player).title });
+  }, []);
+
+  const handleOffered = (_contract: Contract, player: OfferCandidate) => {
+    setOfferTarget(undefined);
+    showToast(t('contracts.offer.sent', { defaultValue: 'Offer sent to {{name}}.', name: player.label }), 'success');
+    void load();
+  };
 
   const summaryItems = useMemo<SummaryItem[]>(() => {
     if (!data) return [];
@@ -132,14 +149,23 @@ export default function GmDashboard() {
           </dl>
 
           <div className="gm-dashboard__grid">
-            {data.contracts !== undefined && <ContractsPanel section={data.contracts} />}
+            {data.contracts !== undefined && (
+              <ContractsPanel section={data.contracts} now={Date.parse(data.generatedAt)} onOffer={openOffer} />
+            )}
             <MatchDayPanel section={data.matchDay} />
             <UnavailablePanel section={data.unavailable} />
-            {data.freeAgents !== undefined && <FreeAgentsPanel section={data.freeAgents} />}
+            {data.freeAgents !== undefined && <FreeAgentsPanel section={data.freeAgents} onOffer={openOffer} />}
             <QueuesPanel section={data.queues} />
           </div>
         </>
       )}
+
+      <OfferContractModal
+        open={offerTarget !== undefined}
+        onClose={() => setOfferTarget(undefined)}
+        player={offerTarget}
+        onOffered={handleOffered}
+      />
     </div>
   );
 }

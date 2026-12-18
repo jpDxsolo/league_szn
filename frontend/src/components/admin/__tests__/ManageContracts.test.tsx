@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import type { Contract, RosterPlayer } from '../../../services/api/contracts.api';
 
 const { mockContractsApi, mockEconomyApi, mockPlayersApi, mockSeasonsApi, mockUseAuth } = vi.hoisted(() => ({
@@ -106,6 +107,11 @@ function mockLists(all: Contract[]) {
   ));
 }
 
+/** GMD-04: the page reads `?view=` to open a tab, so it needs a router. */
+const renderPage = (path = '/admin/contracts') => render(
+  <MemoryRouter initialEntries={[path]}><ManageContracts /></MemoryRouter>,
+);
+
 const waitingCalls = () => mockContractsApi.list.mock.calls.filter(([filter]) => filter?.awaiting === 'gm').length;
 
 describe('ManageContracts', () => {
@@ -121,7 +127,7 @@ describe('ManageContracts', () => {
   });
 
   it('lists active contracts with their terms and counts each filter', async () => {
-    render(<ManageContracts />);
+    renderPage();
 
     const table = await screen.findByRole('table', { name: 'Active' });
     expect(within(table).getByText('Cody Rhodes')).toBeInTheDocument();
@@ -135,7 +141,7 @@ describe('ManageContracts', () => {
   it('releases a contract only with a reason and sends it', async () => {
     const user = userEvent.setup();
     mockContractsApi.release.mockResolvedValue(makeContract({ status: 'released' }));
-    render(<ManageContracts />);
+    renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Release' }));
     const dialog = await screen.findByRole('dialog');
@@ -153,7 +159,7 @@ describe('ManageContracts', () => {
   it('withdraws an open offer after confirming', async () => {
     const user = userEvent.setup();
     mockContractsApi.withdraw.mockResolvedValue(makeContract({ contractId: 'c2', status: 'withdrawn' }));
-    render(<ManageContracts />);
+    renderPage();
 
     await user.click(await screen.findByRole('tab', { name: 'Offered (1)' }));
     const table = await screen.findByRole('table', { name: 'Offered' });
@@ -167,7 +173,7 @@ describe('ManageContracts', () => {
 
   it('shows history with the status and note', async () => {
     const user = userEvent.setup();
-    render(<ManageContracts />);
+    renderPage();
 
     await user.click(await screen.findByRole('tab', { name: 'History (1)' }));
     const table = await screen.findByRole('table', { name: 'History' });
@@ -175,8 +181,13 @@ describe('ManageContracts', () => {
     expect(within(table).getByText('No-shows')).toBeInTheDocument();
   });
 
+  it('opens the tab named in ?view=, as the GM Dashboard links do', async () => {
+    renderPage('/admin/contracts?view=freeAgents');
+    expect(await screen.findByRole('tab', { name: 'Free agents (1)' })).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('hides balance adjustments from Moderators', async () => {
-    render(<ManageContracts />);
+    renderPage();
     await screen.findByRole('table', { name: 'Active' });
     expect(screen.queryByRole('button', { name: 'Adjust balance' })).not.toBeInTheDocument();
   });
@@ -185,7 +196,7 @@ describe('ManageContracts', () => {
     const user = userEvent.setup();
     mockUseAuth.mockReturnValue({ isSuperAdmin: true });
     mockContractsApi.adjustBalance.mockResolvedValue({ balance: 800, alreadyApplied: false });
-    render(<ManageContracts />);
+    renderPage();
 
     await user.click(await screen.findByRole('button', { name: 'Adjust balance' }));
     const dialog = await screen.findByRole('dialog');
@@ -218,7 +229,7 @@ describe('ManageContracts', () => {
 
     it('lists only counters waiting on a GM, the GM offer beside the counter with changes marked', async () => {
       const user = userEvent.setup();
-      render(<ManageContracts />);
+      renderPage();
       const list = await openWaiting(user);
 
       expect(mockContractsApi.list).toHaveBeenCalledWith({ awaiting: 'gm' }, expect.anything());
@@ -243,7 +254,7 @@ describe('ManageContracts', () => {
     it('accepts a counter and reloads the list', async () => {
       const user = userEvent.setup();
       mockContractsApi.acceptCounter.mockResolvedValue({ contract: { ...playerCounter, status: 'active' }, withdrawnOfferIds: [] });
-      render(<ManageContracts />);
+      renderPage();
       const list = await openWaiting(user);
       expect(waitingCalls()).toBe(1);
 
@@ -256,7 +267,7 @@ describe('ManageContracts', () => {
     it('explains when the player already signed elsewhere', async () => {
       const user = userEvent.setup();
       mockContractsApi.acceptCounter.mockRejectedValue(new ApiError('This player already has an active contract', 409));
-      render(<ManageContracts />);
+      renderPage();
       const list = await openWaiting(user);
 
       await user.click(within(list).getByRole('button', { name: 'Accept counter' }));
@@ -267,7 +278,7 @@ describe('ManageContracts', () => {
     it('counters back from the player terms and sends only the changed values', async () => {
       const user = userEvent.setup();
       mockContractsApi.counterBack.mockResolvedValue({ ...playerCounter, contractId: 'n3', round: 2, awaiting: 'player' });
-      render(<ManageContracts />);
+      renderPage();
       const list = await openWaiting(user);
 
       await user.click(within(list).getByRole('button', { name: 'Counter back' }));
@@ -294,7 +305,7 @@ describe('ManageContracts', () => {
     it('hides Counter back once the negotiation is at the round limit', async () => {
       const user = userEvent.setup();
       mockEconomyApi.getConfig.mockResolvedValue({ settings: { currencySymbol: '$', maxCounterRounds: 1 } });
-      render(<ManageContracts />);
+      renderPage();
       const list = await openWaiting(user);
 
       expect(within(list).queryByRole('button', { name: 'Counter back' })).not.toBeInTheDocument();
@@ -305,7 +316,7 @@ describe('ManageContracts', () => {
     it('asks before withdrawing and only withdraws once confirmed', async () => {
       const user = userEvent.setup();
       mockContractsApi.withdraw.mockResolvedValue({ ...playerCounter, status: 'withdrawn' });
-      render(<ManageContracts />);
+      renderPage();
       const list = await openWaiting(user);
 
       await user.click(within(list).getByRole('button', { name: 'Withdraw' }));

@@ -1459,11 +1459,44 @@
       },
       "contracts": {
         "title": "Verträge",
-        "empty": "Gerade braucht kein Vertrag deine Aufmerksamkeit."
+        "empty": "Gerade braucht kein Vertrag deine Aufmerksamkeit.",
+        "waitingOnGm": "Wartet auf dich",
+        "waitingOnGmEmpty": "Keine Gegenangebote zu beantworten.",
+        "answer": "Beantworten",
+        "waitingOnPlayer": "Wartet auf Spieler",
+        "waitingOnPlayerEmpty": "Keine offenen Angebote.",
+        "expiringSoon": "Laufen bald aus",
+        "expiringSoonEmpty": "Kein Vertrag läuft demnächst aus.",
+        "recentlyEnded": "Kürzlich beendet",
+        "recentlyEndedEmpty": "In den letzten 14 Tagen ist kein Vertrag ausgelaufen.",
+        "round": "Runde {{round}}",
+        "youOffered": "dein Angebot: {{value}}",
+        "expiresSoon": "Läuft bald ab",
+        "matchesLeft": "Noch {{left}} von {{total}} Matches",
+        "seasonEnds": "Saison endet am {{date}}",
+        "seasonEndsUnknown": "Bis zum Saisonende",
+        "endedOn": "Beendet am {{date}}",
+        "reSign": "Neu verpflichten",
+        "endReasons": {
+          "offerDeclined": "Angebot abgelehnt",
+          "offerWithdrawn": "Angebot zurückgezogen",
+          "otherOfferAccepted": "Anderes Angebot angenommen",
+          "offerExpired": "Angebot abgelaufen",
+          "matchesCompleted": "Alle Matches bestritten",
+          "seasonEnded": "Saison beendet",
+          "released": "Entlassen",
+          "countered": "Gegenangebot gemacht"
+        }
       },
       "freeAgents": {
         "title": "Free Agents",
-        "empty": "Kein vertragsloser Spieler hat in dieser Saison gekämpft oder eingecheckt."
+        "empty": "Kein vertragsloser Spieler hat in dieser Saison gekämpft oder eingecheckt.",
+        "recordTitle": "Bilanz in dieser Saison (S-N-U)",
+        "lastMatch": "Letztes Match am {{date}}",
+        "noMatches": "Noch keine Matches",
+        "checkedIn": "Eingecheckt",
+        "injured": "Verletzt",
+        "offer": "Angebot machen"
       },
       "unavailable": {
         "title": "Nicht verfügbar",
@@ -1476,6 +1509,15 @@
       "matchDay": {
         "title": "Match-Tag",
         "empty": "Keine überfälligen Ergebnisse und keine anstehende Veranstaltung."
+      },
+      "time": {
+        "minutesLeft_one": "Noch {{count}} Minute",
+        "minutesLeft_other": "Noch {{count}} Minuten",
+        "hoursLeft_one": "Noch {{count}} Stunde",
+        "hoursLeft_other": "Noch {{count}} Stunden",
+        "daysLeft_one": "Noch {{count}} Tag",
+        "daysLeft_other": "Noch {{count}} Tage",
+        "expired": "Abgelaufen"
       }
     }
   },
