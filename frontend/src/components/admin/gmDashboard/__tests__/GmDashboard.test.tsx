@@ -47,7 +47,7 @@ describe('GmDashboard', () => {
     const panel = heading.closest('section') as HTMLElement;
     expect(within(panel).getByRole('alert')).toHaveTextContent('admin.gmDashboard.panel.sectionError');
     expect(screen.getAllByRole('alert')).toHaveLength(1);
-    expect(screen.getByText('admin.gmDashboard.matchDay.empty')).toBeInTheDocument();
+    expect(screen.getByText('admin.gmDashboard.matchDay.overdueEmpty')).toBeInTheDocument();
     expect(summaryValue('unavailable')).toHaveTextContent('—');
   });
 

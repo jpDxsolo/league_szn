@@ -267,6 +267,83 @@
   color: var(--color-text-muted);
 }
 
+.gmd-row__title {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Queues */
+.gmd-queue {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-target);
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--color-hairline);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.gmd-list li:last-child .gmd-queue {
+  border-bottom: none;
+}
+
+.gmd-queue:hover,
+.gmd-queue:focus-visible {
+  background: var(--color-surface-raised);
+}
+
+.gmd-queue__label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gmd-queue__count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gmd-queue--muted {
+  color: var(--color-text-muted);
+}
+
+.gmd-queue--muted .gmd-queue__count {
+  font-weight: 400;
+}
+
+/* Next event */
+.gmd-event {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.gmd-checkins {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.gmd-checkins__item {
+  padding: 0.5rem;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-raised);
+  text-align: center;
+}
+
+.gmd-checkins__item dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+}
+
+.gmd-checkins__item dd {
+  margin: 0.125rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 768px) {
   .gm-dashboard__grid {
     grid-template-columns: minmax(0, 1fr);
@@ -282,5 +359,9 @@
 
   .gmd-contracts {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gmd-checkins {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
