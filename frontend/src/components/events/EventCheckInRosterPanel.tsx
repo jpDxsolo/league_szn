@@ -17,11 +17,11 @@ interface EventCheckInRosterPanelProps {
   bookedPlayerIds?: ReadonlySet<string>;
 }
 
-// Unavailable players are not bookable, so they get a count in the header
-// instead of their own column.
-type BucketKey = 'available' | 'tentative' | 'noResponse';
+// Players who haven't answered get a count in the header instead of their
+// own column, so the roster shows only people who have responded.
+type BucketKey = 'available' | 'tentative' | 'unavailable';
 
-const BUCKET_ORDER: BucketKey[] = ['available', 'tentative', 'noResponse'];
+const BUCKET_ORDER: BucketKey[] = ['available', 'tentative', 'unavailable'];
 
 const UNASSIGNED_KEY = '__unassigned__';
 
@@ -159,10 +159,7 @@ export default function EventCheckInRosterPanel({
     for (const key of BUCKET_ORDER) {
       const bucket = roster[key];
       const label = t(`events.checkIn.roster.${key}`, {
-        defaultValue:
-          key === 'noResponse'
-            ? 'No Response'
-            : key.charAt(0).toUpperCase() + key.slice(1),
+        defaultValue: key.charAt(0).toUpperCase() + key.slice(1),
       });
       lines.push(`${label} (${bucket.length}):`);
       for (const player of bucket) {
@@ -205,7 +202,7 @@ export default function EventCheckInRosterPanel({
   }
 
   const isEmpty = BUCKET_ORDER.every((key) => roster[key].length === 0);
-  const unavailableCount = roster.unavailable.length;
+  const noResponseCount = roster.noResponse.length;
 
   return (
     <div className="checkin-roster-panel">
@@ -216,11 +213,11 @@ export default function EventCheckInRosterPanel({
               defaultValue: 'Check-in Roster',
             })}
           </h2>
-          {unavailableCount > 0 && (
-            <p className="checkin-roster-unavailable-count">
-              {t('events.checkIn.roster.unavailableCount', {
-                count: unavailableCount,
-                defaultValue: '{{count}} unavailable',
+          {noResponseCount > 0 && (
+            <p className="checkin-roster-no-response-count">
+              {t('events.checkIn.roster.noResponseCount', {
+                count: noResponseCount,
+                defaultValue: '{{count}} no response',
               })}
             </p>
           )}
@@ -255,10 +252,7 @@ export default function EventCheckInRosterPanel({
           {BUCKET_ORDER.map((key) => {
             const bucket = roster[key];
             const label = t(`events.checkIn.roster.${key}`, {
-              defaultValue:
-                key === 'noResponse'
-                  ? 'No Response'
-                  : key.charAt(0).toUpperCase() + key.slice(1),
+              defaultValue: key.charAt(0).toUpperCase() + key.slice(1),
             });
             const showGrouped = key === 'available' && availableGroups;
             return (

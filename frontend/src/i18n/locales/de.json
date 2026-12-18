@@ -2312,7 +2312,7 @@
         "available": "Verfügbar",
         "tentative": "Vielleicht",
         "unavailable": "Nicht verfügbar",
-        "unavailableCount": "{{count}} nicht verfügbar",
+        "noResponseCount": "{{count}} ohne Antwort",
         "noResponse": "Keine Antwort",
         "unassigned": "Keine Division",
         "booked": "Gebucht",
