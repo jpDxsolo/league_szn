@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { configure, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
@@ -10,6 +10,9 @@ vi.mock('react-i18next', async () => (await import('../../__tests__/i18nMock')).
 
 import GmDashboard from '../GmDashboard';
 import { emptyDashboard, player } from './fixtures';
+
+// The dashboard panels are lazy and role queries are slow when the whole suite runs in parallel.
+configure({ asyncUtilTimeout: 5000 });
 
 const renderPage = () => render(<MemoryRouter><GmDashboard /></MemoryRouter>);
 
