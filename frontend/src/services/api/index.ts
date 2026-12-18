@@ -71,6 +71,8 @@ export { overallsApi } from './overalls.api';
 export { transfersApi } from './transfers.api';
 export { storylineRequestsApi } from './storylineRequests.api';
 export { locationsApi } from './locations.api';
+// GMD-03
+export { gmDashboardApi } from './gmDashboard.api';
 export { progressionApi, executeProgressionError, SEASON_REVIEW_BATCH_MAX } from './progression.api';
 
 // Type/interface re-exports

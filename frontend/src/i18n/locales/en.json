@@ -1242,7 +1242,8 @@
         "contracts": "Contracts",
         "dangerZone": "Danger Zone",
         "episodes": "Manage Episodes",
-        "finances": "Finances"
+        "finances": "Finances",
+        "gmDashboard": "GM Dashboard"
       },
       "groups": {
         "matchOps": "Match Operations",
@@ -1396,7 +1397,7 @@
         "loadMore": "Show older items",
         "summaryFailed": "Could not load the purchase summary.",
         "listFailed": "Could not load the inventory."
-        },
+      },
       "noteRefund": "{{item}} refund",
       "drawer": {
         "open": "Open {{name}}'s finances",
@@ -1435,6 +1436,46 @@
         "recentActivity": "Recent activity",
         "fullHistory": "Full history",
         "noActivity": "No money has moved yet."
+      }
+    },
+    "gmDashboard": {
+      "title": "GM Dashboard",
+      "subtitle": "Everything waiting on you: contracts, free agents, who can't wrestle, approval queues and match day.",
+      "refresh": "Refresh",
+      "updated": "Updated {{time}}",
+      "loadError": "Could not load the GM Dashboard.",
+      "retry": "Retry",
+      "summary": {
+        "label": "At a glance",
+        "waitingOnYou": "Waiting on you",
+        "expiring": "Expiring soon",
+        "unavailable": "Unavailable",
+        "queueItems": "Queue items",
+        "overdue": "Overdue matches"
+      },
+      "panel": {
+        "sectionError": "Couldn't load this section.",
+        "viewAll": "View all"
+      },
+      "contracts": {
+        "title": "Contracts",
+        "empty": "No contracts need you right now."
+      },
+      "freeAgents": {
+        "title": "Free agents",
+        "empty": "No unsigned player has wrestled or checked in this season."
+      },
+      "unavailable": {
+        "title": "Unavailable",
+        "empty": "Everyone is fit and clear to book."
+      },
+      "queues": {
+        "title": "Approval queues",
+        "empty": "No queues are turned on."
+      },
+      "matchDay": {
+        "title": "Match day",
+        "empty": "No overdue results and no upcoming event."
       }
     }
   },
