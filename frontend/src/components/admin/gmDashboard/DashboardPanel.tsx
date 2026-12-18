@@ -65,3 +65,47 @@ export default function DashboardPanel({
     </section>
   );
 }
+
+export interface DashboardSubsectionProps {
+  title: string;
+  count?: number;
+  emptyText: string;
+  viewAllTo?: string;
+  viewAllLabel?: string;
+  /** The list rows (`<li>`); an empty array shows `emptyText`. */
+  rows: ReactNode[];
+  /** Caps the list height and scrolls, for lists that can run long. */
+  scroll?: boolean;
+}
+
+/** A titled list inside a panel, such as "Waiting on you" under Contracts. */
+export function DashboardSubsection({
+  title,
+  count,
+  emptyText,
+  viewAllTo,
+  viewAllLabel,
+  rows,
+  scroll = false,
+}: DashboardSubsectionProps) {
+  const { t } = useTranslation();
+  const headingId = useId();
+  return (
+    <section className="gmd-sub" aria-labelledby={headingId}>
+      <header className="gmd-panel__header">
+        <h3 id={headingId} className="gmd-sub__title">
+          {title}
+          {count !== undefined && <span className="gmd-panel__count">{count}</span>}
+        </h3>
+        {viewAllTo && (
+          <Link className="gmd-panel__view-all" to={viewAllTo}>
+            {viewAllLabel ?? t('admin.gmDashboard.panel.viewAll')}
+          </Link>
+        )}
+      </header>
+      {rows.length === 0
+        ? <p className="gmd-panel__empty">{emptyText}</p>
+        : <ul className={scroll ? 'gmd-list gmd-list--scroll' : 'gmd-list'}>{rows}</ul>}
+    </section>
+  );
+}

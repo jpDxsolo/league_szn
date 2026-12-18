@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { FilePlus2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { contractsApi, type Contract, type ContractStatus, type RosterPlayer } from '../../services/api/contracts.api';
@@ -27,13 +28,14 @@ import OfferContractModal, { type OfferCandidate } from '../economy/OfferContrac
 import { COUNTER_TERMS, counterRoundsLeft, OFFER_NOTE_MAX_LENGTH, type CounterTerm } from '../economy/offerForm';
 import AdminFormModal from './AdminFormModal';
 import AdminNotice from './AdminNotice';
+import { CONTRACTS_VIEW_PARAM, isContractsView, type ContractsView } from './contractsViews';
 import useAdminConfirm from './useAdminConfirm';
 import './adminContent.css';
 import './adminRoster.css';
 import '../economy/MyContract.css';
 import './ManageContracts.css';
 
-type ContractsTab = 'waiting' | 'active' | 'offered' | 'freeAgents' | 'history';
+type ContractsTab = ContractsView;
 
 const TERM_FALLBACKS: Record<CounterTerm, string> = {
   matchesTotal: 'Length (matches)',
@@ -101,7 +103,12 @@ export default function ManageContracts() {
   const [rowError, setRowError] = useState<RowError | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<ContractsTab>('active');
+  const [searchParams] = useSearchParams();
+  // GMD-04: the GM Dashboard links straight to a tab with ?view=.
+  const [activeTab, setActiveTab] = useState<ContractsTab>(() => {
+    const view = searchParams.get(CONTRACTS_VIEW_PARAM);
+    return isContractsView(view) ? view : 'active';
+  });
 
   const [offerOpen, setOfferOpen] = useState(false);
   const [offerPlayer, setOfferPlayer] = useState<OfferCandidate | undefined>(undefined);

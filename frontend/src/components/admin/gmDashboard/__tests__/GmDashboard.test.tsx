@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 const { mockGet } = vi.hoisted(() => ({ mockGet: vi.fn() }));
 
 vi.mock('../../../../services/api/gmDashboard.api', () => ({ gmDashboardApi: { get: mockGet } }));
+vi.mock('../../../../services/api/economy.api', () => ({ economyApi: { getCatalog: vi.fn().mockResolvedValue({ currencySymbol: '$' }) } }));
 vi.mock('react-i18next', async () => (await import('../../__tests__/i18nMock')).i18nMock);
 
 import GmDashboard from '../GmDashboard';

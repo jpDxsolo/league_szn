@@ -1459,11 +1459,44 @@
       },
       "contracts": {
         "title": "Contracts",
-        "empty": "No contracts need you right now."
+        "empty": "No contracts need you right now.",
+        "waitingOnGm": "Waiting on you",
+        "waitingOnGmEmpty": "No counter offers to answer.",
+        "answer": "Answer",
+        "waitingOnPlayer": "Waiting on players",
+        "waitingOnPlayerEmpty": "No open offers.",
+        "expiringSoon": "Expiring soon",
+        "expiringSoonEmpty": "No contracts are about to run out.",
+        "recentlyEnded": "Recently ended",
+        "recentlyEndedEmpty": "No contracts ended in the last 14 days.",
+        "round": "Round {{round}}",
+        "youOffered": "you offered {{value}}",
+        "expiresSoon": "Expires soon",
+        "matchesLeft": "{{left}} of {{total}} matches left",
+        "seasonEnds": "Season ends {{date}}",
+        "seasonEndsUnknown": "Until the season ends",
+        "endedOn": "Ended {{date}}",
+        "reSign": "Re-sign",
+        "endReasons": {
+          "offerDeclined": "Offer declined",
+          "offerWithdrawn": "Offer withdrawn",
+          "otherOfferAccepted": "Signed another offer",
+          "offerExpired": "Offer expired",
+          "matchesCompleted": "All matches played",
+          "seasonEnded": "Season ended",
+          "released": "Released",
+          "countered": "Countered"
+        }
       },
       "freeAgents": {
         "title": "Free agents",
-        "empty": "No unsigned player has wrestled or checked in this season."
+        "empty": "No unsigned player has wrestled or checked in this season.",
+        "recordTitle": "Record this season (W-L-D)",
+        "lastMatch": "Last match {{date}}",
+        "noMatches": "No matches yet",
+        "checkedIn": "Checked in",
+        "injured": "Injured",
+        "offer": "Offer"
       },
       "unavailable": {
         "title": "Unavailable",
@@ -1476,6 +1509,15 @@
       "matchDay": {
         "title": "Match day",
         "empty": "No overdue results and no upcoming event."
+      },
+      "time": {
+        "minutesLeft_one": "{{count}} minute left",
+        "minutesLeft_other": "{{count}} minutes left",
+        "hoursLeft_one": "{{count}} hour left",
+        "hoursLeft_other": "{{count}} hours left",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "expired": "Expired"
       }
     }
   },
