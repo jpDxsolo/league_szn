@@ -987,7 +987,7 @@ components:
       properties:
         overdue:
           type: array
-          description: Scheduled matches whose date has passed, oldest first
+          description: Scheduled matches whose date has passed, most recent first
           items:
             type: object
             required: [matchId, date, participants]

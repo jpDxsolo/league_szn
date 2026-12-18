@@ -12,7 +12,8 @@ async function overdueMatches(ctx: DashboardContext): Promise<GmDashboardOverdue
   const [scheduled, playersById] = await Promise.all([matches.listByStatus('scheduled'), ctx.playersById()]);
   const overdue = scheduled
     .filter((match: Match) => match.date && match.date < nowIso)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    // Most recent first: last show's missing results matter more than old leftovers.
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   const eventIds = [...new Set(overdue.flatMap((match) => (match.eventId ? [match.eventId] : [])))];
   const found = await Promise.all(eventIds.map((eventId) => events.findById(eventId)));

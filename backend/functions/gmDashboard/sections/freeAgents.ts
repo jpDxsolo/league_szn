@@ -75,7 +75,7 @@ export async function buildFreeAgentsSection(ctx: DashboardContext): Promise<GmD
     rows.push({
       player: toDashboardPlayer(player),
       ...(lastMatchDate && { lastMatchDate }),
-      ...(standing && { seasonRecord: { wins: standing.wins, losses: standing.losses, draws: standing.draws } }),
+      ...(standing && { seasonRecord: { wins: standing.wins ?? 0, losses: standing.losses ?? 0, draws: standing.draws ?? 0 } }),
       reasons,
       unavailableReason: reason,
     });

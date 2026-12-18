@@ -104,6 +104,8 @@ async function seedSeason(endDate?: string): Promise<string> {
   return season.seasonId;
 }
 
+type SeasonStandingRow = InMemorySeasonRepository['standingsStore'][number];
+
 function seedStanding(seasonId: string, playerId: string, wins: number, losses: number, draws: number): void {
   (repos.season as InMemorySeasonRepository).standingsStore.push({ seasonId, playerId, wins, losses, draws, updatedAt: at(-DAY) });
 }
@@ -308,6 +310,27 @@ describe('GET /admin/gm-dashboard sections', () => {
       reasons: ['checkedIn'],
     })]);
     expect(res.body.freeAgents.players[0].seasonRecord).toBeUndefined();
+  });
+
+  it('reads missing win, loss or draw counts on a standings row as 0', async () => {
+    const seasonId = await seedSeason();
+    const player = await seedPlayer('Partial');
+    // Older SeasonStanding rows only carry the counters that were ever incremented.
+    (repos.season as InMemorySeasonRepository).standingsStore.push({ seasonId, playerId: player, losses: 5, updatedAt: at(-DAY) } as unknown as SeasonStandingRow);
+
+    const res = await getDashboard();
+    if (!res.body.freeAgents || 'error' in res.body.freeAgents) throw new Error('free agents failed');
+    expect(res.body.freeAgents.players[0].seasonRecord).toEqual({ wins: 0, losses: 5, draws: 0 });
+  });
+
+  it('lists overdue matches most recent first', async () => {
+    const player = await seedPlayer('Busy');
+    seedMatch({ matchId: 'older', date: at(-10 * DAY), status: 'scheduled', participants: [player] });
+    seedMatch({ matchId: 'newer', date: at(-2 * DAY), status: 'scheduled', participants: [player] });
+
+    const res = await getDashboard();
+    if ('error' in res.body.matchDay) throw new Error('match day failed');
+    expect(res.body.matchDay.overdue.map((match) => match.matchId)).toEqual(['newer', 'older']);
   });
 
   it('falls back to the last 14 days with no active season', async () => {
