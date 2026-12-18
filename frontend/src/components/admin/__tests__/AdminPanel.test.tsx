@@ -29,6 +29,7 @@ vi.mock('react-router-dom', async () => {
 });
 
 // Mock all child admin components to isolate AdminPanel logic
+vi.mock('../gmDashboard/GmDashboard', () => ({ default: () => <div data-testid="gm-dashboard">GmDashboard</div> }));
 vi.mock('../ManageTransfers', () => ({ default: () => <div data-testid="manage-transfers">ManageTransfers</div> }));
 vi.mock('../ManagePlayers', () => ({
   default: () => <div data-testid="manage-players">ManagePlayers<input aria-label="Draft" /></div>,
@@ -83,7 +84,7 @@ describe('AdminPanel', () => {
     expect(screen.queryByTestId('manage-players')).not.toBeInTheDocument();
   });
 
-  it('opens the players tab at its own URL when no tab parameter', () => {
+  it('opens the GM Dashboard at its own URL when no tab parameter', () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       isAdminOrModerator: true,
@@ -91,7 +92,7 @@ describe('AdminPanel', () => {
     });
 
     renderAdminPanel('/admin');
-    expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/admin/players');
+    expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/admin/gm-dashboard');
   });
 
   describe('crossing the mobile breakpoint', () => {

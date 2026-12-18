@@ -24,6 +24,7 @@ import {
   FileSignature,
   Flag,
   Flame,
+  Gauge,
   Gavel,
   GitBranch,
   HeartPulse,
@@ -348,6 +349,8 @@ export function getSectionLandingPath(section: NavSection, context: NavContext):
 /* Admin registry ------------------------------------------------------------ */
 
 export const ADMIN_TABS = [
+  // GMD-03
+  'gm-dashboard',
   'schedule',
   'standalone-matches',
   // BLD-14
@@ -424,6 +427,8 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     key: 'matchDay',
     labelKey: 'admin.panel.groups.matchDay',
     entries: [
+      // GMD-03: the default admin page on wider screens.
+      { tab: 'gm-dashboard', labelKey: 'admin.panel.tabs.gmDashboard', icon: Gauge, minRole: 'Moderator' },
       { tab: 'schedule', labelKey: 'admin.panel.tabs.scheduleMatch', icon: CalendarPlus, minRole: 'Moderator' },
       { tab: 'standalone-matches', labelKey: 'admin.panel.tabs.standaloneMatches', icon: ClipboardList, minRole: 'Moderator' },
       // BLD-14: GM-only sim previews.

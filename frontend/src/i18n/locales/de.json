@@ -1242,7 +1242,8 @@
         "contracts": "Verträge",
         "dangerZone": "Gefahrenzone",
         "episodes": "Episoden verwalten",
-        "finances": "Finanzen"
+        "finances": "Finanzen",
+        "gmDashboard": "GM-Dashboard"
       },
       "groups": {
         "matchOps": "Match-Operationen",
@@ -1396,7 +1397,7 @@
         "loadMore": "Ältere Artikel zeigen",
         "summaryFailed": "Die Kaufübersicht konnte nicht geladen werden.",
         "listFailed": "Das Inventar konnte nicht geladen werden."
-        },
+      },
       "noteRefund": "Erstattung: {{item}}",
       "drawer": {
         "open": "Finanzen von {{name}} öffnen",
@@ -1435,6 +1436,46 @@
         "recentActivity": "Letzte Bewegungen",
         "fullHistory": "Ganzer Verlauf",
         "noActivity": "Noch kein Geld bewegt."
+      }
+    },
+    "gmDashboard": {
+      "title": "GM-Dashboard",
+      "subtitle": "Alles, was auf dich wartet: Verträge, Free Agents, wer nicht antreten kann, Freigabe-Warteschlangen und der Match-Tag.",
+      "refresh": "Aktualisieren",
+      "updated": "Aktualisiert um {{time}}",
+      "loadError": "Das GM-Dashboard konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "summary": {
+        "label": "Auf einen Blick",
+        "waitingOnYou": "Wartet auf dich",
+        "expiring": "Laufen bald aus",
+        "unavailable": "Nicht verfügbar",
+        "queueItems": "Offene Anfragen",
+        "overdue": "Überfällige Matches"
+      },
+      "panel": {
+        "sectionError": "Dieser Bereich konnte nicht geladen werden.",
+        "viewAll": "Alle anzeigen"
+      },
+      "contracts": {
+        "title": "Verträge",
+        "empty": "Gerade braucht kein Vertrag deine Aufmerksamkeit."
+      },
+      "freeAgents": {
+        "title": "Free Agents",
+        "empty": "Kein vertragsloser Spieler hat in dieser Saison gekämpft oder eingecheckt."
+      },
+      "unavailable": {
+        "title": "Nicht verfügbar",
+        "empty": "Alle sind fit und können gebucht werden."
+      },
+      "queues": {
+        "title": "Freigabe-Warteschlangen",
+        "empty": "Keine Warteschlange ist aktiviert."
+      },
+      "matchDay": {
+        "title": "Match-Tag",
+        "empty": "Keine überfälligen Ergebnisse und keine anstehende Veranstaltung."
       }
     }
   },

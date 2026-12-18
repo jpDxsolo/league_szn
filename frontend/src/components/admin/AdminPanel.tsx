@@ -24,9 +24,11 @@ import './AdminPanel.css';
 // rendered by this panel — imported once here so they cascade everywhere.
 import './mobile/adminMobile.css';
 
-const DEFAULT_TAB: AdminTab = 'players';
+const DEFAULT_TAB: AdminTab = 'gm-dashboard';
 
 const TAB_COMPONENTS: Record<AdminTab, LazyExoticComponent<ComponentType>> = {
+  // GMD-03
+  'gm-dashboard': lazy(() => import('./gmDashboard/GmDashboard')),
   schedule: lazy(() => import('./ScheduleMatch')),
   'standalone-matches': lazy(() => import('./StandaloneMatches')),
   // BLD-14
@@ -150,7 +152,7 @@ export default function AdminPanel() {
   }
 
   // Mobile hub: at /admin with no tab selected, show the grouped hub list
-  // instead of defaulting into the players tab.
+  // instead of defaulting into the GM Dashboard.
   if (isMobile && !tab) {
     return (
       <div className="admin-panel">
