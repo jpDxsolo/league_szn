@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { contractsApi, type Contract } from '../../services/api/contracts.api';
 import Button from '../ui/Button';
-import { counterErrorMessage } from './economyErrors';
+import { counterErrorMessage, gmNegotiationErrorMessage } from './economyErrors';
 import {
   changedCounterTerms,
   counterFormFor,
@@ -24,15 +24,29 @@ export interface CounterOfferFormProps {
   money: (amount: number) => string;
   onCountered: (counter: Contract) => void;
   onCancel: () => void;
+  /**
+   * Who is countering. `player` (the default) answers a GM's offer with
+   * POST /counter; `gm` answers the player's counter with POST /counter-back (CTR-05).
+   */
+  side?: 'player' | 'gm';
 }
 
 /**
- * The player's counter offer (CTR-04): the offer's terms, ready to change.
- * Each changed term shows what the GM offered, and only changed terms (plus
- * the note) are sent. The same fields as the GM's offer composer.
+ * A counter offer (CTR-04): the offer's terms, ready to change. Each changed
+ * term shows what the other side proposed, and only changed terms (plus the
+ * note) are sent. The same fields as the GM's offer composer. The player
+ * counters a GM's offer; a GM counters back on the player's counter (CTR-05).
  */
-export default function CounterOfferForm({ offer, roundsLeft, money, onCountered, onCancel }: CounterOfferFormProps) {
+export default function CounterOfferForm({
+  offer,
+  roundsLeft,
+  money,
+  onCountered,
+  onCancel,
+  side = 'player',
+}: CounterOfferFormProps) {
   const { t } = useTranslation();
+  const gm = side === 'gm';
   const [form, setForm] = useState<OfferForm>(() => counterFormFor(offer));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,23 +63,34 @@ export default function CounterOfferForm({ offer, roundsLeft, money, onCountered
     setSubmitting(true);
     setError(null);
     try {
-      const counter = await contractsApi.counter(offer.contractId, toCounterRequest(offer, form));
+      const body = toCounterRequest(offer, form);
+      const counter = gm
+        ? await contractsApi.counterBack(offer.contractId, body)
+        : await contractsApi.counter(offer.contractId, body);
       onCountered(counter);
     } catch (err) {
-      setError(counterErrorMessage(err, t));
+      setError(gm
+        ? gmNegotiationErrorMessage(err, t, t('contracts.desk.waiting.counterBackFailed', 'Could not send your counter offer.'))
+        : counterErrorMessage(err, t));
       setSubmitting(false);
     }
   };
 
   const wasLine = (term: CounterTerm, value: string) => (changed.has(term) ? (
     <span className="counter-form__was">
-      {t('myContract.counter.was', { defaultValue: 'Offered: {{value}}', value })}
+      {gm
+        ? t('contracts.desk.waiting.was', { defaultValue: 'Player asked: {{value}}', value })
+        : t('myContract.counter.was', { defaultValue: 'Offered: {{value}}', value })}
     </span>
   ) : null);
 
+  const title = gm
+    ? t('contracts.desk.waiting.counterBackTitle', 'Counter back')
+    : t('myContract.counter.title', 'Your counter offer');
+
   return (
-    <form className="counter-form" onSubmit={(event) => void handleSubmit(event)} aria-label={t('myContract.counter.title', 'Your counter offer')}>
-      <h3 className="counter-form__title">{t('myContract.counter.title', 'Your counter offer')}</h3>
+    <form className="counter-form" onSubmit={(event) => void handleSubmit(event)} aria-label={title}>
+      <h3 className="counter-form__title">{title}</h3>
       <p className="my-contract__muted">
         {t('myContract.counter.roundsLeft', {
           defaultValue: '{{count}} counter rounds left in this negotiation',
@@ -114,7 +139,11 @@ export default function CounterOfferForm({ offer, roundsLeft, money, onCountered
       </div>
 
       <div className="counter-form__field">
-        <label htmlFor={`${idPrefix}-note`}>{t('myContract.counter.note', 'Note to the GM (optional)')}</label>
+        <label htmlFor={`${idPrefix}-note`}>
+          {gm
+            ? t('contracts.offer.note', 'Note to the player (optional)')
+            : t('myContract.counter.note', 'Note to the GM (optional)')}
+        </label>
         <textarea
           id={`${idPrefix}-note`}
           rows={2}
@@ -133,7 +162,9 @@ export default function CounterOfferForm({ offer, roundsLeft, money, onCountered
 
       <div className="my-contract__actions">
         <Button type="submit" size="sm" loading={submitting} disabled={problem !== null || changed.size === 0}>
-          {t('myContract.counter.submit', 'Send counter offer')}
+          {gm
+            ? t('contracts.desk.waiting.counterBackSubmit', 'Send counter back')
+            : t('myContract.counter.submit', 'Send counter offer')}
         </Button>
         <Button size="sm" variant="ghost" disabled={submitting} onClick={onCancel}>
           {t('common.cancel', 'Cancel')}

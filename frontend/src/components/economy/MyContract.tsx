@@ -18,9 +18,10 @@ import PageHeader from '../ui/PageHeader';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
 import { useToast } from '../ui/toastContext';
-import { contractLengthLabel, negotiationRounds, roundProposer } from './contractDisplay';
+import { contractLengthLabel, negotiationRounds } from './contractDisplay';
 import CounterOfferForm from './CounterOfferForm';
 import LedgerHistory from './LedgerHistory';
+import NegotiationHistory from './NegotiationHistory';
 import { counterRoundsLeft } from './offerForm';
 import { useCurrencySymbol } from './useCurrencySymbol';
 import { formatMoney, timeLeft } from './wallet';
@@ -76,47 +77,6 @@ function ContractTerms({ contract, money }: TermsProps) {
         <dd>{money(contract.winBonus)}</dd>
       </div>
     </dl>
-  );
-}
-
-interface HistoryProps {
-  rounds: Contract[];
-  money: (amount: number) => string;
-  idPrefix: string;
-}
-
-/** Each round of a negotiation, first offer first: who proposed it and its terms (CTR-04). */
-function NegotiationHistory({ rounds, money, idPrefix }: HistoryProps) {
-  const { t } = useTranslation();
-  const headingId = `${idPrefix}-history`;
-  return (
-    <section className="my-contract__history" aria-labelledby={headingId}>
-      <h3 id={headingId} className="my-contract__history-title">{t('myContract.history.title', 'Negotiation history')}</h3>
-      <ol className="my-contract__history-list">
-        {rounds.map((round, index) => {
-          const proposer = roundProposer(round);
-          return (
-            <li key={round.contractId} className="my-contract__history-row">
-              <span className="my-contract__history-who">
-                {t('myContract.history.round', { defaultValue: 'Round {{number}}', number: index + 1 })}
-                {' · '}
-                {proposer === 'gm'
-                  ? t('myContract.history.byGm', 'GM')
-                  : t('myContract.history.byYou', 'You')}
-              </span>
-              <span className="my-contract__history-terms">
-                {round.matchesTotal !== undefined && (
-                  <span>{t('myContract.offers.matches', { defaultValue: '{{count}} matches', count: round.matchesTotal })}</span>
-                )}
-                <span>{t('myContract.history.perMatchPay', { defaultValue: '{{amount}} per match', amount: money(round.perMatchPay) })}</span>
-                <span>{t('myContract.history.weeklySalary', { defaultValue: '{{amount}} a week', amount: money(round.weeklySalary) })}</span>
-                <span>{t('myContract.history.winBonus', { defaultValue: '{{amount}} a win', amount: money(round.winBonus) })}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
   );
 }
 

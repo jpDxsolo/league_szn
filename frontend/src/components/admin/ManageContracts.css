@@ -6,3 +6,65 @@
 .manage-contracts .ar-sub {
   display: block;
 }
+
+/* CTR-05: counters waiting on a GM. Cards and the counter form reuse MyContract.css. */
+.mc-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mc-waiting__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mc-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-compare th,
+.mc-compare td {
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--color-hairline);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.mc-compare thead th {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+  font-weight: 600;
+}
+
+.mc-compare td {
+  text-align: end;
+}
+
+.mc-compare tbody th {
+  font-weight: 600;
+}
+
+.mc-compare__row--changed {
+  background: color-mix(in srgb, var(--color-cyan) 12%, transparent);
+}
+
+.mc-compare__row--changed td:last-child {
+  color: var(--color-cyan);
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .mc-compare th,
+  .mc-compare td {
+    padding: 0.25rem 0.375rem;
+    font-size: var(--text-dense);
+  }
+}

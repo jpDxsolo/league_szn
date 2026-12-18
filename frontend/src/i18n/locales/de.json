@@ -3145,13 +3145,45 @@
       "released": "Vertrag beendet. Der Spieler ist wieder Free Agent.",
       "releaseFailed": "Der Vertrag konnte nicht beendet werden",
       "adjustBalance": "Guthaben anpassen",
+      "waiting": {
+        "term": "Bedingung",
+        "gmOffer": "GM-Angebot",
+        "playerCounter": "Gegenangebot des Spielers",
+        "compareCaption": "Bedingungen für {{name}}",
+        "changed": "(geändert)",
+        "roundsLeft_one": "Noch {{count}} Verhandlungsrunde",
+        "roundsLeft_other": "Noch {{count}} Verhandlungsrunden",
+        "finalRound": "Keine Verhandlungsrunden mehr: Nimm das Gegenangebot an oder beende die Verhandlung.",
+        "accept": "Gegenangebot annehmen",
+        "accepted": "Gegenangebot angenommen. {{name}} steht jetzt unter Vertrag.",
+        "acceptFailed": "Das Gegenangebot konnte nicht angenommen werden.",
+        "counterBack": "Erneut kontern",
+        "counterBackTitle": "Erneut kontern",
+        "counterBackSubmit": "Gegenangebot senden",
+        "counterBackSent": "Gegenangebot gesendet. Der Spieler antwortet darauf.",
+        "counterBackFailed": "Dein Gegenangebot konnte nicht gesendet werden.",
+        "was": "Spieler wollte: {{value}}",
+        "withdrawTitle": "Verhandlung beenden?",
+        "withdrawText": "Das Gegenangebot von {{name}} wird abgelehnt und die Verhandlung endet. Du kannst später ein neues Angebot senden.",
+        "withdrawn": "Verhandlung beendet."
+      },
+      "refusals": {
+        "AWAITING_PLAYER": "Dieses Angebot wartet schon auf den Spieler. Lade neu, um die aktuelle Runde zu sehen.",
+        "EXPIRED": "Dieses Gegenangebot ist abgelaufen. Schick dem Spieler stattdessen ein neues Angebot.",
+        "ROUND_LIMIT": "Diese Verhandlung hat alle Runden aufgebraucht. Nimm das Gegenangebot an oder beende die Verhandlung.",
+        "NO_CHANGE": "Dein Gegenangebot muss mindestens eine Bedingung ändern.",
+        "NOT_AWAITING_YOU": "Dieses Angebot wartet gerade nicht auf einen GM. Lade neu, um die aktuelle Runde zu sehen.",
+        "signedElsewhere": "Dieser Spieler hat schon einen anderen Vertrag unterschrieben, daher kann das Gegenangebot nicht angenommen werden."
+      },
       "tabs": {
+        "waiting": "Wartet auf dich",
         "active": "Aktiv",
         "offered": "Angeboten",
         "freeAgents": "Free Agents",
         "history": "Verlauf"
       },
       "empty": {
+        "waiting": "Keine Gegenangebote warten auf dich.",
         "active": "Noch niemand steht unter Vertrag.",
         "offered": "Keine offenen Angebote.",
         "freeAgents": "Alle Spieler stehen unter Vertrag.",
@@ -3304,6 +3336,7 @@
       "round": "Runde {{number}}",
       "byGm": "GM",
       "byYou": "Du",
+      "byPlayer": "Spieler",
       "perMatchPay": "{{amount}} pro Match",
       "weeklySalary": "{{amount}} pro Woche",
       "winBonus": "{{amount}} pro Sieg"
