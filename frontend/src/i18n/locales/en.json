@@ -945,6 +945,8 @@
         "freeAgentWinBonusHint": "Paid for a win to a wrestler without a contract.",
         "offerExpiryDays": "Offer expiry (days)",
         "offerExpiryDaysHint": "How long a contract offer stays open.",
+        "maxCounterRounds": "Counter offer rounds",
+        "maxCounterRoundsHint": "How many times an offer can be countered before it has to be accepted or declined. 0 turns counter offers off.",
         "noShowFine": "No-show fine",
         "noShowFineHint": "Charged for missing a booked match."
       },
@@ -3110,7 +3112,8 @@
       "withdrawn": "Withdrawn",
       "expired": "Expired",
       "completed": "Completed",
-      "released": "Released"
+      "released": "Released",
+      "countered": "Countered"
     },
     "length": {
       "matches": "{{left}} of {{total}} matches left",

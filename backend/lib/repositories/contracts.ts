@@ -8,7 +8,7 @@
  * `activeContractId` together go through the unit of work
  * (`tx.updateContract`, `tx.setPlayerActiveContract`, ...).
  */
-import type { Contract, ContractPatch, ContractStatus, ContractType } from './types';
+import type { Contract, ContractAwaiting, ContractPatch, ContractStatus, ContractType } from './types';
 
 export interface ContractCreateInput {
   playerId: string;
@@ -22,6 +22,11 @@ export interface ContractCreateInput {
   offeredAt: string;
   offerExpiresAt: string;
   note?: string;
+  /** CTR-01 offer chain. All optional; a GM's first offer leaves them out. */
+  awaiting?: ContractAwaiting;
+  parentContractId?: string;
+  negotiationId?: string;
+  round?: number;
 }
 
 export interface ContractListFilter {
@@ -47,6 +52,10 @@ export function buildContract(contractId: string, input: ContractCreateInput, no
     offeredAt: input.offeredAt,
     offerExpiresAt: input.offerExpiresAt,
     ...(input.note !== undefined && { note: input.note }),
+    ...(input.awaiting !== undefined && { awaiting: input.awaiting }),
+    ...(input.parentContractId !== undefined && { parentContractId: input.parentContractId }),
+    ...(input.negotiationId !== undefined && { negotiationId: input.negotiationId }),
+    ...(input.round !== undefined && { round: input.round }),
     createdAt: input.offeredAt,
     updatedAt: now,
   };

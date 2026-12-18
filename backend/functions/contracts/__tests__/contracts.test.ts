@@ -244,6 +244,28 @@ describe('accept and decline', () => {
     expect((await act('accept', contract.contractId, UNVERIFIED)).statusCode).toBe(401);
   });
 
+  it('refuses to accept or decline an offer waiting on the GM (CTR-01)', async () => {
+    const contract = await makeOffer();
+    const store = (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+    store.set(contract.contractId, { ...store.get(contract.contractId)!, awaiting: 'gm', round: 1 });
+
+    for (const action of ['accept', 'decline'] as const) {
+      const { statusCode, body } = await act(action, contract.contractId, PLAYER);
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('AWAITING_GM');
+    }
+    expect((await repos.contracts.findById(contract.contractId))?.status).toBe('offered');
+    expect((await repos.roster.players.findById(playerId))?.activeContractId).toBeUndefined();
+    expect(mockCreateNotifications).not.toHaveBeenCalled();
+  });
+
+  it('still lets the player answer an offer that is waiting on them (CTR-01)', async () => {
+    const contract = await makeOffer();
+    const store = (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+    store.set(contract.contractId, { ...store.get(contract.contractId)!, awaiting: 'player', round: 2 });
+    expect((await act('accept', contract.contractId, PLAYER)).statusCode).toBe(200);
+  });
+
   it('declining closes the offer and tells the GMs', async () => {
     const contract = await makeOffer();
     const { statusCode, body } = await act('decline', contract.contractId, PLAYER);
@@ -355,6 +377,77 @@ describe('reads', () => {
     expect(active.statusCode).toBe(200);
     expect(active.body.map((row) => row.contractId)).toEqual([contract.contractId]);
     expect((await request('GET', '/contracts', '/contracts', GM, { query: { status: 'bogus' } })).statusCode).toBe(400);
+  });
+
+  it('reads offers from before counter offers as a first offer waiting on the player (CTR-01)', async () => {
+    const oldOffer = await makeOffer();
+    const accepted = await makeOffer();
+    await act('accept', accepted.contractId, PLAYER);
+    const store = (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+    // makeOffer already writes rows without the CTR-01 fields; make sure of it.
+    for (const id of [oldOffer.contractId, accepted.contractId]) {
+      const row = store.get(id)!;
+      expect(row).not.toHaveProperty('awaiting');
+      expect(row).not.toHaveProperty('round');
+    }
+
+    const mine = await request('GET', '/players/me/contracts', '/players/me/contracts', PLAYER);
+    expect(mine.body.activeContract).toMatchObject({ contractId: accepted.contractId, round: 0 });
+    expect(mine.body.activeContract).not.toHaveProperty('awaiting');
+    expect(mine.body.pastContracts).toEqual([
+      expect.objectContaining({ contractId: oldOffer.contractId, status: 'withdrawn', round: 0 }),
+    ]);
+
+    const listed = await call<Contract[]>(contractsRouter, makeEvent({
+      ...GM, httpMethod: 'GET', resource: '/contracts', path: '/contracts',
+    }));
+    expect(listed.body.every((row) => row.round === 0 && row.parentContractId === undefined)).toBe(true);
+  });
+
+  it('GET /players/me/contracts and GET /contracts return awaiting, round and parentContractId (CTR-01)', async () => {
+    const first = await makeOffer();
+    const counter = await makeOffer();
+    const store = (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+    store.set(first.contractId, { ...store.get(first.contractId)!, status: 'countered', endReason: 'countered', counteredBy: 'player-sub' });
+    store.set(counter.contractId, {
+      ...store.get(counter.contractId)!,
+      awaiting: 'gm',
+      round: 1,
+      parentContractId: first.contractId,
+      negotiationId: first.contractId,
+    });
+
+    const mine = await request('GET', '/players/me/contracts', '/players/me/contracts', PLAYER);
+    expect(mine.body.offers).toEqual([expect.objectContaining({
+      contractId: counter.contractId,
+      awaiting: 'gm',
+      round: 1,
+      parentContractId: first.contractId,
+    })]);
+    expect(mine.body.pastContracts).toEqual([expect.objectContaining({ contractId: first.contractId, status: 'countered' })]);
+
+    const waitingOnGm = await call<Contract[]>(contractsRouter, makeEvent({
+      ...GM, httpMethod: 'GET', resource: '/contracts', path: '/contracts',
+      queryStringParameters: { awaiting: 'gm' },
+    }));
+    expect(waitingOnGm.statusCode).toBe(200);
+    expect(waitingOnGm.body.map((row) => row.contractId)).toEqual([counter.contractId]);
+    expect(waitingOnGm.body[0]).toMatchObject({ awaiting: 'gm', round: 1, parentContractId: first.contractId });
+  });
+
+  it('GET /contracts?awaiting=player keeps old offers and drops ones waiting on the GM (CTR-01)', async () => {
+    const oldOffer = await makeOffer();
+    const counter = await makeOffer();
+    const store = (repos.contracts as unknown as { store: Map<string, Contract> }).store;
+    store.set(counter.contractId, { ...store.get(counter.contractId)!, awaiting: 'gm', round: 1 });
+
+    const waitingOnPlayer = await call<Contract[]>(contractsRouter, makeEvent({
+      ...GM, httpMethod: 'GET', resource: '/contracts', path: '/contracts',
+      queryStringParameters: { awaiting: 'player', playerId },
+    }));
+    expect(waitingOnPlayer.body.map((row) => row.contractId)).toEqual([oldOffer.contractId]);
+    expect(waitingOnPlayer.body[0].awaiting).toBe('player');
+    expect((await request('GET', '/contracts', '/contracts', GM, { query: { awaiting: 'nobody' } })).statusCode).toBe(400);
   });
 });
 

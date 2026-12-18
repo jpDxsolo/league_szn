@@ -457,6 +457,7 @@ components:
             - DISCIPLINE_ACTIVE
             - PSN_ID_UNAVAILABLE
             - PSN_ID_LOCKED
+            - AWAITING_GM
         blockedUntil: { type: string, format: date-time }
         playerId: { type: string, description: 'PLAYER_INJURED only (INJ-06). The injured player.' }
         returnsAt: { type: string, format: date-time, description: 'PLAYER_INJURED only (INJ-06). When the player is back.' }
@@ -694,7 +695,7 @@ components:
         contractId: { type: string }
         playerId: { type: string }
         type: { type: string, enum: [tryout, matches, season] }
-        status: { type: string, enum: [offered, active, declined, withdrawn, expired, completed, released] }
+        status: { type: string, enum: [offered, active, declined, withdrawn, expired, completed, released, countered] }
         matchesTotal: { type: integer, description: Tryout and matches contracts only }
         matchesPlayed: { type: integer }
         seasonId: { type: string, description: Season contracts only }
@@ -708,8 +709,18 @@ components:
         endedAt: { type: string, format: date-time }
         endReason:
           type: string
-          enum: [offerDeclined, offerWithdrawn, otherOfferAccepted, offerExpired, matchesCompleted, seasonEnded, released]
+          enum: [offerDeclined, offerWithdrawn, otherOfferAccepted, offerExpired, matchesCompleted, seasonEnded, released, countered]
         note: { type: string }
+        awaiting:
+          type: string
+          enum: [player, gm]
+          description: >-
+            CTR-01. Who has to answer this offer. The list and own-contract reads
+            always set it on an open offer; a stored row without it means player.
+        parentContractId: { type: string, description: 'CTR-01. The offer this one counters. Missing on a first offer.' }
+        negotiationId: { type: string, description: "CTR-01. The first offer's contractId, shared by the whole chain. Missing means this contract's own id." }
+        round: { type: integer, minimum: 0, description: "CTR-01. Counter round, 0 for the GM's first offer. The list and own-contract reads always set it." }
+        counteredBy: { type: string, description: 'CTR-01. User id of whoever countered this offer.' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     PublicContract:
@@ -720,7 +731,7 @@ components:
         contractId: { type: string }
         playerId: { type: string }
         type: { type: string, enum: [tryout, matches, season] }
-        status: { type: string, enum: [offered, active, declined, withdrawn, expired, completed, released] }
+        status: { type: string, enum: [offered, active, declined, withdrawn, expired, completed, released, countered] }
         matchesTotal: { type: integer }
         matchesPlayed: { type: integer }
         seasonId: { type: string }
@@ -1511,6 +1522,7 @@ components:
             season: { $ref: '#/components/schemas/ContractPayTerms' }
         freeAgentWinBonus: { type: integer, minimum: 0 }
         offerExpiryDays: { type: integer, minimum: 1 }
+        maxCounterRounds: { type: integer, minimum: 0, maximum: 10, default: 3, description: 'CTR-01. Counter offers allowed per negotiation after the first offer. 0 turns counter offers off.' }
         noShowFine: { type: integer, minimum: 0 }
         finePresets: { type: array, items: { $ref: '#/components/schemas/FinePreset' } }
         shop: { $ref: '#/components/schemas/EconomyShopSettings' }
@@ -4462,16 +4474,17 @@ paths:
       summary: List contracts and offers with their money (Moderator, Admin)
       security: [{ BearerAuth: [] }]
       parameters:
-        - { name: status, in: query, schema: { type: string, enum: [offered, active, declined, withdrawn, expired, completed, released] } }
+        - { name: status, in: query, schema: { type: string, enum: [offered, active, declined, withdrawn, expired, completed, released, countered] } }
         - { name: playerId, in: query, schema: { type: string } }
         - { name: type, in: query, schema: { type: string, enum: [tryout, matches, season] } }
+        - { name: awaiting, in: query, description: 'CTR-01. Only open offers waiting on this side; gm lists the counters staff still have to answer.', schema: { type: string, enum: [player, gm] } }
       responses:
         '200':
-          description: Contracts, newest first
+          description: Contracts, newest first. Every row has round; each open offer has awaiting.
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Contract' } }
-        '400': { description: 'Unknown status or type', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '400': { description: 'Unknown status, type or awaiting', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Forbidden', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     post:
@@ -4523,7 +4536,7 @@ paths:
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Not the player this offer was made to', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'Contract not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'Already under contract, the offer is not open or has expired, the season ended, or a concurrent change', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'Already under contract, the offer is not open or has expired, the season ended, or a concurrent change; or AWAITING_GM (Refusal) when the offer is waiting on a GM (CTR-01)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /contracts/{contractId}/decline:
     post:
@@ -4541,7 +4554,7 @@ paths:
         '401': { description: 'Unauthorized', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: 'Not the player this offer was made to', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: 'Contract not found', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: 'The offer is not open or has expired', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: 'The offer is not open or has expired; or AWAITING_GM (Refusal) when the offer is waiting on a GM (CTR-01)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /contracts/{contractId}/withdraw:
     post:
@@ -4599,7 +4612,8 @@ paths:
         '200':
           description: >-
             An offer past its expiry that the hourly sweep has not reached yet
-            is listed in pastContracts as expired.
+            is listed in pastContracts as expired. Every contract has round and
+            each open offer has awaiting (CTR-01).
           content:
             application/json:
               schema:

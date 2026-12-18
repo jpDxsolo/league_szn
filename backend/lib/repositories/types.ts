@@ -1273,7 +1273,7 @@ export type ContractType = 'tryout' | 'matches' | 'season';
 
 /**
  * Lifecycle (see `canTransition` in `lib/policies/contracts.ts`):
- * offered -> active | declined | withdrawn | expired;
+ * offered -> active | declined | withdrawn | expired | countered;
  * active -> completed | released. Every other status is terminal.
  */
 export type ContractStatus =
@@ -1283,7 +1283,12 @@ export type ContractStatus =
   | 'withdrawn'
   | 'expired'
   | 'completed'
-  | 'released';
+  | 'released'
+  /** CTR-01: answered with a counter offer, which carries the negotiation on. */
+  | 'countered';
+
+/** CTR-01: who has to answer an open offer next. */
+export type ContractAwaiting = 'player' | 'gm';
 
 /** Why a contract or offer left the offered/active states. */
 export type ContractEndReason =
@@ -1294,7 +1299,9 @@ export type ContractEndReason =
   | 'offerExpired'
   | 'matchesCompleted'
   | 'seasonEnded'
-  | 'released';
+  | 'released'
+  /** CTR-01: replaced by a counter offer. */
+  | 'countered';
 
 export interface Contract {
   contractId: string;
@@ -1317,6 +1324,19 @@ export interface Contract {
   endedAt?: string;
   endReason?: ContractEndReason;
   note?: string;
+  /**
+   * CTR-01: who has to answer this offer. Missing reads as `'player'`, so
+   * offers made before counter offers behave as they always did.
+   */
+  awaiting?: ContractAwaiting;
+  /** CTR-01: the offer this one counters. Missing on a GM's first offer. */
+  parentContractId?: string;
+  /** CTR-01: the first offer's contractId, shared by the whole chain. Missing = this contract's own id. */
+  negotiationId?: string;
+  /** CTR-01: counter round, 0 for the GM's first offer. Missing reads as 0. */
+  round?: number;
+  /** CTR-01: userId of whoever countered this offer (set once it is `countered`). */
+  counteredBy?: string;
   /** Same as `offeredAt`; the PlayerIndex sort key. */
   createdAt: string;
   updatedAt: string;
@@ -1330,6 +1350,8 @@ export interface ContractPatch {
   endedAt?: string | null;
   endReason?: ContractEndReason | null;
   note?: string | null;
+  /** CTR-01: set when the offer is countered. */
+  counteredBy?: string | null;
 }
 
 // ─── Inventory (SHOP-01) ─────────────────────────────────────────────
