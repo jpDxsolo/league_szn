@@ -270,6 +270,9 @@ const STAFF_ROUTES = [
   'PUT /admin/episodes/{episodeId}',
   'DELETE /admin/episodes/{episodeId}',
   'PUT /admin/live-stream',
+  // CTR-03: a GM answers a player's counter offer
+  'POST /contracts/{contractId}/accept-counter',
+  'POST /contracts/{contractId}/counter-back',
 ];
 
 type TableEntry = { route: RouteConfig; key: string };
