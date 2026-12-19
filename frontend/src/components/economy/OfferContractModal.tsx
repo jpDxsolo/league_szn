@@ -17,6 +17,8 @@ import {
   offerExpiryDate,
   offerFormFor,
   OFFER_NOTE_MAX_LENGTH,
+  OFFER_PAY_FIELDS,
+  parseWholeInput,
   toOfferRequest,
   type OfferForm,
 } from './offerForm';
@@ -46,14 +48,6 @@ interface OfferContext {
   activeSeason: Season | undefined;
 }
 
-type PayField = 'perMatchPay' | 'weeklySalary' | 'winBonus';
-
-const PAY_FIELDS: { field: PayField; fallback: string }[] = [
-  { field: 'perMatchPay', fallback: 'Pay per match' },
-  { field: 'weeklySalary', fallback: 'Weekly salary' },
-  { field: 'winBonus', fallback: 'Win bonus' },
-];
-
 function serverOfferMessage(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
     const errors = err.details['errors'];
@@ -65,10 +59,6 @@ function serverOfferMessage(err: unknown, t: TFunction): string {
     return err.message;
   }
   return err instanceof Error ? err.message : t('contracts.offer.failed', 'Failed to send the offer');
-}
-
-function parseWhole(value: string): number {
-  return value === '' ? Number.NaN : Number(value);
 }
 
 /**
@@ -217,11 +207,11 @@ export default function OfferContractModal({ open, onClose, candidates = [], pla
                   min={1}
                   step={1}
                   value={Number.isNaN(form.matchesTotal) ? '' : form.matchesTotal}
-                  onChange={(event) => updateForm({ matchesTotal: parseWhole(event.target.value) })}
+                  onChange={(event) => updateForm({ matchesTotal: parseWholeInput(event.target.value) })}
                 />
               </div>
             )}
-            {PAY_FIELDS.map(({ field, fallback }) => {
+            {OFFER_PAY_FIELDS.map(({ field, fallback }) => {
               const lockedSalary = field === 'weeklySalary' && form.type === 'tryout';
               return (
                 <div key={field} className="ac-field">
@@ -236,7 +226,7 @@ export default function OfferContractModal({ open, onClose, candidates = [], pla
                     step={1}
                     disabled={lockedSalary}
                     value={Number.isNaN(form[field]) ? '' : form[field]}
-                    onChange={(event) => updateForm({ [field]: parseWhole(event.target.value) })}
+                    onChange={(event) => updateForm({ [field]: parseWholeInput(event.target.value) })}
                   />
                   {lockedSalary && (
                     <p className="ac-field__hint">{t('contracts.offer.tryoutSalaryHint', 'Tryouts pay per match only.')}</p>

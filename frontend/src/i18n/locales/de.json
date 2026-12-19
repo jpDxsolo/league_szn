@@ -504,6 +504,7 @@
       "adminQuickstart": "Admin: Schnellstart",
       "adminMatchConfig": "Admin: Match-Konfiguration",
       "adminMatchSimulator": "Admin: Match-Simulator",
+      "adminGmDashboard": "Admin: GM-Dashboard",
       "adminInjuries": "Admin: Verletzungen",
       "adminSeasonAwards": "Admin: Saison-Auszeichnungen",
       "adminUserManagement": "Admin: Benutzerverwaltung",
@@ -538,6 +539,7 @@
       "adminQuickstart": "Schnellstart",
       "adminMatchConfig": "Match-Konfiguration",
       "adminMatchSimulator": "Match-Simulator",
+      "adminGmDashboard": "GM-Dashboard",
       "adminInjuries": "Verletzungen",
       "adminSeasonAwards": "Saison-Auszeichnungen",
       "adminUserManagement": "Benutzerverwaltung",
@@ -945,6 +947,8 @@
         "freeAgentWinBonusHint": "Wird bei einem Sieg an Wrestler ohne Vertrag gezahlt.",
         "offerExpiryDays": "Angebot läuft ab nach (Tagen)",
         "offerExpiryDaysHint": "So lange bleibt ein Vertragsangebot offen.",
+        "maxCounterRounds": "Runden für Gegenangebote",
+        "maxCounterRoundsHint": "So oft kann auf ein Angebot mit einem Gegenangebot geantwortet werden, bevor es angenommen oder abgelehnt werden muss. 0 schaltet Gegenangebote ab.",
         "noShowFine": "Strafe fürs Nichterscheinen",
         "noShowFineHint": "Wird fällig, wenn ein angesetztes Match verpasst wird."
       },
@@ -1254,7 +1258,8 @@
         "contracts": "Verträge",
         "dangerZone": "Gefahrenzone",
         "episodes": "Episoden verwalten",
-        "finances": "Finanzen"
+        "finances": "Finanzen",
+        "gmDashboard": "GM-Dashboard"
       },
       "groups": {
         "matchOps": "Match-Operationen",
@@ -1408,7 +1413,7 @@
         "loadMore": "Ältere Artikel zeigen",
         "summaryFailed": "Die Kaufübersicht konnte nicht geladen werden.",
         "listFailed": "Das Inventar konnte nicht geladen werden."
-        },
+      },
       "noteRefund": "Erstattung: {{item}}",
       "drawer": {
         "open": "Finanzen von {{name}} öffnen",
@@ -1447,6 +1452,122 @@
         "recentActivity": "Letzte Bewegungen",
         "fullHistory": "Ganzer Verlauf",
         "noActivity": "Noch kein Geld bewegt."
+      }
+    },
+    "gmDashboard": {
+      "title": "GM-Dashboard",
+      "subtitle": "Alles, was auf dich wartet: Verträge, Free Agents, wer nicht antreten kann, Freigabe-Warteschlangen und der Match-Tag.",
+      "refresh": "Aktualisieren",
+      "updated": "Aktualisiert um {{time}}",
+      "loadError": "Das GM-Dashboard konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "summary": {
+        "label": "Auf einen Blick",
+        "waitingOnYou": "Wartet auf dich",
+        "expiring": "Laufen bald aus",
+        "unavailable": "Nicht verfügbar",
+        "queueItems": "Offene Anfragen",
+        "overdue": "Überfällige Matches"
+      },
+      "panel": {
+        "sectionError": "Dieser Bereich konnte nicht geladen werden.",
+        "viewAll": "Alle anzeigen"
+      },
+      "contracts": {
+        "title": "Verträge",
+        "empty": "Gerade braucht kein Vertrag deine Aufmerksamkeit.",
+        "waitingOnGm": "Wartet auf dich",
+        "waitingOnGmEmpty": "Keine Gegenangebote zu beantworten.",
+        "answer": "Beantworten",
+        "waitingOnPlayer": "Wartet auf Spieler",
+        "waitingOnPlayerEmpty": "Keine offenen Angebote.",
+        "expiringSoon": "Laufen bald aus",
+        "expiringSoonEmpty": "Kein Vertrag läuft demnächst aus.",
+        "recentlyEnded": "Kürzlich beendet",
+        "recentlyEndedEmpty": "In den letzten 14 Tagen ist kein Vertrag ausgelaufen.",
+        "round": "Runde {{round}}",
+        "youOffered": "dein Angebot: {{value}}",
+        "expiresSoon": "Läuft bald ab",
+        "matchesLeft": "Noch {{left}} von {{total}} Matches",
+        "seasonEnds": "Saison endet am {{date}}",
+        "seasonEndsUnknown": "Bis zum Saisonende",
+        "endedOn": "Beendet am {{date}}",
+        "reSign": "Neu verpflichten",
+        "endReasons": {
+          "offerDeclined": "Angebot abgelehnt",
+          "offerWithdrawn": "Angebot zurückgezogen",
+          "otherOfferAccepted": "Anderes Angebot angenommen",
+          "offerExpired": "Angebot abgelaufen",
+          "matchesCompleted": "Alle Matches bestritten",
+          "seasonEnded": "Saison beendet",
+          "released": "Entlassen",
+          "countered": "Gegenangebot gemacht"
+        }
+      },
+      "freeAgents": {
+        "title": "Free Agents",
+        "empty": "Kein vertragsloser Spieler hat in dieser Saison gekämpft oder eingecheckt.",
+        "recordTitle": "Bilanz in dieser Saison (S-N-U)",
+        "lastMatch": "Letztes Match am {{date}}",
+        "noMatches": "Noch keine Matches",
+        "checkedIn": "Eingecheckt",
+        "injured": "Verletzt",
+        "offer": "Angebot machen"
+      },
+      "unavailable": {
+        "title": "Nicht verfügbar",
+        "empty": "Alle sind fit und können gebucht werden.",
+        "injured": "Verletzt",
+        "injuredEmpty": "Niemand ist verletzt.",
+        "returns": "Zurück am {{date}}",
+        "pastReturn": "Rückkehrdatum überschritten",
+        "suspended": "Gesperrt",
+        "suspendedEmpty": "Niemand ist gesperrt oder blockiert.",
+        "until": "Bis {{date}}",
+        "deactivatedOn": "Seit {{date}}",
+        "strikes_one": "{{count}} aktiver Strike",
+        "strikes_other": "{{count}} aktive Strikes"
+      },
+      "queues": {
+        "title": "Freigabe-Warteschlangen",
+        "empty": "Keine Warteschlange ist aktiviert.",
+        "queueError": "Diese Warteschlange konnte nicht geladen werden.",
+        "labels": {
+          "factions": "Fraktionen",
+          "tagTeams": "Tag-Teams",
+          "transfers": "Transfers",
+          "storylineRequests": "Storyline-Anfragen",
+          "gmInterference": "GM-Eingriffe",
+          "rivalries": "Rivalitäten",
+          "videos": "Videos",
+          "considerations": "Call-up-Kandidaten"
+        }
+      },
+      "matchDay": {
+        "title": "Match-Tag",
+        "overdue": "Überfällige Ergebnisse",
+        "overdueEmpty": "Jedes vergangene Match hat ein Ergebnis.",
+        "noParticipants": "Noch keine Teilnehmer",
+        "recordResult": "Ergebnis eintragen",
+        "nextEvent": "Nächste Veranstaltung",
+        "noEvent": "Keine anstehende Veranstaltung.",
+        "locked": "Check-ins gesperrt",
+        "open": "Check-ins offen",
+        "checkIns": {
+          "available": "Verfügbar",
+          "tentative": "Vielleicht",
+          "unavailable": "Nicht verfügbar",
+          "noResponse": "Keine Antwort"
+        }
+      },
+      "time": {
+        "minutesLeft_one": "Noch {{count}} Minute",
+        "minutesLeft_other": "Noch {{count}} Minuten",
+        "hoursLeft_one": "Noch {{count}} Stunde",
+        "hoursLeft_other": "Noch {{count}} Stunden",
+        "daysLeft_one": "Noch {{count}} Tag",
+        "daysLeft_other": "Noch {{count}} Tage",
+        "expired": "Abgelaufen"
       }
     }
   },
@@ -2326,7 +2447,7 @@
         "available": "Verfügbar",
         "tentative": "Vielleicht",
         "unavailable": "Nicht verfügbar",
-        "unavailableCount": "{{count}} nicht verfügbar",
+        "noResponseCount": "{{count}} ohne Antwort",
         "noResponse": "Keine Antwort",
         "unassigned": "Keine Division",
         "booked": "Gebucht",
@@ -3124,7 +3245,8 @@
       "withdrawn": "Zurückgezogen",
       "expired": "Abgelaufen",
       "completed": "Erfüllt",
-      "released": "Entlassen"
+      "released": "Entlassen",
+      "countered": "Gegenangebot"
     },
     "length": {
       "matches": "Noch {{left}} von {{total}} Matches",
@@ -3156,13 +3278,45 @@
       "released": "Vertrag beendet. Der Spieler ist wieder Free Agent.",
       "releaseFailed": "Der Vertrag konnte nicht beendet werden",
       "adjustBalance": "Guthaben anpassen",
+      "waiting": {
+        "term": "Bedingung",
+        "gmOffer": "GM-Angebot",
+        "playerCounter": "Gegenangebot des Spielers",
+        "compareCaption": "Bedingungen für {{name}}",
+        "changed": "(geändert)",
+        "roundsLeft_one": "Noch {{count}} Verhandlungsrunde",
+        "roundsLeft_other": "Noch {{count}} Verhandlungsrunden",
+        "finalRound": "Keine Verhandlungsrunden mehr: Nimm das Gegenangebot an oder beende die Verhandlung.",
+        "accept": "Gegenangebot annehmen",
+        "accepted": "Gegenangebot angenommen. {{name}} steht jetzt unter Vertrag.",
+        "acceptFailed": "Das Gegenangebot konnte nicht angenommen werden.",
+        "counterBack": "Erneut kontern",
+        "counterBackTitle": "Erneut kontern",
+        "counterBackSubmit": "Gegenangebot senden",
+        "counterBackSent": "Gegenangebot gesendet. Der Spieler antwortet darauf.",
+        "counterBackFailed": "Dein Gegenangebot konnte nicht gesendet werden.",
+        "was": "Spieler wollte: {{value}}",
+        "withdrawTitle": "Verhandlung beenden?",
+        "withdrawText": "Das Gegenangebot von {{name}} wird abgelehnt und die Verhandlung endet. Du kannst später ein neues Angebot senden.",
+        "withdrawn": "Verhandlung beendet."
+      },
+      "refusals": {
+        "AWAITING_PLAYER": "Dieses Angebot wartet schon auf den Spieler. Lade neu, um die aktuelle Runde zu sehen.",
+        "EXPIRED": "Dieses Gegenangebot ist abgelaufen. Schick dem Spieler stattdessen ein neues Angebot.",
+        "ROUND_LIMIT": "Diese Verhandlung hat alle Runden aufgebraucht. Nimm das Gegenangebot an oder beende die Verhandlung.",
+        "NO_CHANGE": "Dein Gegenangebot muss mindestens eine Bedingung ändern.",
+        "NOT_AWAITING_YOU": "Dieses Angebot wartet gerade nicht auf einen GM. Lade neu, um die aktuelle Runde zu sehen.",
+        "signedElsewhere": "Dieser Spieler hat schon einen anderen Vertrag unterschrieben, daher kann das Gegenangebot nicht angenommen werden."
+      },
       "tabs": {
+        "waiting": "Wartet auf dich",
         "active": "Aktiv",
         "offered": "Angeboten",
         "freeAgents": "Free Agents",
         "history": "Verlauf"
       },
       "empty": {
+        "waiting": "Keine Gegenangebote warten auf dich.",
         "active": "Noch niemand steht unter Vertrag.",
         "offered": "Keine offenen Angebote.",
         "freeAgents": "Alle Spieler stehen unter Vertrag.",
@@ -3286,7 +3440,39 @@
       "decline": "Ablehnen",
       "accepted": "Vertrag unterschrieben. Willkommen an Bord!",
       "declined": "Angebot abgelehnt.",
-      "answerFailed": "Das Angebot konnte nicht beantwortet werden."
+      "answerFailed": "Das Angebot konnte nicht beantwortet werden.",
+      "counter": "Gegenangebot",
+      "waitingOnGm": "Wartet auf den GM",
+      "waitingOnGmHint": "Diese Bedingungen hast du vorgeschlagen. Ein GM nimmt sie an, macht ein neues Gegenangebot oder beendet die Verhandlung.",
+      "finalOffer": "Das ist das letzte Angebot: Du kannst es nur annehmen oder ablehnen."
+    },
+    "counter": {
+      "title": "Dein Gegenangebot",
+      "roundsLeft_one": "Noch {{count}} Runde für Gegenangebote in dieser Verhandlung",
+      "roundsLeft_other": "Noch {{count}} Runden für Gegenangebote in dieser Verhandlung",
+      "was": "Angeboten: {{value}}",
+      "note": "Notiz an den GM (optional)",
+      "noChange": "Ändere mindestens eine Bedingung, um ein Gegenangebot zu senden.",
+      "submit": "Gegenangebot senden",
+      "sent": "Gegenangebot gesendet. Der GM wird darauf antworten.",
+      "failed": "Dein Gegenangebot konnte nicht gesendet werden.",
+      "refusals": {
+        "ROUND_LIMIT": "In dieser Verhandlung sind alle Runden für Gegenangebote aufgebraucht. Du kannst das Angebot noch annehmen oder ablehnen.",
+        "NO_CHANGE": "Dein Gegenangebot muss mindestens eine Bedingung ändern.",
+        "EXPIRED": "Dieses Angebot ist abgelaufen, daher kannst du kein Gegenangebot machen.",
+        "NOT_AWAITING_YOU": "Dieses Angebot wartet auf einen GM, daher kannst du gerade kein Gegenangebot machen.",
+        "AWAITING_PLAYER": "Dieses Angebot wartet auf den Spieler, nicht auf einen GM."
+      }
+    },
+    "history": {
+      "title": "Verlauf der Verhandlung",
+      "round": "Runde {{number}}",
+      "byGm": "GM",
+      "byYou": "Du",
+      "byPlayer": "Spieler",
+      "perMatchPay": "{{amount}} pro Match",
+      "weeklySalary": "{{amount}} pro Woche",
+      "winBonus": "{{amount}} pro Sieg"
     },
     "past": {
       "title": "Frühere Verträge",

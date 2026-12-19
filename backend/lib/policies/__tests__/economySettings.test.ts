@@ -9,7 +9,7 @@ import {
   type EconomySettings,
   type EconomySettingsInput,
 } from '../economyDefaults';
-import { MAX_ECONOMY_AMOUNT, validateEconomySettings } from '../economySettingsValidation';
+import { MAX_COUNTER_ROUNDS, MAX_ECONOMY_AMOUNT, validateEconomySettings } from '../economySettingsValidation';
 
 function defaultsInput(): EconomySettingsInput {
   return toEconomySettingsInput(DEFAULT_ECONOMY_SETTINGS);
@@ -28,6 +28,7 @@ describe('economy defaults', () => {
     expect(DEFAULT_ECONOMY_SETTINGS.contractDefaults.tryout.matches).toBe(3);
     expect(DEFAULT_ECONOMY_SETTINGS.contractDefaults.tryout.weeklySalary).toBe(0);
     expect(DEFAULT_ECONOMY_SETTINGS.offerExpiryDays).toBe(3);
+    expect(DEFAULT_ECONOMY_SETTINGS.maxCounterRounds).toBe(3);
     expect(DEFAULT_ECONOMY_SETTINGS.shop.rehab.weeksOff).toBe(1);
     expect(DEFAULT_ECONOMY_SETTINGS.version).toBe(0);
   });
@@ -97,8 +98,22 @@ describe('validateEconomySettings', () => {
     ['a negative preset amount', { finePresets: [{ key: 'a', label: 'A', amount: -1 }] }, 'finePresets[0].amount'],
     ['a zero-match tryout', { contractDefaults: { tryout: { matches: 0 } } }, 'contractDefaults.tryout.matches must be an integer of at least 1'],
     ['a zero-day offer expiry', { offerExpiryDays: 0 }, 'offerExpiryDays must be an integer of at least 1'],
+    ['negative counter rounds', { maxCounterRounds: -1 }, `maxCounterRounds must be an integer from 0 to ${MAX_COUNTER_ROUNDS}`],
+    ['too many counter rounds', { maxCounterRounds: MAX_COUNTER_ROUNDS + 1 }, 'maxCounterRounds must be an integer'],
+    ['fractional counter rounds', { maxCounterRounds: 1.5 }, 'maxCounterRounds must be an integer'],
   ])('rejects %s', (_label, patch, message) => {
     expect(errorFor(patch)).toContain(message);
+  });
+
+  it('accepts 0 counter rounds (counters off) up to the cap', () => {
+    expect(errorFor({ maxCounterRounds: 0 })).toBeUndefined();
+    expect(errorFor({ maxCounterRounds: MAX_COUNTER_ROUNDS })).toBeUndefined();
+  });
+
+  it('fills maxCounterRounds for a stored row saved before CTR-01', () => {
+    const stored = { ...defaultsInput() } as Partial<EconomySettings>;
+    delete stored.maxCounterRounds;
+    expect(mergeEconomySettings(stored).maxCounterRounds).toBe(3);
   });
 
   it('accepts zero amounts', () => {

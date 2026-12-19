@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { FilePlus2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { contractsApi, type Contract, type ContractStatus, type RosterPlayer } from '../../services/api/contracts.api';
@@ -11,6 +12,7 @@ import { formatInstant } from '../../utils/dateUtils';
 import Badge from '../ui/Badge';
 import type { BadgeTone } from '../ui/Badge';
 import Button from '../ui/Button';
+import Card from '../ui/Card';
 import DataTable from '../ui/DataTable';
 import type { DataTableColumn } from '../ui/DataTable';
 import EmptyState from '../ui/EmptyState';
@@ -18,17 +20,34 @@ import PageHeader from '../ui/PageHeader';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
 import { useToast } from '../ui/toastContext';
-import { contractLengthLabel } from '../economy/contractDisplay';
+import { contractLengthLabel, negotiationRounds } from '../economy/contractDisplay';
+import CounterOfferForm from '../economy/CounterOfferForm';
+import { gmNegotiationErrorMessage } from '../economy/economyErrors';
+import NegotiationHistory from '../economy/NegotiationHistory';
 import OfferContractModal, { type OfferCandidate } from '../economy/OfferContractModal';
-import { OFFER_NOTE_MAX_LENGTH } from '../economy/offerForm';
+import { COUNTER_TERMS, counterRoundsLeft, OFFER_NOTE_MAX_LENGTH, type CounterTerm } from '../economy/offerForm';
 import AdminFormModal from './AdminFormModal';
 import AdminNotice from './AdminNotice';
+import { CONTRACTS_VIEW_PARAM, isContractsView, type ContractsView } from './contractsViews';
 import useAdminConfirm from './useAdminConfirm';
 import './adminContent.css';
 import './adminRoster.css';
+import '../economy/MyContract.css';
 import './ManageContracts.css';
 
-type ContractsTab = 'active' | 'offered' | 'freeAgents' | 'history';
+type ContractsTab = ContractsView;
+
+const TERM_FALLBACKS: Record<CounterTerm, string> = {
+  matchesTotal: 'Length (matches)',
+  perMatchPay: 'Pay per match',
+  weeklySalary: 'Weekly salary',
+  winBonus: 'Win bonus',
+};
+
+interface RowError {
+  contractId: string;
+  message: string;
+}
 
 const STATUS_TONES: Record<ContractStatus, BadgeTone> = {
   offered: 'warning',
@@ -38,6 +57,7 @@ const STATUS_TONES: Record<ContractStatus, BadgeTone> = {
   expired: 'neutral',
   completed: 'primary',
   released: 'loss',
+  countered: 'neutral',
 };
 
 interface PlayerLabel {
@@ -73,13 +93,22 @@ export default function ManageContracts() {
   const { confirm, confirmDialog } = useAdminConfirm();
 
   const [contracts, setContracts] = useState<Contract[]>([]);
+  const [waitingOnGm, setWaitingOnGm] = useState<Contract[]>([]);
   const [players, setPlayers] = useState<RosterPlayer[]>([]);
   const [freeAgents, setFreeAgents] = useState<RosterPlayer[]>([]);
   const [seasonNames, setSeasonNames] = useState<Map<string, string>>(new Map());
   const [currencySymbol, setCurrencySymbol] = useState('');
+  const [maxCounterRounds, setMaxCounterRounds] = useState(0);
+  const [counteringId, setCounteringId] = useState<string | null>(null);
+  const [rowError, setRowError] = useState<RowError | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<ContractsTab>('active');
+  const [searchParams] = useSearchParams();
+  // GMD-04: the GM Dashboard links straight to a tab with ?view=.
+  const [activeTab, setActiveTab] = useState<ContractsTab>(() => {
+    const view = searchParams.get(CONTRACTS_VIEW_PARAM);
+    return isContractsView(view) ? view : 'active';
+  });
 
   const [offerOpen, setOfferOpen] = useState(false);
   const [offerPlayer, setOfferPlayer] = useState<OfferCandidate | undefined>(undefined);
@@ -99,8 +128,10 @@ export default function ManageContracts() {
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       setError(null);
-      const [contractList, playerList, freeAgentList, seasons, economy] = await Promise.all([
+      const [contractList, waitingList, playerList, freeAgentList, seasons, economy] = await Promise.all([
         contractsApi.list({}, signal),
+        // CTR-05: counters the player sent that a GM still has to answer.
+        contractsApi.list({ awaiting: 'gm' }, signal),
         playersApi.getAllIncludingHidden(signal) as Promise<RosterPlayer[]>,
         contractsApi.getFreeAgents(signal),
         seasonsApi.getAll(signal),
@@ -108,10 +139,12 @@ export default function ManageContracts() {
       ]);
       if (signal?.aborted) return;
       setContracts(contractList);
+      setWaitingOnGm(waitingList);
       setPlayers(playerList);
       setFreeAgents(freeAgentList);
       setSeasonNames(new Map(seasons.map((season) => [season.seasonId, season.name])));
       setCurrencySymbol(economy.settings.currencySymbol);
+      setMaxCounterRounds(economy.settings.maxCounterRounds);
     } catch (err) {
       if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : t('contracts.desk.loadFailed', 'Could not load contracts.'));
@@ -188,6 +221,61 @@ export default function ManageContracts() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('contracts.desk.withdrawFailed', 'Failed to withdraw the offer'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // ─── CTR-05: counters waiting on a GM ──────────────────────────────
+
+  const handleAcceptCounter = async (counter: Contract) => {
+    setBusyId(counter.contractId);
+    setRowError(null);
+    try {
+      await contractsApi.acceptCounter(counter.contractId);
+      showToast(t('contracts.desk.waiting.accepted', {
+        defaultValue: 'Counter accepted. {{name}} is now under contract.',
+        name: playerSort(counter.playerId),
+      }), 'success');
+      await load();
+    } catch (err) {
+      setRowError({
+        contractId: counter.contractId,
+        message: gmNegotiationErrorMessage(err, t, t('contracts.desk.waiting.acceptFailed', 'Could not accept the counter offer.')),
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCounteredBack = async () => {
+    setCounteringId(null);
+    showToast(t('contracts.desk.waiting.counterBackSent', 'Counter offer sent. The player will answer it.'), 'success');
+    await load();
+  };
+
+  const handleCloseNegotiation = async (counter: Contract) => {
+    const name = playerSort(counter.playerId);
+    const confirmed = await confirm({
+      title: t('contracts.desk.waiting.withdrawTitle', 'Close this negotiation?'),
+      description: t('contracts.desk.waiting.withdrawText', {
+        defaultValue: "{{name}}'s counter offer is turned down and the negotiation ends. You can send a new offer later.",
+        name,
+      }),
+      confirmLabel: t('contracts.desk.withdraw', 'Withdraw'),
+    });
+    if (!confirmed) return;
+    setBusyId(counter.contractId);
+    setRowError(null);
+    try {
+      await contractsApi.withdraw(counter.contractId);
+      showToast(t('contracts.desk.waiting.withdrawn', 'Negotiation closed.'), 'success');
+      await load();
+    } catch (err) {
+      setRowError({
+        contractId: counter.contractId,
+        message: gmNegotiationErrorMessage(err, t, t('contracts.desk.withdrawFailed', 'Failed to withdraw the offer')),
+      });
     } finally {
       setBusyId(null);
     }
@@ -411,6 +499,141 @@ export default function ManageContracts() {
     },
   ];
 
+  const termValue = (contract: Contract, term: CounterTerm) => (
+    term === 'matchesTotal' ? String(contract.matchesTotal ?? '—') : money(contract[term])
+  );
+
+  /** The GM's last terms beside the player's counter, changed terms marked. */
+  const renderComparison = (counter: Contract, lastOffer: Contract | undefined) => {
+    const terms = COUNTER_TERMS.filter((term) => term !== 'matchesTotal' || counter.type !== 'season');
+    return (
+      <>
+        {counter.type === 'season' && (
+          <p className="my-contract__progress-label">{contractLengthLabel(counter, seasonNames, t)}</p>
+        )}
+        <table className="mc-compare">
+          <caption className="sr-only">
+            {t('contracts.desk.waiting.compareCaption', { defaultValue: 'Terms for {{name}}', name: playerSort(counter.playerId) })}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('contracts.desk.waiting.term', 'Term')}</th>
+              <th scope="col">{t('contracts.desk.waiting.gmOffer', 'GM offer')}</th>
+              <th scope="col">{t('contracts.desk.waiting.playerCounter', 'Player counter')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {terms.map((term) => {
+              const changed = lastOffer !== undefined && lastOffer[term] !== counter[term];
+              return (
+                <tr key={term} className={changed ? 'mc-compare__row--changed' : undefined}>
+                  <th scope="row">
+                    {t(`contracts.offer.${term}`, TERM_FALLBACKS[term])}
+                    {changed && <span className="sr-only"> {t('contracts.desk.waiting.changed', '(changed)')}</span>}
+                  </th>
+                  <td>{lastOffer ? termValue(lastOffer, term) : '—'}</td>
+                  <td>{termValue(counter, term)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </>
+    );
+  };
+
+  const renderWaiting = () => {
+    if (waitingOnGm.length === 0) {
+      return <EmptyState title={t('contracts.desk.empty.waiting', 'No counter offers waiting on you.')} />;
+    }
+    return (
+      <ul className="mc-waiting" aria-label={t('contracts.desk.tabs.waiting', 'Waiting on you')}>
+        {waitingOnGm.map((counter) => {
+          const rounds = negotiationRounds(counter, [...contracts, ...waitingOnGm]);
+          const lastOffer = rounds.length > 1 ? rounds[rounds.length - 2] : undefined;
+          const roundsLeft = counterRoundsLeft(counter, maxCounterRounds);
+          const canCounter = roundsLeft > 0;
+          const countering = counteringId === counter.contractId && canCounter;
+          const label = playerLabel(playersById.get(counter.playerId), t('contracts.desk.unknownPlayer', 'Unknown player'));
+          const busy = busyId === counter.contractId;
+          return (
+            <li key={counter.contractId} className="mc-waiting__item" data-testid={`waiting-${counter.contractId}`}>
+              <Card className="my-contract__card">
+                <div className="my-contract__card-head">
+                  <span className="ac-cell__text">
+                    <span className="ar-strong">{label.title}</span>
+                    {label.sub && <span className="ar-sub">{label.sub}</span>}
+                  </span>
+                  <span className="mc-waiting__meta">
+                    <span className="my-contract__type">{t(`contracts.types.${counter.type}`, counter.type)}</span>
+                    <Badge tone={canCounter ? 'violet' : 'warning'}>
+                      {t('contracts.desk.waiting.roundsLeft', {
+                        defaultValue: '{{count}} counter rounds left',
+                        count: roundsLeft,
+                      })}
+                    </Badge>
+                  </span>
+                </div>
+                {renderComparison(counter, lastOffer)}
+                {counter.note && <p className="my-contract__note">{counter.note}</p>}
+                {!canCounter && (
+                  <p className="my-contract__muted">
+                    {t('contracts.desk.waiting.finalRound', 'No counter rounds left: accept this counter or close the negotiation.')}
+                  </p>
+                )}
+                {rowError?.contractId === counter.contractId && (
+                  <p className="counter-form__problem" role="alert">{rowError.message}</p>
+                )}
+                {countering ? (
+                  <CounterOfferForm
+                    offer={counter}
+                    roundsLeft={roundsLeft}
+                    money={money}
+                    side="gm"
+                    onCountered={() => void handleCounteredBack()}
+                    onCancel={() => setCounteringId(null)}
+                  />
+                ) : (
+                  <div className="my-contract__actions">
+                    <Button
+                      size="sm"
+                      loading={busy}
+                      disabled={busyId !== null}
+                      onClick={() => void handleAcceptCounter(counter)}
+                    >
+                      {t('contracts.desk.waiting.accept', 'Accept counter')}
+                    </Button>
+                    {canCounter && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={busyId !== null}
+                        onClick={() => { setRowError(null); setCounteringId(counter.contractId); }}
+                      >
+                        {t('contracts.desk.waiting.counterBack', 'Counter back')}
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busyId !== null}
+                      onClick={() => void handleCloseNegotiation(counter)}
+                    >
+                      {t('contracts.desk.withdraw', 'Withdraw')}
+                    </Button>
+                  </div>
+                )}
+                {rounds.length > 1 && (
+                  <NegotiationHistory rounds={rounds} money={money} idPrefix={`waiting-${counter.contractId}`} viewer="gm" />
+                )}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
+
   const contractTable = (rows: Contract[], columns: DataTableColumn<Contract>[], caption: string, empty: string) => (
     <DataTable
       caption={caption}
@@ -446,6 +669,11 @@ export default function ManageContracts() {
           value={activeTab}
           onValueChange={(value) => setActiveTab(value as ContractsTab)}
           items={[
+            {
+              value: 'waiting',
+              label: `${t('contracts.desk.tabs.waiting', 'Waiting on you')} (${waitingOnGm.length})`,
+              content: renderWaiting(),
+            },
             {
               value: 'active',
               label: `${t('contracts.desk.tabs.active', 'Active')} (${byStatus.active.length})`,

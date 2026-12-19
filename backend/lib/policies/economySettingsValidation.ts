@@ -12,6 +12,8 @@ export const MAX_ECONOMY_AMOUNT = 1_000_000;
 /** Highest injury risk an attack can carry, for the target or the attacker (ATK-01). */
 export const MAX_ATTACK_INJURY_RISK = 5;
 export const MAX_FINE_PRESETS = 50;
+/** Most counter rounds a negotiation can allow (CTR-01). */
+export const MAX_COUNTER_ROUNDS = 10;
 const MAX_CURRENCY_NAME_LENGTH = 40;
 const MAX_CURRENCY_SYMBOL_LENGTH = 5;
 const MAX_PRESET_KEY_LENGTH = 40;
@@ -49,6 +51,14 @@ function expectInteger(value: unknown, path: string, min: number): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > MAX_ECONOMY_AMOUNT) {
     const floor = min === 0 ? 'a non-negative integer' : `an integer of at least ${min}`;
     fail(`${path} must be ${floor} (max ${MAX_ECONOMY_AMOUNT})`);
+  }
+  return value;
+}
+
+/** A whole number from 0 up to MAX_COUNTER_ROUNDS. */
+function expectCounterRounds(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_COUNTER_ROUNDS) {
+    fail(`${path} must be an integer from 0 to ${MAX_COUNTER_ROUNDS}`);
   }
   return value;
 }
@@ -191,7 +201,8 @@ export interface EconomyValidationOptions {
  * trimmed, unknown keys rejected). Rules: amounts are non-negative integers,
  * counts are at least 1, fine preset keys are unique, the shield's chance
  * reduction and attack chances are in [0, 1], attack stamina is 0 to
- * maxStamina and attack injury risks are 0 to MAX_ATTACK_INJURY_RISK.
+ * maxStamina, attack injury risks are 0 to MAX_ATTACK_INJURY_RISK and
+ * `maxCounterRounds` is 0 to MAX_COUNTER_ROUNDS.
  */
 export function validateEconomySettings(
   value: unknown,
@@ -207,6 +218,7 @@ export function validateEconomySettings(
         contractDefaults: parseContractDefaults(input.contractDefaults),
         freeAgentWinBonus: expectInteger(input.freeAgentWinBonus, 'freeAgentWinBonus', 0),
         offerExpiryDays: expectInteger(input.offerExpiryDays, 'offerExpiryDays', 1),
+        maxCounterRounds: expectCounterRounds(input.maxCounterRounds, 'maxCounterRounds'),
         noShowFine: expectInteger(input.noShowFine, 'noShowFine', 0),
         finePresets: parseFinePresets(input.finePresets),
         shop: parseShop(input.shop, maxStamina),

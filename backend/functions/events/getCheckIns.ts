@@ -2,11 +2,7 @@ import { APIGatewayProxyHandler } from 'aws-lambda';
 import { getRepositories } from '../../lib/repositories';
 import { success, badRequest, forbidden, notFound, serverError } from '../../lib/response';
 import { getAuthContext, hasRole } from '../../lib/auth';
-import type { EventCheckInStatus } from '../../lib/repositories/types';
-import { isNeedsWrestler } from '../../lib/needsWrestler';
-import { isDeactivated } from '../../lib/discipline';
-
-type RosterBucket = EventCheckInStatus | 'noResponse';
+import { checkInRoster } from './checkInRoster';
 
 interface PlayerSummary {
   playerId: string;
@@ -45,32 +41,11 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     // Fetch all check-in rows for this event.
     const checkInItems = await events.listCheckIns(eventId);
 
-    const statusByPlayerId = new Map<string, EventCheckInStatus>();
-    for (const item of checkInItems) {
-      if (item.playerId && item.status) {
-        statusByPlayerId.set(item.playerId, item.status);
-      }
-    }
-
     // TODO: optimize with role-based GSI for larger leagues
     const playerItems = await players.list();
+    const roster = checkInRoster(playerItems, checkInItems);
 
-    const response: CheckInsResponse = {
-      available: [],
-      tentative: [],
-      unavailable: [],
-      noResponse: [],
-    };
-
-    for (const player of playerItems) {
-      if (!player.playerId) continue;
-      // Staff book from this list. The row is kept, so it returns on reactivation.
-      if (isDeactivated(player)) continue;
-      // List players with a wrestler assigned (not Fantasy-only users), plus
-      // anyone who answered: a hidden player's real check-in still counts.
-      const status = statusByPlayerId.get(player.playerId);
-      if (!status && isNeedsWrestler(player.currentWrestler)) continue;
-
+    const toSummary = (player: (typeof playerItems)[number]): PlayerSummary => {
       const summary: PlayerSummary = {
         playerId: player.playerId,
         name: player.name || '',
@@ -82,10 +57,15 @@ export const handler: APIGatewayProxyHandler = async (event) => {
       if (player.divisionId) {
         summary.divisionId = player.divisionId;
       }
+      return summary;
+    };
 
-      const bucket: RosterBucket = status ?? 'noResponse';
-      response[bucket].push(summary);
-    }
+    const response: CheckInsResponse = {
+      available: roster.available.map(toSummary),
+      tentative: roster.tentative.map(toSummary),
+      unavailable: roster.unavailable.map(toSummary),
+      noResponse: roster.noResponse.map(toSummary),
+    };
 
     return success(response);
   } catch (err) {

@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.9.0",
+      "date": "2026-12-18",
+      "title": "Counter Offers and Menu Badges",
+      "titleDe": "Gegenangebote und Menü-Badges",
+      "file": "v1.9.0.md",
+      "summary": "Answer a contract offer with a counter offer of your own and negotiate with the GMs. Badges in the menu now show what's new since you last looked: standings moves, contender ranks, award leads, new shop items and unread patch notes.",
+      "summaryDe": "Beantworte ein Vertragsangebot mit einem eigenen Gegenangebot und verhandle mit den GMs. Badges im Menü zeigen jetzt, was seit deinem letzten Besuch neu ist: Bewegungen in der Tabelle, Herausforderer-Ränge, Führungen bei Auszeichnungen, neue Shop-Artikel und ungelesene Patch Notes."
+    },
+    {
       "version": "1.8.0",
       "date": "2026-12-13",
       "title": "Inventory, Nicknames and SLW",

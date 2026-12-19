@@ -131,6 +131,11 @@ export interface EconomySettingsInput {
   freeAgentWinBonus: number;
   /** Days a contract offer stays open before it expires. */
   offerExpiryDays: number;
+  /**
+   * CTR-01: how many counter offers a negotiation may have after the GM's
+   * first offer. 0 turns counter offers off.
+   */
+  maxCounterRounds: number;
   /** Fine for missing a booked match. */
   noShowFine: number;
   finePresets: FinePreset[];
@@ -158,6 +163,7 @@ export const DEFAULT_ECONOMY_SETTINGS: EconomySettings = {
   },
   freeAgentWinBonus: 50,
   offerExpiryDays: 3,
+  maxCounterRounds: 3,
   noShowFine: 250,
   finePresets: [
     { key: 'cheesy-move-spam', label: 'Cheesy move spam', amount: 100 },

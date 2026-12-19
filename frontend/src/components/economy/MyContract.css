@@ -142,3 +142,97 @@
   margin: 0;
   color: var(--color-text-muted);
 }
+
+/* CTR-04: the player's counter offer form. */
+.counter-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.counter-form__title,
+.my-contract__history-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.counter-form__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.counter-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.counter-form__field label {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+  font-weight: 600;
+}
+
+.counter-form__field input,
+.counter-form__field textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.counter-form__field--changed input {
+  border-color: var(--color-cyan);
+}
+
+.counter-form__was,
+.counter-form__hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-dense);
+}
+
+.counter-form__problem {
+  margin: 0;
+  color: var(--color-loss);
+}
+
+/* CTR-04: each round of the negotiation under the offer. */
+.my-contract__history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.my-contract__history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-contract__history-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: var(--text-dense);
+}
+
+.my-contract__history-who {
+  font-weight: 700;
+}
+
+.my-contract__history-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}

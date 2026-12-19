@@ -504,6 +504,7 @@
       "adminQuickstart": "Admin: Quickstart",
       "adminMatchConfig": "Admin: Match Config",
       "adminMatchSimulator": "Admin: Match Simulator",
+      "adminGmDashboard": "Admin: GM Dashboard",
       "adminInjuries": "Admin: Injuries",
       "adminSeasonAwards": "Admin: Season Awards",
       "adminUserManagement": "Admin: User Management",
@@ -538,6 +539,7 @@
       "adminQuickstart": "Quickstart",
       "adminMatchConfig": "Match Config",
       "adminMatchSimulator": "Match Simulator",
+      "adminGmDashboard": "GM Dashboard",
       "adminInjuries": "Injuries",
       "adminSeasonAwards": "Season Awards",
       "adminUserManagement": "User Management",
@@ -945,6 +947,8 @@
         "freeAgentWinBonusHint": "Paid for a win to a wrestler without a contract.",
         "offerExpiryDays": "Offer expiry (days)",
         "offerExpiryDaysHint": "How long a contract offer stays open.",
+        "maxCounterRounds": "Counter offer rounds",
+        "maxCounterRoundsHint": "How many times an offer can be countered before it has to be accepted or declined. 0 turns counter offers off.",
         "noShowFine": "No-show fine",
         "noShowFineHint": "Charged for missing a booked match."
       },
@@ -1254,7 +1258,8 @@
         "contracts": "Contracts",
         "dangerZone": "Danger Zone",
         "episodes": "Manage Episodes",
-        "finances": "Finances"
+        "finances": "Finances",
+        "gmDashboard": "GM Dashboard"
       },
       "groups": {
         "matchOps": "Match Operations",
@@ -1408,7 +1413,7 @@
         "loadMore": "Show older items",
         "summaryFailed": "Could not load the purchase summary.",
         "listFailed": "Could not load the inventory."
-        },
+      },
       "noteRefund": "{{item}} refund",
       "drawer": {
         "open": "Open {{name}}'s finances",
@@ -1447,6 +1452,122 @@
         "recentActivity": "Recent activity",
         "fullHistory": "Full history",
         "noActivity": "No money has moved yet."
+      }
+    },
+    "gmDashboard": {
+      "title": "GM Dashboard",
+      "subtitle": "Everything waiting on you: contracts, free agents, who can't wrestle, approval queues and match day.",
+      "refresh": "Refresh",
+      "updated": "Updated {{time}}",
+      "loadError": "Could not load the GM Dashboard.",
+      "retry": "Retry",
+      "summary": {
+        "label": "At a glance",
+        "waitingOnYou": "Waiting on you",
+        "expiring": "Expiring soon",
+        "unavailable": "Unavailable",
+        "queueItems": "Queue items",
+        "overdue": "Overdue matches"
+      },
+      "panel": {
+        "sectionError": "Couldn't load this section.",
+        "viewAll": "View all"
+      },
+      "contracts": {
+        "title": "Contracts",
+        "empty": "No contracts need you right now.",
+        "waitingOnGm": "Waiting on you",
+        "waitingOnGmEmpty": "No counter offers to answer.",
+        "answer": "Answer",
+        "waitingOnPlayer": "Waiting on players",
+        "waitingOnPlayerEmpty": "No open offers.",
+        "expiringSoon": "Expiring soon",
+        "expiringSoonEmpty": "No contracts are about to run out.",
+        "recentlyEnded": "Recently ended",
+        "recentlyEndedEmpty": "No contracts ended in the last 14 days.",
+        "round": "Round {{round}}",
+        "youOffered": "you offered {{value}}",
+        "expiresSoon": "Expires soon",
+        "matchesLeft": "{{left}} of {{total}} matches left",
+        "seasonEnds": "Season ends {{date}}",
+        "seasonEndsUnknown": "Until the season ends",
+        "endedOn": "Ended {{date}}",
+        "reSign": "Re-sign",
+        "endReasons": {
+          "offerDeclined": "Offer declined",
+          "offerWithdrawn": "Offer withdrawn",
+          "otherOfferAccepted": "Signed another offer",
+          "offerExpired": "Offer expired",
+          "matchesCompleted": "All matches played",
+          "seasonEnded": "Season ended",
+          "released": "Released",
+          "countered": "Countered"
+        }
+      },
+      "freeAgents": {
+        "title": "Free agents",
+        "empty": "No unsigned player has wrestled or checked in this season.",
+        "recordTitle": "Record this season (W-L-D)",
+        "lastMatch": "Last match {{date}}",
+        "noMatches": "No matches yet",
+        "checkedIn": "Checked in",
+        "injured": "Injured",
+        "offer": "Offer"
+      },
+      "unavailable": {
+        "title": "Unavailable",
+        "empty": "Everyone is fit and clear to book.",
+        "injured": "Injured",
+        "injuredEmpty": "No one is injured.",
+        "returns": "Back {{date}}",
+        "pastReturn": "Past return date",
+        "suspended": "Suspended",
+        "suspendedEmpty": "No one is suspended or blocked.",
+        "until": "Until {{date}}",
+        "deactivatedOn": "Since {{date}}",
+        "strikes_one": "{{count}} active strike",
+        "strikes_other": "{{count}} active strikes"
+      },
+      "queues": {
+        "title": "Approval queues",
+        "empty": "No queues are turned on.",
+        "queueError": "Couldn't load this queue.",
+        "labels": {
+          "factions": "Factions",
+          "tagTeams": "Tag teams",
+          "transfers": "Transfers",
+          "storylineRequests": "Storyline requests",
+          "gmInterference": "GM interference",
+          "rivalries": "Rivalries",
+          "videos": "Videos",
+          "considerations": "Call-up considerations"
+        }
+      },
+      "matchDay": {
+        "title": "Match day",
+        "overdue": "Overdue results",
+        "overdueEmpty": "Every past match has a result.",
+        "noParticipants": "No participants yet",
+        "recordResult": "Record result",
+        "nextEvent": "Next event",
+        "noEvent": "No upcoming event.",
+        "locked": "Check-ins locked",
+        "open": "Check-ins open",
+        "checkIns": {
+          "available": "Available",
+          "tentative": "Tentative",
+          "unavailable": "Unavailable",
+          "noResponse": "No response"
+        }
+      },
+      "time": {
+        "minutesLeft_one": "{{count}} minute left",
+        "minutesLeft_other": "{{count}} minutes left",
+        "hoursLeft_one": "{{count}} hour left",
+        "hoursLeft_other": "{{count}} hours left",
+        "daysLeft_one": "{{count}} day left",
+        "daysLeft_other": "{{count}} days left",
+        "expired": "Expired"
       }
     }
   },
@@ -2326,7 +2447,7 @@
         "available": "Available",
         "tentative": "Tentative",
         "unavailable": "Unavailable",
-        "unavailableCount": "{{count}} unavailable",
+        "noResponseCount": "{{count}} no response",
         "noResponse": "No Response",
         "unassigned": "Unassigned",
         "booked": "Booked",
@@ -3124,7 +3245,8 @@
       "withdrawn": "Withdrawn",
       "expired": "Expired",
       "completed": "Completed",
-      "released": "Released"
+      "released": "Released",
+      "countered": "Countered"
     },
     "length": {
       "matches": "{{left}} of {{total}} matches left",
@@ -3156,13 +3278,45 @@
       "released": "Contract released. The player is a free agent again.",
       "releaseFailed": "Failed to release the contract",
       "adjustBalance": "Adjust balance",
+      "waiting": {
+        "term": "Term",
+        "gmOffer": "GM offer",
+        "playerCounter": "Player counter",
+        "compareCaption": "Terms for {{name}}",
+        "changed": "(changed)",
+        "roundsLeft_one": "{{count}} counter round left",
+        "roundsLeft_other": "{{count}} counter rounds left",
+        "finalRound": "No counter rounds left: accept this counter or close the negotiation.",
+        "accept": "Accept counter",
+        "accepted": "Counter accepted. {{name}} is now under contract.",
+        "acceptFailed": "Could not accept the counter offer.",
+        "counterBack": "Counter back",
+        "counterBackTitle": "Counter back",
+        "counterBackSubmit": "Send counter back",
+        "counterBackSent": "Counter offer sent. The player will answer it.",
+        "counterBackFailed": "Could not send your counter offer.",
+        "was": "Player asked: {{value}}",
+        "withdrawTitle": "Close this negotiation?",
+        "withdrawText": "{{name}}'s counter offer is turned down and the negotiation ends. You can send a new offer later.",
+        "withdrawn": "Negotiation closed."
+      },
+      "refusals": {
+        "AWAITING_PLAYER": "This offer is already waiting on the player. Reload to see the latest round.",
+        "EXPIRED": "This counter offer has expired. Send the player a new offer instead.",
+        "ROUND_LIMIT": "This negotiation has used all its counter rounds. Accept the counter or close the negotiation.",
+        "NO_CHANGE": "Your counter has to change at least one term.",
+        "NOT_AWAITING_YOU": "This offer isn't waiting on a GM right now. Reload to see the latest round.",
+        "signedElsewhere": "This player already signed another contract, so the counter can't be accepted."
+      },
       "tabs": {
+        "waiting": "Waiting on you",
         "active": "Active",
         "offered": "Offered",
         "freeAgents": "Free agents",
         "history": "History"
       },
       "empty": {
+        "waiting": "No counter offers waiting on you.",
         "active": "No one is under contract yet.",
         "offered": "No open offers.",
         "freeAgents": "Every player is under contract.",
@@ -3286,7 +3440,39 @@
       "decline": "Decline",
       "accepted": "Contract signed. Welcome aboard!",
       "declined": "Offer declined.",
-      "answerFailed": "Could not answer the offer."
+      "answerFailed": "Could not answer the offer.",
+      "counter": "Counter",
+      "waitingOnGm": "Waiting on the GM",
+      "waitingOnGmHint": "You proposed these terms. A GM will accept them, counter back or close the negotiation.",
+      "finalOffer": "This is the final offer: it can only be accepted or declined."
+    },
+    "counter": {
+      "title": "Your counter offer",
+      "roundsLeft_one": "{{count}} counter round left in this negotiation",
+      "roundsLeft_other": "{{count}} counter rounds left in this negotiation",
+      "was": "Offered: {{value}}",
+      "note": "Note to the GM (optional)",
+      "noChange": "Change at least one term to send a counter offer.",
+      "submit": "Send counter offer",
+      "sent": "Counter offer sent. The GM will answer it.",
+      "failed": "Could not send your counter offer.",
+      "refusals": {
+        "ROUND_LIMIT": "This negotiation has used all its counter rounds. You can still accept or decline the offer.",
+        "NO_CHANGE": "Your counter has to change at least one term.",
+        "EXPIRED": "This offer has expired, so it can't be countered.",
+        "NOT_AWAITING_YOU": "This offer is waiting on a GM, so you can't counter it right now.",
+        "AWAITING_PLAYER": "This offer is waiting on the player, not on a GM."
+      }
+    },
+    "history": {
+      "title": "Negotiation history",
+      "round": "Round {{number}}",
+      "byGm": "GM",
+      "byYou": "You",
+      "byPlayer": "Player",
+      "perMatchPay": "{{amount}} per match",
+      "weeklySalary": "{{amount}} a week",
+      "winBonus": "{{amount}} a win"
     },
     "past": {
       "title": "Past contracts",
