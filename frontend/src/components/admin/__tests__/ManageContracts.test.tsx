@@ -147,7 +147,7 @@ describe('ManageContracts', () => {
     ];
     mockPlayersApi.getAllIncludingHidden.mockResolvedValue(nicknamed);
     mockContractsApi.getFreeAgents.mockResolvedValue([nicknamed[1]]);
-    render(<ManageContracts />);
+    renderPage();
 
     const table = await screen.findByRole('table', { name: 'Active' });
     expect(within(table).getByText('"The American Nightmare"')).toHaveClass('wrestler-nickname');
@@ -164,7 +164,7 @@ describe('ManageContracts', () => {
     const rookie = makePlayer({ playerId: 'p2', name: 'Sam', currentWrestler: 'Needs Wrestler', nickname: 'Rookie', balance: 120 });
     mockPlayersApi.getAllIncludingHidden.mockResolvedValue([players[0], rookie]);
     mockContractsApi.getFreeAgents.mockResolvedValue([rookie]);
-    render(<ManageContracts />);
+    renderPage();
 
     await user.click(await screen.findByRole('tab', { name: 'Free agents (1)' }));
     const table = await screen.findByRole('table', { name: 'Free agents' });
