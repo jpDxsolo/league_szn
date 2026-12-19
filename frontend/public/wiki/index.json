@@ -29,6 +29,7 @@
   {"slug":"statistics","titleKey":"wiki.articles.statistics","file":"statistics.md","title":"Statistics"},
   {"slug":"admin","titleKey":"wiki.articles.adminGuide","file":"admin.md","adminOnly":true,"title":"Admin"},
   {"slug":"admin-quickstart","titleKey":"wiki.articles.adminQuickstart","file":"admin-quickstart.md","adminOnly":true,"parent":"admin","navTitleKey":"wiki.navLabels.adminQuickstart","title":"Admin: Quickstart"},
+  {"slug":"admin-gm-dashboard","titleKey":"wiki.articles.adminGmDashboard","file":"admin-gm-dashboard.md","adminOnly":true,"parent":"admin","navTitleKey":"wiki.navLabels.adminGmDashboard","title":"Admin: GM Dashboard"},
   {"slug":"admin-match-config","titleKey":"wiki.articles.adminMatchConfig","file":"admin-match-config.md","adminOnly":true,"parent":"admin","navTitleKey":"wiki.navLabels.adminMatchConfig","title":"Admin: Match Config"},
   {"slug":"admin-match-simulator","titleKey":"wiki.articles.adminMatchSimulator","file":"admin-match-simulator.md","adminOnly":true,"parent":"admin","navTitleKey":"wiki.navLabels.adminMatchSimulator","title":"Admin: Match Simulator"},
   {"slug":"admin-injuries","titleKey":"wiki.articles.adminInjuries","file":"admin-injuries.md","adminOnly":true,"parent":"admin","navTitleKey":"wiki.navLabels.adminInjuries","title":"Admin: Injuries"},

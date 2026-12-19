@@ -18,6 +18,7 @@ const SETTINGS: EconomySettings = {
   },
   freeAgentWinBonus: 50,
   offerExpiryDays: 3,
+  maxCounterRounds: 3,
   noShowFine: 250,
   finePresets: [{ key: 'pause-abuse', label: 'Pause abuse', amount: 100 }],
   shop: {
@@ -100,6 +101,20 @@ describe('findEconomyFormProblem', () => {
     expect(findEconomyFormProblem(fullShield)).toBeNull();
     fullShield.shop.injuryShield.chanceReduction = 1.1;
     expect(findEconomyFormProblem(fullShield)).toBe('amounts');
+  });
+
+  it('allows 0 to 10 counter rounds (CTR-01)', () => {
+    for (const rounds of [0, 10]) {
+      const form = toEconomyForm(SETTINGS);
+      form.maxCounterRounds = rounds;
+      expect(findEconomyFormProblem(form)).toBeNull();
+      expect(toEconomyInput(form).maxCounterRounds).toBe(rounds);
+    }
+    for (const rounds of [-1, 11, 1.5, Number.NaN]) {
+      const form = toEconomyForm(SETTINGS);
+      form.maxCounterRounds = rounds;
+      expect(findEconomyFormProblem(form)).toBe('amounts');
+    }
   });
 
   it('flags a preset without a label', () => {

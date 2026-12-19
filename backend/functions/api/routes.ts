@@ -18,6 +18,7 @@ import { routes as contractsRoutes } from '../contracts/handler';
 import { routes as dashboardRoutes } from '../dashboard/handler';
 import { routes as divisionsRoutes } from '../divisions/handler';
 import { routes as episodesRoutes } from '../episodes/handler';
+import { routes as gmDashboardRoutes } from '../gmDashboard/handler';
 import { routes as eventsRoutes } from '../events/handler';
 import { routes as injuriesRoutes } from '../injuries/handler';
 import { routes as liveStreamRoutes } from '../liveStream/handler';
@@ -111,6 +112,7 @@ const DOMAIN_ROUTE_TABLES: ReadonlyArray<ReadonlyArray<RouteConfig>> = [
   announcementsRoutes,
   notificationsRoutes,
   navBadgesRoutes,
+  gmDashboardRoutes,
 ];
 
 export const allRoutes: ReadonlyArray<RouteConfig> = [

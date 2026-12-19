@@ -116,6 +116,7 @@ const SELF_SERVICE_WRITES = new Set([
   // ECO-04: the handlers allow only the player the offer was made to.
   'POST /contracts/{contractId}/accept',
   'POST /contracts/{contractId}/decline',
+  'POST /contracts/{contractId}/counter', // CTR-02: same ownership check as accept / decline.
   'POST /events/{eventId}/check-in',
   'DELETE /events/{eventId}/check-in',
   'POST /matches/{matchId}/slots/{slotId}/claim',
@@ -269,6 +270,11 @@ const STAFF_ROUTES = [
   'PUT /admin/episodes/{episodeId}',
   'DELETE /admin/episodes/{episodeId}',
   'PUT /admin/live-stream',
+  // CTR-03: a GM answers a player's counter offer
+  'POST /contracts/{contractId}/accept-counter',
+  'POST /contracts/{contractId}/counter-back',
+  // GMD-02
+  'GET /admin/gm-dashboard',
 ];
 
 type TableEntry = { route: RouteConfig; key: string };

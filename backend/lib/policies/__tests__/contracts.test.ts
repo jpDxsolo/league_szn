@@ -6,6 +6,9 @@ import {
   isFreeAgent,
   isOfferExpired,
   isTerminalStatus,
+  negotiationIdOf,
+  offerAwaiting,
+  offerRound,
   validateOffer,
   type ContractOfferContext,
   type ContractOfferInput,
@@ -18,6 +21,7 @@ const VALID_TRANSITIONS: Array<[ContractStatus, ContractStatus]> = [
   ['offered', 'declined'],
   ['offered', 'withdrawn'],
   ['offered', 'expired'],
+  ['offered', 'countered'],
   ['active', 'completed'],
   ['active', 'released'],
 ];
@@ -35,8 +39,8 @@ describe('canTransition', () => {
 
   const invalidPairs = ALL_PAIRS.filter(([from, to]) => !isValidPair(from, to));
 
-  it('covers all 49 status pairs', () => {
-    expect(invalidPairs.length + VALID_TRANSITIONS.length).toBe(49);
+  it('covers all 64 status pairs', () => {
+    expect(invalidPairs.length + VALID_TRANSITIONS.length).toBe(64);
   });
 
   it.each(invalidPairs)('refuses %s -> %s', (from, to) => {
@@ -45,6 +49,28 @@ describe('canTransition', () => {
 
   it('treats only offered and active as non-terminal', () => {
     expect(CONTRACT_STATUSES.filter((status) => !isTerminalStatus(status))).toEqual(['offered', 'active']);
+  });
+
+  it('lets nothing leave countered (CTR-01)', () => {
+    expect(isTerminalStatus('countered')).toBe(true);
+    for (const to of CONTRACT_STATUSES) expect(canTransition('countered', to)).toBe(false);
+  });
+});
+
+describe('offer chain defaults (CTR-01)', () => {
+  const oldRow: Pick<Contract, 'contractId' | 'awaiting' | 'round' | 'negotiationId'> = { contractId: 'c1' };
+
+  it('reads a row from before counter offers as a first offer waiting on the player', () => {
+    expect(offerAwaiting(oldRow)).toBe('player');
+    expect(offerRound(oldRow)).toBe(0);
+    expect(negotiationIdOf(oldRow)).toBe('c1');
+  });
+
+  it('uses the stored values when the row has them', () => {
+    const counter = { contractId: 'c2', awaiting: 'gm' as const, round: 1, negotiationId: 'c1' };
+    expect(offerAwaiting(counter)).toBe('gm');
+    expect(offerRound(counter)).toBe(1);
+    expect(negotiationIdOf(counter)).toBe('c1');
   });
 });
 

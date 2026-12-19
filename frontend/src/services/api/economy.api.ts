@@ -88,6 +88,8 @@ export interface EconomySettingsInput {
   contractDefaults: ContractDefaults;
   freeAgentWinBonus: number;
   offerExpiryDays: number;
+  /** CTR-01: counter offers allowed per negotiation; 0 turns counters off. */
+  maxCounterRounds: number;
   noShowFine: number;
   finePresets: FinePreset[];
   shop: ShopSettings;
@@ -104,6 +106,8 @@ export interface EconomySettings extends EconomySettingsInput {
 export const MAX_ECONOMY_AMOUNT = 1_000_000;
 /** Mirrors `MAX_FINE_PRESETS`. */
 export const MAX_FINE_PRESETS = 50;
+/** Mirrors `MAX_COUNTER_ROUNDS` (CTR-01). */
+export const MAX_COUNTER_ROUNDS = 10;
 
 export type CatalogItem = ShopSettings[ShopItemKey] & { key: ShopItemKey };
 
