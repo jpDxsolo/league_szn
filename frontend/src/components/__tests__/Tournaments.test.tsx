@@ -135,7 +135,6 @@ function renderTournaments() {
 describe('Tournaments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockGetPlayerList.mockResolvedValue([]);
   });
 
   it('renders tournament list with names, types, and statuses', async () => {
@@ -264,10 +263,9 @@ describe('Tournaments', () => {
     expect(await screen.findByText('Hidden Player')).toBeInTheDocument();
   });
 
-  it('shows the winner by their nickname from the player list (NICK-05)', async () => {
+  it('shows the winner by their nickname from the directory (NICK-06)', async () => {
     mockGetAllTournaments.mockResolvedValue([completedTournament]);
-    mockGetAllPlayers.mockResolvedValue(mockPlayers);
-    mockGetPlayerList.mockResolvedValue([{ ...mockPlayers[1], nickname: 'The Great One' }]);
+    mockGetAllPlayers.mockResolvedValue([mockPlayers[0], { ...mockPlayers[1], nickname: 'The Great One' }]);
 
     renderTournaments();
 
@@ -277,9 +275,9 @@ describe('Tournaments', () => {
 
   it('shows a winner with no wrestler by their own name, without the nickname', async () => {
     mockGetAllTournaments.mockResolvedValue([{ ...completedTournament, winner: 'p5' }]);
-    mockGetAllPlayers.mockResolvedValue([...mockPlayers, { playerId: 'p5', name: 'New Signing', currentWrestler: null }]);
-    mockGetPlayerList.mockResolvedValue([
-      { playerId: 'p5', name: 'New Signing', currentWrestler: 'Needs Wrestler', nickname: 'Rookie' },
+    mockGetAllPlayers.mockResolvedValue([
+      ...mockPlayers,
+      { playerId: 'p5', name: 'New Signing', currentWrestler: null, nickname: 'Rookie' },
     ]);
 
     renderTournaments();
@@ -289,15 +287,15 @@ describe('Tournaments', () => {
     expect(screen.queryByText(/Needs Wrestler/)).not.toBeInTheDocument();
   });
 
-  it('still loads when the player list fails', async () => {
+  it('makes one players call, to the directory (NICK-06)', async () => {
     mockGetAllTournaments.mockResolvedValue([completedTournament]);
     mockGetAllPlayers.mockResolvedValue(mockPlayers);
-    mockGetPlayerList.mockRejectedValue(new Error('down'));
 
     renderTournaments();
 
     expect(await screen.findByText('The Rock')).toBeInTheDocument();
-    expect(screen.queryByText('Error')).not.toBeInTheDocument();
+    expect(mockGetAllPlayers).toHaveBeenCalledTimes(1);
+    expect(mockGetPlayerList).not.toHaveBeenCalled();
   });
 
   it('calls a winner with no player record a former member', async () => {

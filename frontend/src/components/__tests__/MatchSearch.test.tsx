@@ -179,12 +179,11 @@ describe('MatchSearch', () => {
     mockGetAllStipulations.mockResolvedValue(mockStipulations);
     mockGetAllMatchTypes.mockResolvedValue(mockMatchTypes);
     mockGetAllMatches.mockResolvedValue(mockMatches);
-    mockGetPlayerList.mockResolvedValue([]);
   });
 
-  describe('names (NICK-05)', () => {
+  describe('names (NICK-05, NICK-06)', () => {
     it('shows a player with a nickname by it', async () => {
-      mockGetPlayerList.mockResolvedValue([{ ...mockPlayers[0], nickname: 'The Champ' }]);
+      mockGetAllPlayers.mockResolvedValue([{ ...mockPlayers[0], nickname: 'The Champ' }, mockPlayers[1]]);
       renderWithRouter();
 
       const [nickname] = await screen.findAllByText('"The Champ"');
@@ -193,8 +192,9 @@ describe('MatchSearch', () => {
     });
 
     it('shows the alternate wrestler with its nickname when the slot chose it', async () => {
-      mockGetPlayerList.mockResolvedValue([
+      mockGetAllPlayers.mockResolvedValue([
         { ...mockPlayers[0], nickname: 'The Champ', alternateWrestler: 'Prototype', alternateNickname: 'OVW' },
+        mockPlayers[1],
       ]);
       mockGetAllMatches.mockResolvedValue([{
         ...mockMatches[0],
@@ -211,20 +211,21 @@ describe('MatchSearch', () => {
     it('shows a player with no wrestler by their own name', async () => {
       mockGetAllPlayers.mockResolvedValue([
         mockPlayers[0],
-        { playerId: 'p2', name: 'Dwayne', currentWrestler: null },
+        { playerId: 'p2', name: 'Dwayne', currentWrestler: null, nickname: 'Unused' },
       ]);
       renderWithRouter();
 
       expect((await screen.findAllByText('Dwayne')).length).toBeGreaterThan(0);
       expect(screen.queryByText('The Rock')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Unused/)).not.toBeInTheDocument();
     });
 
-    it('keeps the directory names when the player list fails', async () => {
-      mockGetPlayerList.mockRejectedValue(new Error('down'));
+    it('makes one players call, to the directory', async () => {
       renderWithRouter();
 
       expect((await screen.findAllByText('John Cena')).length).toBeGreaterThan(0);
-      expect(screen.queryByTestId('empty-state')).not.toBeInTheDocument();
+      expect(mockGetAllPlayers).toHaveBeenCalledTimes(1);
+      expect(mockGetPlayerList).not.toHaveBeenCalled();
     });
   });
 

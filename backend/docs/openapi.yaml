@@ -3173,7 +3173,7 @@ paths:
           schema: { type: string, enum: ['true'] }
         - name: view
           in: query
-          description: 'When "directory", returns only playerId, name and currentWrestler (null if unset) for all players.'
+          description: 'When "directory", returns only playerId, name and currentWrestler (null if unset) for all players, plus alternateWrestler, nickname, alternateNickname and deactivated when set. A nickname comes only with the real wrestler it belongs to.'
           schema: { type: string, enum: [directory] }
         - name: withActivity
           in: query

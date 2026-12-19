@@ -12,6 +12,10 @@ export interface PlayerDirectoryEntry {
   playerId: string;
   name: string;
   currentWrestler: string | null;
+  /** NICK-06: left out when unset. A nickname only comes with its real wrestler. */
+  alternateWrestler?: string;
+  nickname?: string;
+  alternateNickname?: string;
   /** Kept in the directory so history resolves, but the profile is gone. */
   deactivated?: true;
 }
