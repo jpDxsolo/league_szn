@@ -9,6 +9,8 @@ import { economyApi } from '../../services/api/economy.api';
 import { playersApi } from '../../services/api/players.api';
 import { seasonsApi } from '../../services/api/seasons.api';
 import { formatInstant } from '../../utils/dateUtils';
+import { isNeedsWrestler } from '../../utils/needsWrestler';
+import { wrestlerDisplayName } from '../../utils/playerName';
 import Badge from '../ui/Badge';
 import type { BadgeTone } from '../ui/Badge';
 import Button from '../ui/Button';
@@ -19,6 +21,7 @@ import EmptyState from '../ui/EmptyState';
 import PageHeader from '../ui/PageHeader';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
+import WrestlerName from '../ui/WrestlerName';
 import { useToast } from '../ui/toastContext';
 import { contractLengthLabel, negotiationRounds } from '../economy/contractDisplay';
 import CounterOfferForm from '../economy/CounterOfferForm';
@@ -65,10 +68,11 @@ interface PlayerLabel {
   sub?: string;
 }
 
+/** NICK-05c: the shared display name; the player's own name is the caption only when it differs. */
 function playerLabel(player: RosterPlayer | undefined, fallback: string): PlayerLabel {
   if (!player) return { title: fallback };
-  const wrestler = player.currentWrestler?.trim();
-  return wrestler ? { title: wrestler, sub: player.name } : { title: player.name };
+  const title = wrestlerDisplayName(player);
+  return isNeedsWrestler(player.currentWrestler) ? { title } : { title, sub: player.name };
 }
 
 function newRequestId(): string {
@@ -179,10 +183,11 @@ export default function ManageContracts() {
   const date = (iso: string | undefined) => (iso ? formatInstant(iso, i18n.language) : '—');
 
   const renderPlayer = (playerId: string) => {
-    const label = playerLabel(playersById.get(playerId), t('contracts.desk.unknownPlayer', 'Unknown player'));
+    const player = playersById.get(playerId);
+    const label = playerLabel(player, t('contracts.desk.unknownPlayer', 'Unknown player'));
     return (
       <span className="ac-cell__text">
-        <span className="ar-strong">{label.title}</span>
+        {player ? <WrestlerName player={player} className="ar-strong" /> : <span className="ar-strong">{label.title}</span>}
         {label.sub && <span className="ar-sub">{label.sub}</span>}
       </span>
     );

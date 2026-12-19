@@ -22,7 +22,7 @@ import {
   type WrestlerSlotOptions,
 } from '../../utils/wrestlerOptions';
 import { isNeedsWrestler } from '../../utils/needsWrestler';
-import { nameOrUnnamed } from '../../utils/playerName';
+import { formatWrestlerName, nameOrUnnamed } from '../../utils/playerName';
 import Avatar from '../ui/Avatar';
 import Badge from '../ui/Badge';
 import Button from '../ui/Button';
@@ -32,6 +32,7 @@ import EmptyState from '../ui/EmptyState';
 import Modal from '../ui/Modal';
 import PageHeader from '../ui/PageHeader';
 import Select from '../ui/Select';
+import WrestlerName from '../ui/WrestlerName';
 import AdminNotice from './AdminNotice';
 import ConfirmModal from './ConfirmModal';
 import DisciplineBadge from './DisciplineBadge';
@@ -76,12 +77,6 @@ function initialSlotValue(
   const renamed = rosterName !== undefined && rosterName.toLowerCase() !== (wrestlerName ?? '').toLowerCase();
   if (wrestlerId && !renamed) return wrestlerId;
   return isNeedsWrestler(wrestlerName) ? '' : NAME_ONLY_SLOT;
-}
-
-// TODO NICK-05: swap for formatWrestlerName from utils/playerName
-function formatWrestlerName(wrestler: string, nickname?: string): string {
-  const trimmed = nickname?.trim();
-  return trimmed ? `"${trimmed}" ${wrestler}` : wrestler;
 }
 
 export default function ManagePlayers() {
@@ -547,10 +542,10 @@ export default function ManagePlayers() {
       sortValue: (player) => (isNeedsWrestler(player.currentWrestler) ? '' : player.currentWrestler),
       render: (player) => (
         <span className="ar-stack">
-          {isNeedsWrestler(player.currentWrestler) ? <HiddenBadge /> : <span>{player.currentWrestler}</span>}
-          {player.alternateWrestler && (
+          {isNeedsWrestler(player.currentWrestler) ? <HiddenBadge /> : <WrestlerName player={player} />}
+          {!isNeedsWrestler(player.alternateWrestler) && (
             <span className="ar-sub">
-              {t('adminRoster.players.alternateShort', 'Alt')}: {player.alternateWrestler}
+              {t('adminRoster.players.alternateShort', 'Alt')}: <WrestlerName player={player} variant="alternate" />
             </span>
           )}
         </span>

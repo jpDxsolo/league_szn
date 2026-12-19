@@ -865,5 +865,38 @@ describe('ManagePlayers', () => {
       await waitFor(() => { expect(mockPlayersApi.update).toHaveBeenCalledTimes(1); });
       expect(mockPlayersApi.update.mock.calls[0][1]).toMatchObject({ nickname: '' });
     });
+
+    // NICK-05c
+    it('shows the nicknames in front of both wrestlers in the table', async () => {
+      mockPlayersApi.getAllIncludingHidden.mockResolvedValue([
+        { ...mockPlayers[0], nickname: 'The Great One', alternateWrestler: 'Rocky Maivia', alternateNickname: 'Blue Chipper' },
+        mockPlayers[1],
+      ]);
+      renderComponent();
+
+      const row = (await screen.findByText('John')).closest('tr')!;
+      expect(within(row).getByText('"The Great One"')).toHaveClass('wrestler-nickname');
+      expect(within(row).getByText('"The Great One"').parentElement).toHaveTextContent('"The Great One" The Rock');
+      expect(within(row).getByText('"Blue Chipper"').parentElement).toHaveTextContent('"Blue Chipper" Rocky Maivia');
+    });
+
+    it('shows no stray nickname for a player without a wrestler', async () => {
+      const user = userEvent.setup();
+      mockPlayersApi.getAllIncludingHidden.mockResolvedValue([
+        ...mockPlayers,
+        {
+          playerId: 'p3', name: 'Newbie', currentWrestler: 'Needs Wrestler', nickname: 'Rookie',
+          alternateWrestler: 'Needs Wrestler', alternateNickname: 'Spare',
+          wins: 0, losses: 0, draws: 0, createdAt: '2024-01-01', updatedAt: '2024-01-01',
+        },
+      ]);
+      renderComponent();
+      await screen.findByText('John');
+      await user.click(screen.getByRole('checkbox', { name: 'Show hidden (1)' }));
+
+      const row = screen.getByText('Newbie').closest('tr')!;
+      expect(within(row).getByText('Hidden')).toBeInTheDocument();
+      expect(row).not.toHaveTextContent(/Rookie|Spare|Needs Wrestler|Alt:/);
+    });
   });
 });
