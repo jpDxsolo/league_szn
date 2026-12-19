@@ -25,6 +25,7 @@ import {
   type PurchasableItem,
   type PurchaseRefusal,
 } from '../../lib/economy/effects';
+import { INJURY_SHOP_ITEM_KEYS } from '../../lib/policies/economyDefaults';
 import { createNotifications } from '../../lib/notifications';
 import { listStaffUserIds } from '../../lib/staffUsers';
 
@@ -106,7 +107,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     }
 
     const { shop, currencySymbol } = await siteConfig.getEconomySettings();
-    const notForSale = checkItemForSale(item, shop);
+    // Attacks are off the catalog while injuries are off (ATK-01), so they can't be bought either.
+    const notForSale = !features.injuries && INJURY_SHOP_ITEM_KEYS.includes(item)
+      ? { code: 'ITEM_DISABLED' as const, message: 'This item is not for sale right now' }
+      : checkItemForSale(item, shop);
     if (notForSale) return refuse(notForSale);
     const price = shop[item].price;
 

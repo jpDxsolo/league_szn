@@ -40,8 +40,12 @@ export const handler: APIGatewayProxyHandler = async (event) => {
     }
 
     const { user: { siteConfig } } = getRepositories();
-    const current = toEconomySettingsInput(await siteConfig.getEconomySettings());
-    const validation = validateEconomySettings(deepMergeSettings(current, settings));
+    const [stored, { maxStamina }] = await Promise.all([
+      siteConfig.getEconomySettings(),
+      siteConfig.getInjuryTunables(),
+    ]);
+    const current = toEconomySettingsInput(stored);
+    const validation = validateEconomySettings(deepMergeSettings(current, settings), { maxStamina });
     if (!validation.ok) return badRequest(validation.error);
 
     const { username, email, sub } = getAuthContext(event);

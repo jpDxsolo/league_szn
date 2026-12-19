@@ -21,7 +21,14 @@ import type {
 export const REHAB_MIN_WEEKS_LEFT = 2;
 
 /** Items bought through `POST /shop/purchase`. GM interference has its own route (ECO-09). */
-export const PURCHASABLE_ITEMS = ['injuryShield', 'rehab', 'staminaTopUp', 'simInterference'] as const;
+export const PURCHASABLE_ITEMS = [
+  'injuryShield',
+  'rehab',
+  'staminaTopUp',
+  'simInterference',
+  'attack',
+  'maskedAttack',
+] as const;
 export type PurchasableItem = typeof PURCHASABLE_ITEMS[number];
 
 /** English item names for staff notifications (SHOP-04); match the shop's en.json names. */
@@ -30,6 +37,8 @@ export const PURCHASABLE_ITEM_LABELS: Record<PurchasableItem, string> = {
   rehab: 'Rehab',
   staminaTopUp: 'Stamina top-up',
   simInterference: 'Sim interference',
+  attack: 'Attack',
+  maskedAttack: 'Masked attack',
 };
 
 export function isPurchasableItem(value: unknown): value is PurchasableItem {
@@ -149,7 +158,7 @@ export interface PurchaseMeta {
 
 /** The player effect an item adds, from the shop settings at the time it is used (SHOP-03). */
 export function buildPlayerEffect(
-  item: Exclude<PurchasableItem, 'simInterference'>,
+  item: Exclude<PurchasableItem, 'simInterference' | 'attack' | 'maskedAttack'>,
   shop: ShopSettings,
   meta: PurchaseMeta,
 ): PlayerEffect {

@@ -7,6 +7,7 @@ import { isApiError } from '../../services/api/apiClient';
 import {
   economyApi,
   ECONOMY_CONTRACT_TYPES,
+  MAX_ATTACK_INJURY_RISK,
   MAX_COUNTER_ROUNDS,
   MAX_FINE_PRESETS,
   type ContractPayTerms,
@@ -39,21 +40,23 @@ interface NumberFieldProps {
   onChange: (value: number) => void;
   min?: number;
   max?: number;
+  /** 1 (whole numbers) unless set; a smaller step allows decimals. */
+  step?: number;
   hint?: string;
 }
 
-/** A whole-number input. An empty box is NaN until the GM types a value. */
-function NumberField({ id, label, value, onChange, min = 0, max, hint }: NumberFieldProps) {
+/** A number input, whole numbers by default. An empty box is NaN until the GM types a value. */
+function NumberField({ id, label, value, onChange, min = 0, max, step = 1, hint }: NumberFieldProps) {
   return (
     <div className="ac-field">
       <label className="ac-field__label" htmlFor={id}>{label}</label>
       <input
         id={id}
         type="number"
-        inputMode="numeric"
+        inputMode={step < 1 ? 'decimal' : 'numeric'}
         min={min}
         max={max}
-        step={1}
+        step={step}
         value={Number.isNaN(value) ? '' : value}
         onChange={(event) => onChange(event.target.value === '' ? Number.NaN : Number(event.target.value))}
       />
@@ -80,7 +83,17 @@ const SHOP_FALLBACKS: Record<ShopItemKey, { name: string; description: string }>
   staminaTopUp: { name: 'Stamina top-up', description: 'Adds stamina back.' },
   simInterference: { name: 'Sim interference', description: 'Boosts the buyer\'s rating in a simulated match.' },
   gmInterference: { name: 'GM interference', description: 'Pays the GM to step into a match.' },
+  attack: { name: 'Attack', description: 'Attack another wrestler to drain their stamina. Only in the shop while injuries are on.' },
+  maskedAttack: {
+    name: 'Masked attack',
+    description: 'An attack the target can\'t trace back, unless it backfires and unmasks the attacker. Only in the shop while injuries are on.',
+  },
 };
+
+const ATTACK_ITEMS = ['attack', 'maskedAttack'] as const;
+
+/** A fraction in [0, 1] as a whole percent for the form, NaN kept. */
+const toPercent = (fraction: number) => (Number.isNaN(fraction) ? Number.NaN : Math.round(fraction * 100));
 
 const PROBLEM_FALLBACKS: Record<EconomyFormProblem, string> = {
   currency: 'Give the currency a name and a symbol.',
@@ -600,6 +613,72 @@ export default function AdminEconomyConfig() {
               />
             </div>
           </fieldset>
+
+          {ATTACK_ITEMS.map((key) => {
+            const attack = form.shop[key];
+            return (
+              <fieldset className="economy-config__group" key={key} data-testid={`economy-shop-${key}`}>
+                <legend className="economy-config__legend">{t(`admin.economyConfig.shop.items.${key}.name`, SHOP_FALLBACKS[key].name)}</legend>
+                <p className="ac-field__hint">{t(`admin.economyConfig.shop.items.${key}.description`, SHOP_FALLBACKS[key].description)}</p>
+                <label className="ac-check">
+                  <input type="checkbox" checked={attack.enabled} onChange={() => updateShop(key, { enabled: !attack.enabled })} />
+                  {t('admin.economyConfig.shop.enabled', 'In the shop')}
+                </label>
+                <div className="ac-form__row">
+                  <NumberField
+                    id={`economy-shop-${key}-price`}
+                    label={t('admin.economyConfig.shop.price', 'Price')}
+                    value={attack.price}
+                    onChange={(value) => updateShop(key, { price: value })}
+                  />
+                  <NumberField
+                    id={`economy-shop-${key}-targetStaminaDamage`}
+                    label={t('admin.economyConfig.shop.targetStaminaDamage', 'Target stamina lost')}
+                    value={attack.targetStaminaDamage}
+                    onChange={(value) => updateShop(key, { targetStaminaDamage: value })}
+                  />
+                  <NumberField
+                    id={`economy-shop-${key}-attackerStaminaCost`}
+                    label={t('admin.economyConfig.shop.attackerStaminaCost', 'Attacker stamina cost')}
+                    value={attack.attackerStaminaCost}
+                    onChange={(value) => updateShop(key, { attackerStaminaCost: value })}
+                  />
+                  <NumberField
+                    id={`economy-shop-${key}-targetInjuryRisk`}
+                    label={t('admin.economyConfig.shop.targetInjuryRisk', 'Target injury risk (0-5)')}
+                    value={attack.targetInjuryRisk}
+                    max={MAX_ATTACK_INJURY_RISK}
+                    step={0.1}
+                    onChange={(value) => updateShop(key, { targetInjuryRisk: value })}
+                  />
+                  <NumberField
+                    id={`economy-shop-${key}-attackerInjuryRisk`}
+                    label={t('admin.economyConfig.shop.attackerInjuryRisk', 'Attacker injury risk (0-5)')}
+                    value={attack.attackerInjuryRisk}
+                    max={MAX_ATTACK_INJURY_RISK}
+                    step={0.1}
+                    onChange={(value) => updateShop(key, { attackerInjuryRisk: value })}
+                  />
+                  <NumberField
+                    id={`economy-shop-${key}-backfireChance`}
+                    label={t('admin.economyConfig.shop.backfireChance', 'Backfire chance (%)')}
+                    value={toPercent(attack.backfireChance)}
+                    max={100}
+                    onChange={(value) => updateShop(key, { backfireChance: value / 100 })}
+                  />
+                  {key === 'maskedAttack' && (
+                    <NumberField
+                      id="economy-shop-maskedAttack-unmaskOnBackfireChance"
+                      label={t('admin.economyConfig.shop.unmaskOnBackfireChance', 'Unmask on backfire (%)')}
+                      value={toPercent(form.shop.maskedAttack.unmaskOnBackfireChance)}
+                      max={100}
+                      onChange={(value) => updateShop('maskedAttack', { unmaskOnBackfireChance: value / 100 })}
+                    />
+                  )}
+                </div>
+              </fieldset>
+            );
+          })}
         </Card>
       </fieldset>
 

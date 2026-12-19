@@ -5,9 +5,12 @@ import {
   toEconomySettingsInput,
   type EconomySettingsInput,
 } from './economyDefaults';
+import { DEFAULT_INJURY_TUNABLES } from './fatigueDefaults';
 
 /** Highest amount a GM can set, so a typo can't mint a fortune. */
 export const MAX_ECONOMY_AMOUNT = 1_000_000;
+/** Highest injury risk an attack can carry, for the target or the attacker (ATK-01). */
+export const MAX_ATTACK_INJURY_RISK = 5;
 export const MAX_FINE_PRESETS = 50;
 /** Most counter rounds a negotiation can allow (CTR-01). */
 export const MAX_COUNTER_ROUNDS = 10;
@@ -79,7 +82,23 @@ function expectFraction(value: unknown, path: string): number {
   return value;
 }
 
-const PAY_KEYS = ['perMatchPay', 'weeklySalary', 'winBonus'] as const;
+/** A whole number from 0 up to `max`. */
+function expectBoundedInteger(value: unknown, path: string, max: number): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) {
+    fail(`${path} must be an integer from 0 to ${max}`);
+  }
+  return value;
+}
+
+/** Any number from 0 up to `max`. */
+function expectBoundedNumber(value: unknown, path: string, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max) {
+    fail(`${path} must be a number from 0 to ${max}`);
+  }
+  return value;
+}
+
+const PAY_KEYS =['perMatchPay', 'weeklySalary', 'winBonus'] as const;
 
 function parseContractDefaults(value: unknown): EconomySettingsInput['contractDefaults'] {
   const defaults = expectRecord(value, 'contractDefaults', ECONOMY_CONTRACT_TYPES);
@@ -116,11 +135,29 @@ function parseFinePresets(value: unknown): EconomySettingsInput['finePresets'] {
   });
 }
 
-function parseShop(value: unknown): EconomySettingsInput['shop'] {
+const ATTACK_KEYS = [
+  'enabled',
+  'price',
+  'targetStaminaDamage',
+  'attackerStaminaCost',
+  'targetInjuryRisk',
+  'attackerInjuryRisk',
+  'backfireChance',
+] as const;
+
+function parseShop(value: unknown, maxStamina: number): EconomySettingsInput['shop'] {
   const shop = expectRecord(value, 'shop', SHOP_ITEM_KEYS);
   const base = (key: string, item: PlainRecord) => ({
     enabled: expectBoolean(item.enabled, `shop.${key}.enabled`),
     price: expectInteger(item.price, `shop.${key}.price`, 0),
+  });
+  const attackFields = (key: string, item: PlainRecord) => ({
+    ...base(key, item),
+    targetStaminaDamage: expectBoundedInteger(item.targetStaminaDamage, `shop.${key}.targetStaminaDamage`, maxStamina),
+    attackerStaminaCost: expectBoundedInteger(item.attackerStaminaCost, `shop.${key}.attackerStaminaCost`, maxStamina),
+    targetInjuryRisk: expectBoundedNumber(item.targetInjuryRisk, `shop.${key}.targetInjuryRisk`, MAX_ATTACK_INJURY_RISK),
+    attackerInjuryRisk: expectBoundedNumber(item.attackerInjuryRisk, `shop.${key}.attackerInjuryRisk`, MAX_ATTACK_INJURY_RISK),
+    backfireChance: expectFraction(item.backfireChance, `shop.${key}.backfireChance`),
   });
 
   const shield = expectRecord(shop.injuryShield, 'shop.injuryShield', ['enabled', 'price', 'chanceReduction', 'matches']);
@@ -128,6 +165,8 @@ function parseShop(value: unknown): EconomySettingsInput['shop'] {
   const stamina = expectRecord(shop.staminaTopUp, 'shop.staminaTopUp', ['enabled', 'price', 'amount']);
   const sim = expectRecord(shop.simInterference, 'shop.simInterference', ['enabled', 'price', 'ratingBoost']);
   const gm = expectRecord(shop.gmInterference, 'shop.gmInterference', ['enabled', 'price']);
+  const attack = expectRecord(shop.attack, 'shop.attack', ATTACK_KEYS);
+  const masked = expectRecord(shop.maskedAttack, 'shop.maskedAttack', [...ATTACK_KEYS, 'unmaskOnBackfireChance']);
 
   return {
     injuryShield: {
@@ -142,18 +181,33 @@ function parseShop(value: unknown): EconomySettingsInput['shop'] {
       ratingBoost: expectInteger(sim.ratingBoost, 'shop.simInterference.ratingBoost', 0),
     },
     gmInterference: base('gmInterference', gm),
+    attack: attackFields('attack', attack),
+    maskedAttack: {
+      ...attackFields('maskedAttack', masked),
+      unmaskOnBackfireChance: expectFraction(masked.unmaskOnBackfireChance, 'shop.maskedAttack.unmaskOnBackfireChance'),
+    },
   };
 }
 
 const INPUT_KEYS = Object.keys(toEconomySettingsInput(DEFAULT_ECONOMY_SETTINGS));
 
+export interface EconomyValidationOptions {
+  /** The league's stamina cap; attack stamina values can't go over it. */
+  maxStamina: number;
+}
+
 /**
  * Checks a complete settings object and returns a clean copy (strings
  * trimmed, unknown keys rejected). Rules: amounts are non-negative integers,
- * counts are at least 1, fine preset keys are unique, the shield's
- * chance reduction is in [0, 1] and `maxCounterRounds` is 0 to MAX_COUNTER_ROUNDS.
+ * counts are at least 1, fine preset keys are unique, the shield's chance
+ * reduction and attack chances are in [0, 1], attack stamina is 0 to
+ * maxStamina, attack injury risks are 0 to MAX_ATTACK_INJURY_RISK and
+ * `maxCounterRounds` is 0 to MAX_COUNTER_ROUNDS.
  */
-export function validateEconomySettings(value: unknown): EconomyValidationResult {
+export function validateEconomySettings(
+  value: unknown,
+  { maxStamina }: EconomyValidationOptions = { maxStamina: DEFAULT_INJURY_TUNABLES.maxStamina },
+): EconomyValidationResult {
   try {
     const input = expectRecord(value, 'settings', INPUT_KEYS);
     return {
@@ -167,7 +221,7 @@ export function validateEconomySettings(value: unknown): EconomyValidationResult
         maxCounterRounds: expectCounterRounds(input.maxCounterRounds, 'maxCounterRounds'),
         noShowFine: expectInteger(input.noShowFine, 'noShowFine', 0),
         finePresets: parseFinePresets(input.finePresets),
-        shop: parseShop(input.shop),
+        shop: parseShop(input.shop, maxStamina),
       },
     };
   } catch (error) {

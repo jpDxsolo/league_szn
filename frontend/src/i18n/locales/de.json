@@ -972,6 +972,12 @@
         "weeksOff": "Wochen weniger Verletzungspause",
         "staminaAmount": "Zusätzliche Ausdauer",
         "ratingBoost": "Rating-Bonus (%)",
+        "targetStaminaDamage": "Ausdauerverlust des Ziels",
+        "attackerStaminaCost": "Ausdauerkosten des Angreifers",
+        "targetInjuryRisk": "Verletzungsrisiko des Ziels (0-5)",
+        "attackerInjuryRisk": "Verletzungsrisiko des Angreifers (0-5)",
+        "backfireChance": "Chance auf Rückschlag (%)",
+        "unmaskOnBackfireChance": "Enttarnung bei Rückschlag (%)",
         "items": {
           "injuryShield": {
             "name": "Verletzungsschutz",
@@ -992,6 +998,14 @@
           "gmInterference": {
             "name": "GM-Einmischung",
             "description": "Bezahlt den GM dafür, in ein Match einzugreifen."
+          },
+          "attack": {
+            "name": "Angriff",
+            "description": "Greif einen anderen Wrestler an und raub ihm Ausdauer. Nur im Shop, solange Verletzungen aktiv sind."
+          },
+          "maskedAttack": {
+            "name": "Maskierter Angriff",
+            "description": "Ein Angriff, den das Ziel nicht zurückverfolgen kann, außer er geht nach hinten los und enttarnt den Angreifer. Nur im Shop, solange Verletzungen aktiv sind."
           }
         }
       },
@@ -5088,6 +5102,12 @@
       "gmInterference": {
         "name": "GM-Eingriff",
         "effect": "Bezahl den GM und bitte um alles Mögliche: ein Titelmatch, einen Run-in, einen schlechten Abend für deinen Rivalen."
+      },
+      "attack": {
+        "name": "Angriff"
+      },
+      "maskedAttack": {
+        "name": "Maskierter Angriff"
       }
     },
     "blocked": {

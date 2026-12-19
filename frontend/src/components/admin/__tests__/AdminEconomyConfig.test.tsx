@@ -39,6 +39,25 @@ function makeSettings(overrides: Partial<EconomySettings> = {}): EconomySettings
       staminaTopUp: { enabled: true, price: 150, amount: 20 },
       simInterference: { enabled: true, price: 250, ratingBoost: 5 },
       gmInterference: { enabled: true, price: 1000 },
+      attack: {
+        enabled: false,
+        price: 400,
+        targetStaminaDamage: 25,
+        attackerStaminaCost: 10,
+        targetInjuryRisk: 1.5,
+        attackerInjuryRisk: 0.5,
+        backfireChance: 0.2,
+      },
+      maskedAttack: {
+        enabled: false,
+        price: 700,
+        targetStaminaDamage: 25,
+        attackerStaminaCost: 10,
+        targetInjuryRisk: 1.5,
+        attackerInjuryRisk: 0.5,
+        backfireChance: 0.2,
+        unmaskOnBackfireChance: 0.5,
+      },
     },
     version: 2,
     updatedAt: '2026-11-20T10:00:00.000Z',
@@ -172,6 +191,84 @@ describe('AdminEconomyConfig', () => {
     expect(screen.queryByRole('button', { name: 'Add fine preset' })).not.toBeInTheDocument();
     // The budget check is not a setting, so Moderators can still use it.
     expect(screen.getByLabelText('Weeks')).toBeEnabled();
+  });
+
+  describe('attack cards (ATK-01)', () => {
+    it('shows a card for each attack with its values, chances as percentages', async () => {
+      render(<AdminEconomyConfig />);
+
+      const attack = await screen.findByTestId('economy-shop-attack');
+      expect(within(attack).getByText('Attack')).toBeInTheDocument();
+      expect(within(attack).getByLabelText('In the shop')).not.toBeChecked();
+      expect(within(attack).getByLabelText('Price')).toHaveValue(400);
+      expect(within(attack).getByLabelText('Target stamina lost')).toHaveValue(25);
+      expect(within(attack).getByLabelText('Attacker stamina cost')).toHaveValue(10);
+      expect(within(attack).getByLabelText('Target injury risk (0-5)')).toHaveValue(1.5);
+      expect(within(attack).getByLabelText('Attacker injury risk (0-5)')).toHaveValue(0.5);
+      expect(within(attack).getByLabelText('Backfire chance (%)')).toHaveValue(20);
+      expect(within(attack).queryByLabelText('Unmask on backfire (%)')).not.toBeInTheDocument();
+
+      const masked = screen.getByTestId('economy-shop-maskedAttack');
+      expect(within(masked).getByText('Masked attack')).toBeInTheDocument();
+      expect(within(masked).getByLabelText('Price')).toHaveValue(700);
+      expect(within(masked).getByLabelText('Unmask on backfire (%)')).toHaveValue(50);
+    });
+
+    it('lets an Admin switch on and tune an attack and saves it', async () => {
+      const user = userEvent.setup();
+      mockEconomyApi.updateConfig.mockResolvedValue({ settings: makeSettings({ version: 3 }) });
+      render(<AdminEconomyConfig />);
+
+      const masked = await screen.findByTestId('economy-shop-maskedAttack');
+      await user.click(within(masked).getByLabelText('In the shop'));
+      const risk = within(masked).getByLabelText('Target injury risk (0-5)');
+      await user.clear(risk);
+      await user.type(risk, '2.5');
+      const unmask = within(masked).getByLabelText('Unmask on backfire (%)');
+      await user.clear(unmask);
+      await user.type(unmask, '30');
+      await user.click(screen.getByRole('button', { name: 'Save Economy Settings' }));
+
+      await waitFor(() => expect(mockEconomyApi.updateConfig).toHaveBeenCalledTimes(1));
+      const [settings] = mockEconomyApi.updateConfig.mock.calls[0];
+      expect(settings.shop.maskedAttack).toEqual({
+        enabled: true,
+        price: 700,
+        targetStaminaDamage: 25,
+        attackerStaminaCost: 10,
+        targetInjuryRisk: 2.5,
+        attackerInjuryRisk: 0.5,
+        backfireChance: 0.2,
+        unmaskOnBackfireChance: 0.3,
+      });
+      expect(settings.shop.attack.enabled).toBe(false);
+    });
+
+    it('does not save an injury risk over 5', async () => {
+      const user = userEvent.setup();
+      render(<AdminEconomyConfig />);
+
+      const attack = await screen.findByTestId('economy-shop-attack');
+      const risk = within(attack).getByLabelText('Attacker injury risk (0-5)');
+      await user.clear(risk);
+      await user.type(risk, '6');
+      await user.click(screen.getByRole('button', { name: 'Save Economy Settings' }));
+
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(mockEconomyApi.updateConfig).not.toHaveBeenCalled();
+    });
+
+    it('shows Moderators the attack cards read-only', async () => {
+      mockUseAuth.mockReturnValue({ isSuperAdmin: false });
+      render(<AdminEconomyConfig />);
+
+      for (const key of ['attack', 'maskedAttack']) {
+        const card = await screen.findByTestId(`economy-shop-${key}`);
+        expect(within(card).getByLabelText('In the shop')).toBeDisabled();
+        expect(within(card).getByLabelText('Price')).toBeDisabled();
+        expect(within(card).getByLabelText('Backfire chance (%)')).toBeDisabled();
+      }
+    });
   });
 
   it('says when the economy feature is off', async () => {

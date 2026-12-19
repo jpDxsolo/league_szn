@@ -36,6 +36,19 @@ describe('economy defaults', () => {
   it('pass their own validation', () => {
     expect(validateEconomySettings(defaultsInput())).toEqual({ ok: true, settings: defaultsInput() });
   });
+
+  it('have both attacks switched off with the ATK-01 values', () => {
+    const shared = {
+      enabled: false,
+      targetStaminaDamage: 25,
+      attackerStaminaCost: 10,
+      targetInjuryRisk: 1.5,
+      attackerInjuryRisk: 0.5,
+      backfireChance: 0.2,
+    };
+    expect(DEFAULT_ECONOMY_SETTINGS.shop.attack).toEqual({ ...shared, price: 400 });
+    expect(DEFAULT_ECONOMY_SETTINGS.shop.maskedAttack).toEqual({ ...shared, price: 700, unmaskOnBackfireChance: 0.5 });
+  });
 });
 
 describe('mergeEconomySettings', () => {
@@ -49,6 +62,16 @@ describe('mergeEconomySettings', () => {
     expect(merged.currencyName).toBe('Bucks');
     expect(merged.shop.rehab).toEqual({ enabled: true, price: 9, weeksOff: 1 });
     expect(merged.shop.injuryShield).toEqual(DEFAULT_ECONOMY_SETTINGS.shop.injuryShield);
+  });
+
+  it('loads settings saved before the attacks existed, with the attack defaults filled in', () => {
+    const { attack: _attack, maskedAttack: _masked, ...oldShop } = structuredClone(DEFAULT_ECONOMY_SETTINGS.shop);
+    const stored = { ...structuredClone(DEFAULT_ECONOMY_SETTINGS), version: 4, shop: { ...oldShop, rehab: { ...oldShop.rehab, price: 9 } } };
+    const merged = mergeEconomySettings(stored as unknown as Partial<EconomySettings>);
+    expect(merged.shop.rehab.price).toBe(9);
+    expect(merged.shop.attack).toEqual(DEFAULT_ECONOMY_SETTINGS.shop.attack);
+    expect(merged.shop.maskedAttack).toEqual(DEFAULT_ECONOMY_SETTINGS.shop.maskedAttack);
+    expect(validateEconomySettings(toEconomySettingsInput(merged)).ok).toBe(true);
   });
 
   it('replaces arrays rather than merging them', () => {
@@ -137,6 +160,44 @@ describe('validateEconomySettings', () => {
   it('rejects a non-boolean enabled flag and a blank currency name', () => {
     expect(errorFor({ shop: { staminaTopUp: { enabled: 'yes' } } })).toContain('shop.staminaTopUp.enabled must be a boolean');
     expect(errorFor({ currencyName: '' })).toContain('currencyName must be a non-empty string');
+  });
+
+  describe('attacks (ATK-01)', () => {
+    it.each([
+      ['a price over the cap', { attack: { price: MAX_ECONOMY_AMOUNT + 1 } }, 'shop.attack.price'],
+      ['negative stamina damage', { attack: { targetStaminaDamage: -1 } }, 'shop.attack.targetStaminaDamage must be an integer from 0 to 100'],
+      ['stamina damage over maxStamina', { maskedAttack: { targetStaminaDamage: 101 } }, 'shop.maskedAttack.targetStaminaDamage'],
+      ['a stamina cost over maxStamina', { attack: { attackerStaminaCost: 101 } }, 'shop.attack.attackerStaminaCost'],
+      ['a target risk over 5', { attack: { targetInjuryRisk: 5.1 } }, 'shop.attack.targetInjuryRisk must be a number from 0 to 5'],
+      ['a negative attacker risk', { maskedAttack: { attackerInjuryRisk: -0.5 } }, 'shop.maskedAttack.attackerInjuryRisk'],
+      ['a backfire chance over 1', { attack: { backfireChance: 1.2 } }, 'shop.attack.backfireChance must be a number between 0 and 1'],
+      ['a negative unmask chance', { maskedAttack: { unmaskOnBackfireChance: -0.1 } }, 'shop.maskedAttack.unmaskOnBackfireChance'],
+    ])('rejects %s', (_label, shopPatch, message) => {
+      expect(errorFor({ shop: shopPatch })).toContain(message);
+    });
+
+    it('accepts the edges of every range', () => {
+      const edges = {
+        targetStaminaDamage: 100,
+        attackerStaminaCost: 0,
+        targetInjuryRisk: 5,
+        attackerInjuryRisk: 0,
+        backfireChance: 1,
+      };
+      expect(errorFor({ shop: { attack: edges, maskedAttack: { ...edges, unmaskOnBackfireChance: 0 } } })).toBeUndefined();
+    });
+
+    it('checks stamina against the league maxStamina it is given', () => {
+      const settings = deepMergeSettings(defaultsInput(), { shop: { attack: { targetStaminaDamage: 150 } } });
+      expect(validateEconomySettings(settings).ok).toBe(false);
+      expect(validateEconomySettings(settings, { maxStamina: 200 }).ok).toBe(true);
+    });
+
+    it('rejects unmaskOnBackfireChance on the plain attack', () => {
+      expect(errorFor({ shop: { attack: { unmaskOnBackfireChance: 0.5 } } })).toBe(
+        'Unknown setting: shop.attack.unmaskOnBackfireChance',
+      );
+    });
   });
 
   it('trims text fields in the returned settings', () => {

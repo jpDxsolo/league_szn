@@ -282,6 +282,47 @@ describe('POST /shop/purchase (SHOP-02: into the inventory)', () => {
     });
   });
 
+  describe('attacks (ATK-01)', () => {
+    async function enableAttacks(): Promise<void> {
+      const input = toEconomySettingsInput(await repos.user.siteConfig.getEconomySettings());
+      input.shop.attack.enabled = true;
+      input.shop.maskedAttack.enabled = true;
+      await repos.user.siteConfig.saveEconomySettings(input, 'admin');
+    }
+
+    it.each(['attack', 'maskedAttack'] as const)('%s is charged and waits unused in the inventory with no target', async (item) => {
+      await repos.user.siteConfig.updateFeatures({ injuries: true });
+      await enableAttacks();
+      await fund(playerId, 1000);
+      const { statusCode, body } = await buy({ item });
+      expect(statusCode).toBe(201);
+      expect(body.balance).toBe(1000 - shop[item].price);
+      expect(body.entry).toMatchObject({ amount: -shop[item].price, refType: 'shop', refId: item });
+      expect(body.item).toMatchObject({ playerId, item, status: 'unused', price: shop[item].price });
+      expect(body.item).not.toHaveProperty('appliedTarget');
+      expect(await inventoryOf(playerId)).toEqual([body.item]);
+    });
+
+    it('is not for sale while disabled, which is the default (409)', async () => {
+      await repos.user.siteConfig.updateFeatures({ injuries: true });
+      await fund(playerId, 1000);
+      const { statusCode, body } = await buy({ item: 'attack' });
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('ITEM_DISABLED');
+      expect(await balanceOf(playerId)).toBe(1000);
+    });
+
+    it('is not for sale while the injuries feature is off, even when enabled (409)', async () => {
+      await enableAttacks();
+      await fund(playerId, 1000);
+      const { statusCode, body } = await buy({ item: 'maskedAttack' });
+      expect(statusCode).toBe(409);
+      expect(body.code).toBe('ITEM_DISABLED');
+      expect(await balanceOf(playerId)).toBe(1000);
+      expect(await inventoryOf(playerId)).toEqual([]);
+    });
+  });
+
   describe('staff notifications (SHOP-04)', () => {
     const sentNotifications = () => vi.mocked(createNotifications).mock.calls.flatMap(([batch]) => batch);
 

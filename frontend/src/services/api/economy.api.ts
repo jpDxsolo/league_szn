@@ -64,12 +64,35 @@ export interface GmInterferenceItem {
   price: number;
 }
 
+/** An attack on another wrestler (ATK-01). Only in the shop while injuries are on. */
+export interface AttackItem {
+  enabled: boolean;
+  price: number;
+  /** Stamina the target loses, 0 to maxStamina. */
+  targetStaminaDamage: number;
+  /** Stamina the attacker spends, 0 to maxStamina. */
+  attackerStaminaCost: number;
+  /** 0 to MAX_ATTACK_INJURY_RISK. */
+  targetInjuryRisk: number;
+  /** 0 to MAX_ATTACK_INJURY_RISK. */
+  attackerInjuryRisk: number;
+  /** Chance the attack backfires, in [0, 1]. */
+  backfireChance: number;
+}
+
+export interface MaskedAttackItem extends AttackItem {
+  /** Chance a backfire reveals the attacker, in [0, 1]. */
+  unmaskOnBackfireChance: number;
+}
+
 export interface ShopSettings {
   injuryShield: InjuryShieldItem;
   rehab: RehabItem;
   staminaTopUp: StaminaTopUpItem;
   simInterference: SimInterferenceItem;
   gmInterference: GmInterferenceItem;
+  attack: AttackItem;
+  maskedAttack: MaskedAttackItem;
 }
 
 export const SHOP_ITEM_KEYS = [
@@ -78,6 +101,8 @@ export const SHOP_ITEM_KEYS = [
   'staminaTopUp',
   'simInterference',
   'gmInterference',
+  'attack',
+  'maskedAttack',
 ] as const;
 export type ShopItemKey = typeof SHOP_ITEM_KEYS[number];
 
@@ -106,6 +131,8 @@ export interface EconomySettings extends EconomySettingsInput {
 export const MAX_ECONOMY_AMOUNT = 1_000_000;
 /** Mirrors `MAX_FINE_PRESETS`. */
 export const MAX_FINE_PRESETS = 50;
+/** Mirrors `MAX_ATTACK_INJURY_RISK`. */
+export const MAX_ATTACK_INJURY_RISK = 5;
 /** Mirrors `MAX_COUNTER_ROUNDS` (CTR-01). */
 export const MAX_COUNTER_ROUNDS = 10;
 
