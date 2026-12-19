@@ -8,6 +8,8 @@ interface PlayerSummary {
   playerId: string;
   name: string;
   currentWrestler: string;
+  /** NICK-05: the primary wrestler's nickname, for the roster chips. */
+  nickname?: string;
   imageUrl?: string;
   divisionId?: string;
 }
@@ -51,6 +53,9 @@ export const handler: APIGatewayProxyHandler = async (event) => {
         name: player.name || '',
         currentWrestler: player.currentWrestler || '',
       };
+      if (player.nickname) {
+        summary.nickname = player.nickname;
+      }
       if (player.imageUrl) {
         summary.imageUrl = player.imageUrl;
       }

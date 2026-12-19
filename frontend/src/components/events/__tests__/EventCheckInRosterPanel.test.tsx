@@ -178,6 +178,65 @@ describe('EventCheckInRosterPanel', () => {
     });
   });
 
+  it('shows the nickname on the chip and in the copied text (NICK-05)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true,
+    });
+    mockGetCheckIns.mockResolvedValue({
+      available: [{ playerId: 'p1', name: 'Alice', currentWrestler: 'Stone Cold', nickname: 'Rattlesnake' }],
+      tentative: [],
+      unavailable: [],
+      noResponse: [],
+    });
+
+    const { container } = render(<EventCheckInRosterPanel eventId="evt-123" />);
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
+
+    expect(container.querySelector('.checkin-roster-chip-wrestler')).toHaveTextContent('"Rattlesnake" Stone Cold');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as text' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(writeText.mock.calls[0][0]).toContain('- Alice ("Rattlesnake" Stone Cold)');
+  });
+
+  it('names a player with no wrestler once, without the placeholder or a nickname', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+      writable: true,
+    });
+    mockGetCheckIns.mockResolvedValue({
+      available: [{ playerId: 'p6', name: 'Frank', currentWrestler: 'Needs Wrestler', nickname: 'Unused' }],
+      tentative: [],
+      unavailable: [],
+      noResponse: [],
+    });
+
+    const { container } = render(<EventCheckInRosterPanel eventId="evt-123" />);
+    await waitFor(() => {
+      expect(screen.getByText('Frank')).toBeInTheDocument();
+    });
+
+    expect(container.querySelector('.checkin-roster-chip-wrestler')).toBeNull();
+    expect(screen.queryByText(/Needs Wrestler/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unused/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy as text' }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const text = writeText.mock.calls[0][0] as string;
+    expect(text).toContain('- Frank');
+    expect(text).not.toContain('Needs Wrestler');
+    expect(text).not.toContain('Unused');
+  });
+
   it('shows error state when API throws', async () => {
     mockGetCheckIns.mockRejectedValueOnce(new Error('network down'));
     render(<EventCheckInRosterPanel eventId="evt-err" />);
