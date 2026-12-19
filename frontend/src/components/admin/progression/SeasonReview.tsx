@@ -11,6 +11,7 @@ import type {
 } from '../../../types/progression';
 import { progressionApi, seasonsApi, SEASON_REVIEW_BATCH_MAX } from '../../../services/api';
 import { divisionTierSortValue } from '../../../utils/divisionTiers';
+import { isNeedsWrestler } from '../../../utils/needsWrestler';
 import Badge from '../../ui/Badge';
 import type { BadgeTone } from '../../ui/Badge';
 import Button from '../../ui/Button';
@@ -18,6 +19,7 @@ import DataTable from '../../ui/DataTable';
 import EmptyState from '../../ui/EmptyState';
 import Select from '../../ui/Select';
 import Skeleton from '../../ui/Skeleton';
+import WrestlerName from '../../ui/WrestlerName';
 import AdminNotice from '../AdminNotice';
 import useAdminConfirm from '../useAdminConfirm';
 import {
@@ -464,7 +466,12 @@ export default function SeasonReview({ divisions }: SeasonReviewProps) {
               render: (review) => (
                 <span className="ac-cell__text">
                   <span className="ac-cell__title">{review.playerName}</span>
-                  {review.currentWrestler && <span className="ac-cell__sub">{review.currentWrestler}</span>}
+                  {!isNeedsWrestler(review.currentWrestler) && (
+                    <WrestlerName
+                      player={{ name: review.playerName, currentWrestler: review.currentWrestler, nickname: review.nickname }}
+                      className="ac-cell__sub"
+                    />
+                  )}
                 </span>
               ),
             },

@@ -15,6 +15,7 @@ import { badRequest, notFound, serverError, success } from '../../lib/response';
 import { getAuthContext } from '../../lib/auth';
 import { parseBody } from '../../lib/parseBody';
 import { invokeAsync } from '../../lib/asyncLambda';
+import { isNeedsWrestler } from '../../lib/needsWrestler';
 import { getRepositories } from '../../lib/repositories';
 import type {
   Division,
@@ -42,6 +43,8 @@ export type MoveTargetPreview =
 export interface SeasonReviewView extends SeasonMovementReview {
   playerName: string;
   currentWrestler?: string;
+  /** NICK-05d: left out when unset, and only sent with a real wrestler. */
+  nickname?: string;
   /** The player's division now (differs from `divisionId` once moved). */
   currentDivisionId?: string;
   targets: { promote?: MoveTargetPreview; relegate?: MoveTargetPreview };
@@ -118,6 +121,8 @@ export const getSeasonReviews: APIGatewayProxyHandler = async (event) => {
         targets: {},
       };
       if (player?.currentWrestler) view.currentWrestler = player.currentWrestler;
+      const nickname = player && !isNeedsWrestler(player.currentWrestler) ? player.nickname?.trim() : undefined;
+      if (nickname) view.nickname = nickname;
       if (player?.divisionId) view.currentDivisionId = player.divisionId;
       const promote = preview('promotion', review.promotionTrackId, review.divisionId, tracksById, allDivisions);
       const relegate = preview('relegation', review.relegationTrackId, review.divisionId, tracksById, allDivisions);

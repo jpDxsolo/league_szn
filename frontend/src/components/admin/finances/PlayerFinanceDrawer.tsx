@@ -12,6 +12,8 @@ import {
 import { finesApi, type PlayerLedgerPage } from '../../../services/api/fines.api';
 import type { InventoryItemStatus, PurchaseOutcome } from '../../../services/api/shop.api';
 import { formatCalendarDate, formatInstant, formatMatchDate } from '../../../utils/dateUtils';
+import { isNeedsWrestler } from '../../../utils/needsWrestler';
+import type { WrestlerNameSource } from '../../../utils/playerName';
 import { economyErrorMessage } from '../../economy/economyErrors';
 import { KIND_LABELS } from '../../economy/ledgerKinds';
 import { formatMoney } from '../../economy/shopItems';
@@ -21,6 +23,7 @@ import Button from '../../ui/Button';
 import EmptyState from '../../ui/EmptyState';
 import Skeleton from '../../ui/Skeleton';
 import Tabs from '../../ui/Tabs';
+import WrestlerName from '../../ui/WrestlerName';
 import AdminNotice from '../AdminNotice';
 import { ledgerNoteLabel } from './ledgerNote';
 import './PlayerFinanceDrawer.css';
@@ -85,7 +88,8 @@ export default function PlayerFinanceDrawer({ playerId, player, onClose, onShowH
 
   const firstItem = data?.inventory.items[0];
   const name = player?.name ?? firstItem?.playerName ?? '';
-  const wrestler = player?.currentWrestler ?? firstItem?.currentWrestler ?? '';
+  const wrestler: WrestlerNameSource | undefined = player
+    ?? (firstItem && { name: firstItem.playerName, currentWrestler: firstItem.currentWrestler, nickname: firstItem.nickname });
   const balance = player?.balance ?? data?.ledger.balance;
   const itemName = (item: string) => t(`economyShop.items.${item}.name`);
   const kindLabel = (kind: string) => t(`wallet.kinds.${kind}`, KIND_LABELS[kind as LedgerEntryKind] ?? kind);
@@ -238,7 +242,9 @@ export default function PlayerFinanceDrawer({ playerId, player, onClose, onShowH
             <Avatar src={player?.imageUrl} name={name || '?'} size="lg" />
             <div className="finance-drawer__identity">
               <Dialog.Title className="finance-drawer__title">{name || t('admin.finances.drawer.title')}</Dialog.Title>
-              {wrestler && <p className="finance-drawer__muted">{wrestler}</p>}
+              {wrestler && !isNeedsWrestler(wrestler.currentWrestler) && (
+                <p className="finance-drawer__muted"><WrestlerName player={wrestler} /></p>
+              )}
               {balance !== undefined && (
                 <p className={`finance-drawer__balance${balance < 0 ? ' finance-drawer__amount--out' : ''}`}>
                   {t('admin.finances.drawer.balance', { amount: money(balance) })}

@@ -10,6 +10,7 @@ import {
 import { SHOP_ITEM_KEYS } from '../../../services/api/economy.api';
 import type { InventoryItemStatus, PurchasableItem } from '../../../services/api/shop.api';
 import { formatInstant } from '../../../utils/dateUtils';
+import { isNeedsWrestler } from '../../../utils/needsWrestler';
 import { economyErrorMessage } from '../../economy/economyErrors';
 import { formatMoney } from '../../economy/shopItems';
 import { useCurrencySymbol } from '../../economy/useCurrencySymbol';
@@ -21,6 +22,7 @@ import type { DataTableColumn } from '../../ui/DataTable';
 import EmptyState from '../../ui/EmptyState';
 import Select from '../../ui/Select';
 import Skeleton from '../../ui/Skeleton';
+import WrestlerName from '../../ui/WrestlerName';
 import AdminNotice from '../AdminNotice';
 import './InventoryTab.css';
 
@@ -172,7 +174,12 @@ export default function InventoryTab({ players }: InventoryTabProps) {
       render: (row) => (
         <span className="ar-stack">
           <a className="ar-strong inventory-tab__player" href={playerHref(row.playerId)}>{row.playerName}</a>
-          {row.currentWrestler && <span className="ar-sub">{row.currentWrestler}</span>}
+          {!isNeedsWrestler(row.currentWrestler) && (
+            <WrestlerName
+              player={{ name: row.playerName, currentWrestler: row.currentWrestler, nickname: row.nickname }}
+              className="ar-sub"
+            />
+          )}
         </span>
       ),
     },

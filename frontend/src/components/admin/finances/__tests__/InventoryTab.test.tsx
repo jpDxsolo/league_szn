@@ -95,6 +95,36 @@ describe('InventoryTab', () => {
     expect(within(table).getByRole('link', { name: 'Rock' })).toHaveAttribute('href', '/admin/finances?player=p1');
   });
 
+  // NICK-05d
+  it('puts the owner\'s nickname in front of their wrestler', async () => {
+    mockFinancesApi.getInventory.mockResolvedValue({
+      items: [{
+        playerId: 'p1', playerName: 'Rock', currentWrestler: 'The Rock', nickname: 'The Great One', itemId: 'i2',
+        item: 'staminaTopUp', status: 'unused', purchasedAt: '2026-12-01T10:00:00Z', purchaseKey: 'k2', price: 100,
+      }],
+    });
+    render(<InventoryTab players={players} />);
+
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    const nickname = within(table).getByText('"The Great One"');
+    expect(nickname).toHaveClass('wrestler-nickname');
+    expect(nickname.parentElement).toHaveTextContent('"The Great One" The Rock');
+  });
+
+  it('shows only the owner\'s name when they have no wrestler', async () => {
+    mockFinancesApi.getInventory.mockResolvedValue({
+      items: [{
+        playerId: 'p9', playerName: 'Rookie Ron', currentWrestler: 'Needs Wrestler', itemId: 'i2',
+        item: 'staminaTopUp', status: 'unused', purchasedAt: '2026-12-01T10:00:00Z', purchaseKey: 'k2', price: 100,
+      }],
+    });
+    render(<InventoryTab players={players} />);
+
+    const table = await screen.findByRole('table', { name: 'Inventory' });
+    expect(within(table).getByRole('link', { name: 'Rookie Ron' })).toBeInTheDocument();
+    expect(table).not.toHaveTextContent('Needs Wrestler');
+  });
+
   it('sends the filters with the request', async () => {
     const user = userEvent.setup();
     render(<InventoryTab players={players} />);

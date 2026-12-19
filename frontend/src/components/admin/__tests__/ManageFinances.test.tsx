@@ -188,6 +188,50 @@ describe('ManageFinances', () => {
     expect(mockFinancesApi.getInventory).toHaveBeenCalledWith(expect.objectContaining({ playerId: 'p1' }), expect.anything());
   });
 
+  // NICK-05d
+  it('puts the nickname in front of the wrestler in the balances table and the drawer, and searches it', async () => {
+    const user = userEvent.setup();
+    mockFinancesApi.getBalances.mockResolvedValue({
+      total: 1100,
+      players: [
+        { playerId: 'p1', name: 'Rock', currentWrestler: 'The Rock', nickname: 'The Great One', balance: 1200, deactivated: false, lastMatchDate: daysAgo(3) },
+        { playerId: 'p2', name: 'Austin', currentWrestler: 'Stone Cold', balance: -100, deactivated: false, lastMatchDate: daysAgo(5) },
+      ],
+    });
+    renderPage();
+
+    const table = await screen.findByRole('table', { name: 'Balances' });
+    const nickname = within(table).getByText('"The Great One"');
+    expect(nickname).toHaveClass('wrestler-nickname');
+    expect(nickname.parentElement).toHaveTextContent('"The Great One" The Rock');
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search players' }), 'great one');
+    expect(within(table).getByText('Rock')).toBeInTheDocument();
+    expect(within(table).queryByText('Austin')).not.toBeInTheDocument();
+
+    await user.click(within(table).getByText('Rock'));
+    const drawer = await screen.findByRole('dialog', { name: 'Rock' });
+    expect(within(drawer).getByText('"The Great One"').parentElement).toHaveTextContent('"The Great One" The Rock');
+  });
+
+  it('shows only the player\'s name for a player without a wrestler, in the table and the drawer', async () => {
+    const user = userEvent.setup();
+    mockFinancesApi.getBalances.mockResolvedValue({
+      total: 25,
+      players: [{ playerId: 'p9', name: 'Rookie Ron', currentWrestler: 'Needs Wrestler', balance: 25, deactivated: false, lastMatchDate: daysAgo(1) }],
+    });
+    mockFinancesApi.getInventory.mockResolvedValue({ items: [] });
+    renderPage();
+
+    const table = await screen.findByRole('table', { name: 'Balances' });
+    expect(within(table).getByText('Rookie Ron')).toBeInTheDocument();
+    expect(table).not.toHaveTextContent('Needs Wrestler');
+
+    await user.click(within(table).getByText('Rookie Ron'));
+    const drawer = await screen.findByRole('dialog', { name: 'Rookie Ron' });
+    expect(drawer).not.toHaveTextContent('Needs Wrestler');
+  });
+
   it('shows a used item with its use date and result', async () => {
     const user = userEvent.setup();
     renderPage('/admin/finances?player=p1');

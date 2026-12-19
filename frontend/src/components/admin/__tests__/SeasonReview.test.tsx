@@ -162,6 +162,23 @@ describe('SeasonReview', () => {
     expect(screen.getByRole('button', { name: 'Apply 4 decisions' })).toBeEnabled();
   });
 
+  // NICK-05d
+  it('puts the nickname in front of a player\'s wrestler', async () => {
+    await renderReview([{ ...reviews[0], currentWrestler: 'Seth Rollins', nickname: 'The Visionary' }]);
+
+    const nickname = within(rowOf('Ace')).getByText('"The Visionary"');
+    expect(nickname).toHaveClass('wrestler-nickname');
+    expect(nickname.parentElement).toHaveTextContent('"The Visionary" Seth Rollins');
+  });
+
+  it('shows only the player\'s name for a player without a wrestler', async () => {
+    await renderReview([{ ...reviews[0], currentWrestler: 'Needs Wrestler' }]);
+
+    const row = rowOf('Ace');
+    expect(within(row).getByText('Ace')).toBeInTheDocument();
+    expect(row).not.toHaveTextContent('Needs Wrestler');
+  });
+
   it('blocks the apply until an ambiguous move has a target', async () => {
     const user = userEvent.setup();
     await renderReview();

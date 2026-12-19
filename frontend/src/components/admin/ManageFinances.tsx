@@ -9,7 +9,9 @@ import {
   type PlayerBalanceRow,
 } from '../../services/api/finances.api';
 import { formatInstant } from '../../utils/dateUtils';
+import { isNeedsWrestler } from '../../utils/needsWrestler';
 import { daysSinceLastMatch, isInactive } from '../../utils/playerActivity';
+import { wrestlerDisplayName } from '../../utils/playerName';
 import { economyErrorMessage } from '../economy/economyErrors';
 import { KIND_LABELS } from '../economy/ledgerKinds';
 import PlayerBonusModal from '../economy/PlayerBonusModal';
@@ -27,6 +29,7 @@ import PageHeader from '../ui/PageHeader';
 import Select from '../ui/Select';
 import Skeleton from '../ui/Skeleton';
 import Tabs from '../ui/Tabs';
+import WrestlerName from '../ui/WrestlerName';
 import AdminNotice from './AdminNotice';
 import InventoryTab from './finances/InventoryTab';
 import { ledgerNoteLabel } from './finances/ledgerNote';
@@ -201,7 +204,7 @@ export default function ManageFinances() {
       .filter((player) => needle || showInactive || !isInactive(player, now))
       .filter((player) => !needle
         || player.name.toLowerCase().includes(needle)
-        || player.currentWrestler.toLowerCase().includes(needle));
+        || wrestlerDisplayName(player).toLowerCase().includes(needle));
   }, [players, search, showDeactivated, showInactive, now]);
   const lastMatchLabel = (player: PlayerBalanceRow) => {
     const days = daysSinceLastMatch(player, now);
@@ -227,7 +230,7 @@ export default function ManageFinances() {
           <Avatar src={player.imageUrl} name={player.name} size="sm" />
           <span className="ar-stack">
             <span className="ar-strong">{player.name}</span>
-            <span className="ar-sub">{player.currentWrestler}</span>
+            {!isNeedsWrestler(player.currentWrestler) && <WrestlerName player={player} className="ar-sub" />}
             <span className="ar-sub">{lastMatchLabel(player)}</span>
           </span>
           {player.deactivated && <Badge>{t('admin.finances.deactivated')}</Badge>}
