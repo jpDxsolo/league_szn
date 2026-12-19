@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "1.10.0",
+      "date": "2026-12-19",
+      "title": "Nicknames Everywhere",
+      "titleDe": "Spitznamen überall",
+      "file": "v1.10.0.md",
+      "summary": "Your nickname now shows on the Dashboard leaders, the standings, your profile, rivalries, Match Search and tournament brackets. Players without a wrestler yet are shown by their own name.",
+      "summaryDe": "Dein Spitzname erscheint jetzt bei den Spitzenreitern auf dem Dashboard, in der Tabelle, in deinem Profil, bei Rivalitäten, in der Match-Suche und in Turnier-Brackets. Spieler ohne Wrestler werden mit ihrem eigenen Namen angezeigt."
+    },
+    {
       "version": "1.9.0",
       "date": "2026-12-18",
       "title": "Counter Offers and Menu Badges",
